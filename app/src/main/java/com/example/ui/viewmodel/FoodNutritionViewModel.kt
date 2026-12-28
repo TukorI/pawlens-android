@@ -3,17 +3,23 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.food.ToxicFoodDatabase
+import com.example.data.local.CustomFoodEntity
+import com.example.data.local.FoodDao
 import com.example.data.network.OpenSearchResult
 import com.example.data.network.OpenSearchService
 import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class FoodNutritionViewModel(
+    private val foodDao: FoodDao? = null,
     private val openSearchService: OpenSearchService = OpenSearchService()
 ) : ViewModel() {
 
@@ -45,6 +51,34 @@ class FoodNutritionViewModel(
     val activeWikiQuery: StateFlow<String?> = _activeWikiQuery.asStateFlow()
 
     private var wikiSearchJob: Job? = null
+
+    val customFoods: StateFlow<List<CustomFoodEntity>> = foodDao?.getAllCustomFoods()?.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    ) ?: flowOf<List<CustomFoodEntity>>(emptyList()).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun addCustomFood(name: String, species: String, kcalPer100g: Double, foodType: String, notes: String) {
+        if (foodDao == null || name.isBlank() || kcalPer100g <= 0) return
+        viewModelScope.launch {
+            foodDao.insertCustomFood(
+                CustomFoodEntity(
+                    name = name.trim(),
+                    species = species,
+                    kcalPer100g = kcalPer100g.coerceIn(10.0, 1000.0),
+                    foodType = foodType,
+                    notes = notes.trim()
+                )
+            )
+        }
+    }
+
+    fun deleteCustomFood(food: CustomFoodEntity) {
+        if (foodDao == null) return
+        viewModelScope.launch {
+            foodDao.deleteCustomFood(food)
+        }
+    }
 
     fun setSearchQuery(query: String) {
         _searchQuery.value = query

@@ -76,3 +76,15 @@ interface HealthEntryDao {
     @Query("DELETE FROM health_entries")
     suspend fun clearEntries()
 }
+
+@Dao
+interface FoodDao {
+    @Query("SELECT * FROM custom_foods ORDER BY name ASC")
+    fun getAllCustomFoods(): Flow<List<CustomFoodEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCustomFood(food: CustomFoodEntity): Long
+
+    @Delete
+    suspend fun deleteCustomFood(food: CustomFoodEntity)
+}

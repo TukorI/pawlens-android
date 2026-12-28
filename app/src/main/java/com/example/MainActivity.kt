@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
                         ) as T
                     }
                     modelClass.isAssignableFrom(FoodNutritionViewModel::class.java) -> {
-                        FoodNutritionViewModel() as T
+                        FoodNutritionViewModel(foodDao = database.foodDao()) as T
                     }
                     modelClass.isAssignableFrom(PetProfileViewModel::class.java) -> {
                         PetProfileViewModel(

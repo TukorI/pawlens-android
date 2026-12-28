@@ -51,3 +51,16 @@ data class HealthEntryEntity(
     val weightValue: Double? = null,
     val nextDueDate: Long? = null
 )
+
+@Entity(
+    tableName = "custom_foods",
+    indices = [Index(value = ["name"])]
+)
+data class CustomFoodEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val species: String = "BOTH", // "DOG", "CAT", "BOTH"
+    val kcalPer100g: Double = 360.0,
+    val foodType: String = "Trockenfutter", // "Trockenfutter", "Nassfutter", "Snack"
+    val notes: String = ""
+)
