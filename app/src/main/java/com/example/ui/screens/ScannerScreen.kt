@@ -324,6 +324,7 @@ fun ScannerScreen(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("Foto & Situation", fontWeight = FontWeight.SemiBold) },
+                        modifier = Modifier.testTag("tab_photo_situation"),
                         icon = { Icon(Icons.Default.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                 }
@@ -518,6 +519,11 @@ fun ScannerScreen(
                         placeholder = { Text("z.B. Hund duckt sich, zieht Rute ein und hechelt") },
                         minLines = 2,
                         shape = RoundedCornerShape(12.dp)
+                    )
+                    Text(
+                        text = "Die lokale Fotoauswertung erkennt nur Tierklassen. Die Verhaltenssignale werden weiterhin aus deiner Beschreibung bzw. den manuellen Haltungsfeldern ausgewertet.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Button(

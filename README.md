@@ -3,11 +3,11 @@
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://android.com)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue.svg)](https://developer.android.com/jetpack/compose)
 [![Material 3](https://img.shields.io/badge/Design-Material%203-orange.svg)](https://m3.material.io)
-[![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20First-success.svg)](#datenschutz--philosophie)
+[![Privacy](https://img.shields.io/badge/Privacy-Offline%20First-success.svg)](#datenschutz--philosophie)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Buy Me A Coffee](https://img.shields.io/badge/Support-Buy%20Me%20A%20Coffee-yellow.svg)](https://buymeacoffee.com/tukori)
 
-**PawLens** ist eine werbefreie, datenschutzfreundliche und 100% offline nutzbare Android-App für Hunde- und Katzenhalter. Sie vereint einen wissenschaftlich fundierten Verhaltens- und Mimik-Dolmetscher, eine detaillierte interne Rassen-Datenbank, einen lebensrettenden Giftstoff-Prüfer sowie einen privaten Offline-Gesundheitspass in einer modernen Material Design 3 Oberfläche.
+**PawLens** ist eine werbefreie, datenschutzfreundliche und offline-first Android-App für Hunde- und Katzenhalter. Sie vereint einen wissenschaftlich fundierten Verhaltens- und Mimik-Dolmetscher, eine detaillierte interne Rassen-Datenbank, einen lebensrettenden Giftstoff-Prüfer sowie einen privaten Offline-Gesundheitspass in einer modernen Material Design 3 Oberfläche.
 
 ---
 
@@ -48,6 +48,8 @@
 - **Null Werbemüll**: Keine Anzeigen, keine In-App-Käufe, kein Abonnement.
 - **Offline First**: Funktioniert uneingeschränkt ohne Internetverbindung im Wald, Urlaub oder Funkloch.
 - **Keine Tracking-Cookies**: Völlig privater Betrieb.
+- **Lokale Bildklassifizierung**: Das mitgelieferte EfficientNet Lite0-Modell läuft vollständig auf dem Gerät.
+- **Optionale Wissenssuche**: Die Live-Suche nutzt bei Internetzugang Wikipedia oder DuckDuckGo. Eine Auswahl von Rasse, Live-Frage oder Wissenssuche kann deshalb externe Netzwerkverkehr erzeugen.
 
 ---
 
@@ -58,6 +60,7 @@
 - **Architektur**: Clean MVVM (Model-View-ViewModel) mit Kotlin Coroutines & Flow
 - **Lokale Datenbank**: Room SQLite Persistence Library
 - **Netzwerk**: OkHttp für datenschutzfreundliche Wikipedia & DuckDuckGo Open APIs
+- **Lokale Bildanalyse**: TensorFlow Lite / Lite Task Vision
 - **Kompilierung**: Android SDK 37 (Java 11 / Kotlin DSL)
 
 ---

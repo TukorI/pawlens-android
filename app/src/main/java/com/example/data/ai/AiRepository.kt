@@ -1,5 +1,9 @@
 package com.example.data.ai
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.BodyPosture
 import com.example.model.EarPosture
@@ -8,14 +12,49 @@ import com.example.model.MouthPosture
 import com.example.model.PetSpecies
 import com.example.model.PostureObservation
 import com.example.model.TailPosture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.tensorflow.lite.support.image.TensorImage
+import org.tensorflow.lite.task.vision.classifier.ImageClassifier
+import java.io.IOException
 
 interface AiRepository {
     suspend fun analyzePetBehavior(observation: PostureObservation): BehaviorAnalysisResult
-    suspend fun analyzePhoto(species: PetSpecies, imageDescription: String): BehaviorAnalysisResult
+    suspend fun analyzePhoto(
+        species: PetSpecies,
+        imageDescription: String,
+        imageUri: Uri? = null
+    ): BehaviorAnalysisResult
     suspend fun askPetAdvice(species: PetSpecies, query: String): String
+    fun close()
 }
 
-class LocalEthologyAiRepository : AiRepository {
+class LocalEthologyAiRepository(
+    private val context: Context? = null
+) : AiRepository {
+
+    private data class ImageLabel(
+        val label: String,
+        val score: Float
+    )
+
+    private var imageClassifier: ImageClassifier? = null
+
+    private fun getImageClassifier(appContext: Context): ImageClassifier {
+        return imageClassifier ?: ImageClassifier.createFromFileAndOptions(
+            appContext,
+            "models/efficientnet_lite0_fp32.tflite",
+            ImageClassifier.ImageClassifierOptions.builder()
+                .setMaxResults(5)
+                .setScoreThreshold(0.05f)
+                .build()
+        ).also { imageClassifier = it }
+    }
+
+    override fun close() {
+        imageClassifier?.close()
+        imageClassifier = null
+    }
 
     override suspend fun analyzePetBehavior(observation: PostureObservation): BehaviorAnalysisResult {
         val baseResult = if (observation.species == PetSpecies.DOG) {
@@ -35,7 +74,106 @@ class LocalEthologyAiRepository : AiRepository {
         }
     }
 
-    override suspend fun analyzePhoto(species: PetSpecies, imageDescription: String): BehaviorAnalysisResult {
+    private suspend fun classifyImage(uri: Uri): ImageLabel? = withContext(Dispatchers.IO) {
+        val appContext = context ?: return@withContext null
+
+        try {
+            val decodedBitmap = appContext.contentResolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input)
+            } ?: return@withContext null
+            val bitmap: Bitmap = decodedBitmap
+
+            try {
+                val classifier = getImageClassifier(appContext)
+                val category = classifier
+                    .classify(TensorImage.fromBitmap(bitmap))
+                    .firstOrNull()
+                    ?.categories
+                    ?.maxByOrNull { it.score }
+
+                category?.let {
+                    ImageLabel(label = it.label, score = it.score)
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    override suspend fun analyzePhoto(
+        species: PetSpecies,
+        imageDescription: String,
+        imageUri: Uri?
+    ): BehaviorAnalysisResult {
+        val imageLabel = imageUri?.let { classifyImage(it) }
+        val safeLabel = imageLabel?.label?.trim().orEmpty()
+        val labelLooksLikeDog = safeLabel.isNotBlank() && (
+            safeLabel.contains("dog", ignoreCase = true) ||
+                safeLabel.contains("hound", ignoreCase = true) ||
+                safeLabel.contains("retriever", ignoreCase = true) ||
+                safeLabel.contains("terrier", ignoreCase = true) ||
+                safeLabel.contains("spaniel", ignoreCase = true)
+            )
+        val labelLooksLikeCat = safeLabel.isNotBlank() && (
+                safeLabel.contains("cat", ignoreCase = true) ||
+                safeLabel.contains("kitten", ignoreCase = true) ||
+                safeLabel.contains("tabby", ignoreCase = true) ||
+                safeLabel.contains("siamese", ignoreCase = true)
+            )
+        val labelLooksLikeSelectedPet =
+            (species == PetSpecies.DOG && labelLooksLikeDog) ||
+                (species == PetSpecies.CAT && labelLooksLikeCat)
+
+        if (imageUri != null && imageLabel == null) {
+            return BehaviorAnalysisResult(
+                emotionTitle = "Fotoauswertung nicht verfügbar",
+                emotionCategory = "UNKLAR",
+                confidencePercent = 0,
+                stressLevel = 0,
+                summaryGerman = "Das ausgewählte Foto konnte lokal nicht gelesen oder ausgewertet werden.",
+                detailedMeaning = "Es wurde keine Verhaltensdiagnose erstellt. Dies kann an einem nicht unterstützten Bildformat, einer widerrufenen Freigabe oder einem nicht geladenen Modell liegen.",
+                whatToDo = listOf(
+                    "Ein anderes JPEG- oder PNG-Foto auswählen.",
+                    "Die Beobachtung in den Haltungsfeldern manuell ergänzen.",
+                    "Bei akuten Beschwerden einen Tierarzt kontaktieren."
+                ),
+                whatToAvoid = listOf(
+                    "Keine Diagnose aus einer fehlgeschlagenen Fotoauswertung ableiten.",
+                    "Das Tier nicht erneut unnötig fotografieren oder bedrängen."
+                ),
+                expertBioInsight = "Eine fehlgeschlagene Bildanalyse liefert keinen ethologischen Befund.",
+                isOfflineEngine = true
+            )
+        }
+
+        if (imageLabel != null && labelLooksLikeSelectedPet) {
+            val petKind = if (species == PetSpecies.CAT) "Katzenmotiv" else "Hundemotiv"
+            return BehaviorAnalysisResult(
+                emotionTitle = "Tier erkannt - Verhaltensstatus unklar",
+                emotionCategory = "UNKLAR",
+                confidencePercent = (imageLabel.score * 100).toInt().coerceIn(1, 99),
+                stressLevel = 0,
+                summaryGerman = "Das lokale Modell erkennt auf dem Foto wahrscheinlich ein $petKind (${safeLabel}). Eine sichere Auswertung von Ohren-, Ruten-, Augen- oder Körperhaltung ist daraus noch nicht möglich.",
+                detailedMeaning = "EfficientNet Lite0 ist ein allgemeines Bildklassifikationsmodell. Es kann bekannte Tier- oder Gegenstandsklassen erkennen, aber keine verlässliche ethologische Verhaltensanalyse durchführen.",
+                whatToDo = listOf(
+                    "Die Beobachtung in den Haltungsfeldern manuell ergänzen.",
+                    "Mehrere eindeutige Fotos oder eine Live-Beobachtung aus sicherem Abstand verwenden.",
+                    "Bei Schmerzen oder akuter Bedrohung einen Tierarzt oder qualifizierte Fachperson hinzuziehen."
+                ),
+                whatToAvoid = listOf(
+                    "Nicht aus einem einzelnen Foto auf Angst, Aggression oder Wohlbefinden schließen.",
+                    "Das Tier nicht zum weiteren Fotoaufnehmen bedrängen.",
+                    "Keine medizinische Diagnose aus der Klassifikation ableiten."
+                ),
+                expertBioInsight = "Lokale Bildklassifizierung ist ein technischer Hinweis, kein ethologischer Befund.",
+                isOfflineEngine = true
+            )
+        }
+
         // Multi-modal photo behavior interpretation fallback
         val lower = imageDescription.lowercase()
         return when {

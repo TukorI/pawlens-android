@@ -191,9 +191,10 @@ fun SettingsPrivacyScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     val points = listOf(
-                        "🔒 100% Offline-Betrieb: Alle Profile, Gewichtsdaten und Verhaltensanalysen verbleiben lokal auf deinem Gerät.",
-                        "🚫 Keine Werbung & keine Tracking-Cookies: Völlig ungestörte Nutzung ohne Datenabfluss.",
-                        "🌐 Freie Google-Alternativen: Für Online-Recherchen nutzt PawLens ausschließlich Wikipedia & DuckDuckGo APIs.",
+                        "🔒 Offline-First: Alle Profile, Gewichtsdaten und Verhaltensanalysen werden lokal auf deinem Gerät gespeichert.",
+                        "🚫 Keine Werbung oder Tracking-Cookies: Die Kernfunktionen senden keine Nutzerdaten an den Entwickler.",
+                        "🌐 Optionale Suche: Wikipedia- und DuckDuckGo-Anfragen werden nur bei Nutzung der Live-Suche gesendet.",
+                        "☁️ Kein Android-Backup: Gesundheitsdaten werden nicht in Cloud- oder Geräte-Backups exportiert.",
                         "📱 Datenschutz-Photo-Picker: Greift nur auf das explizit gewählte Einzelfoto zu – kein Zugriff auf andere Fotos.",
                         "📖 Open-Source Philosophie: Transparent aufgebaut und individuell anpassbar."
                     )

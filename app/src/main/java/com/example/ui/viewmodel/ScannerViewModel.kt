@@ -1,5 +1,7 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AiRepository
@@ -22,10 +24,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 
 class ScannerViewModel(
     private val petRepository: PetRepository,
-    private val aiRepository: AiRepository
+    private val aiRepository: AiRepository,
+    private val context: Context
 ) : ViewModel() {
 
     private val _species = MutableStateFlow(PetSpecies.DOG)
@@ -51,6 +57,8 @@ class ScannerViewModel(
 
     private val _savedScanSuccess = MutableStateFlow(false)
     val savedScanSuccess: StateFlow<Boolean> = _savedScanSuccess.asStateFlow()
+
+    private var photoUri: Uri? = null
 
     val allProfiles: StateFlow<List<PetProfileEntity>> = petRepository.allProfiles
         .stateIn(
@@ -142,11 +150,16 @@ class ScannerViewModel(
             _isAnalyzing.value = true
             _savedScanSuccess.value = false
             try {
+                photoUri = photoUriString?.let(Uri::parse)?.let(::copySelectedImageToPrivateStorage)
                 val breedName = _selectedBreed.value?.nameGerman ?: _activePet.value?.breed
                 val enrichedDescription = if (breedName != null) {
                     "$description (Rasse: $breedName)"
                 } else description
-                val result = aiRepository.analyzePhoto(_species.value, enrichedDescription)
+                val result = aiRepository.analyzePhoto(
+                    species = _species.value,
+                    imageDescription = enrichedDescription,
+                    imageUri = photoUri
+                )
                 val finalResult = if (_selectedBreed.value != null) {
                     result.copy(
                         breedName = _selectedBreed.value?.nameGerman,
@@ -172,10 +185,26 @@ class ScannerViewModel(
                     stressLevel = current.stressLevel,
                     summary = current.summaryGerman,
                     detailedMeaning = current.detailedMeaning,
-                    recommendations = current.whatToDo.joinToString("\n• ")
+                    recommendations = current.whatToDo.joinToString("\n• "),
+                    photoUri = photoUri?.toString()
                 )
             )
             _savedScanSuccess.value = true
+        }
+    }
+
+    private fun copySelectedImageToPrivateStorage(sourceUri: Uri): Uri? {
+        return try {
+            val photoDirectory = File(context.filesDir, "photo_scans").apply { mkdirs() }
+            val target = File(photoDirectory, "${UUID.randomUUID()}.jpg")
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                FileOutputStream(target).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            Uri.fromFile(target)
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -183,5 +212,10 @@ class ScannerViewModel(
         viewModelScope.launch {
             petRepository.deleteScan(scan)
         }
+    }
+
+    override fun onCleared() {
+        aiRepository.close()
+        super.onCleared()
     }
 }

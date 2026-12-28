@@ -28,9 +28,9 @@ class MainActivity : ComponentActivity() {
             scanDao = database.behaviorScanDao(),
             healthDao = database.healthEntryDao()
         )
-        val aiRepository = LocalEthologyAiRepository()
+        val aiRepository = LocalEthologyAiRepository(applicationContext)
 
-        val scannerViewModel = ScannerViewModel(petRepository, aiRepository)
+        val scannerViewModel = ScannerViewModel(petRepository, aiRepository, applicationContext)
         val foodViewModel = FoodNutritionViewModel()
         val profileViewModel = PetProfileViewModel(petRepository)
         val encyclopediaViewModel = EncyclopediaViewModel(aiRepository)

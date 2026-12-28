@@ -1,9 +1,13 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "pet_profiles")
+@Entity(
+    tableName = "pet_profiles",
+    indices = [Index(value = ["name"])]
+)
 data class PetProfileEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -15,7 +19,10 @@ data class PetProfileEntity(
     val chipNumber: String = ""
 )
 
-@Entity(tableName = "behavior_scans")
+@Entity(
+    tableName = "behavior_scans",
+    indices = [Index(value = ["timestamp"])]
+)
 data class BehaviorScanEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val petId: Long? = null,
@@ -30,7 +37,10 @@ data class BehaviorScanEntity(
     val photoUri: String? = null
 )
 
-@Entity(tableName = "health_entries")
+@Entity(
+    tableName = "health_entries",
+    indices = [Index(value = ["petId", "timestamp"])]
+)
 data class HealthEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val petId: Long,
