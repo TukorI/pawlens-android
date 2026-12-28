@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -140,6 +142,13 @@ fun EncyclopediaScreen(
                     onValueChange = { viewModel.setSearchQuery(it) },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
+                            }
+                        }
+                    },
                     placeholder = { Text(stringResource(R.string.encyclopedia_search_articles_hint)) },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
@@ -202,6 +211,13 @@ fun EncyclopediaScreen(
                     onValueChange = { viewModel.setBreedSearchQuery(it) },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (breedSearchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.setBreedSearchQuery("") }) {
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
+                            }
+                        }
+                    },
                     placeholder = { Text(stringResource(R.string.encyclopedia_search_breeds_hint)) },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
@@ -301,11 +317,7 @@ fun EncyclopediaScreen(
                             )
                         }
                         Text(
-                            text = if (isLiveSearchEnabled) {
-                                "Stelle Fragen zu Körpersprache, Ängsten oder Ernährung deines Tieres. Der Ratgeber kombiniert tiermedizinische Ethologie-Regeln mit freiem Wissen aus Wikipedia & DuckDuckGo."
-                            } else {
-                                "Stelle Fragen zu Körpersprache, Ängsten oder Ernährung deines Tieres. Der Ratgeber antwortet vollkommen offline auf Basis fundierter Ethologie-Regeln (unter „Privat“ kann zusätzlich Websuche zugeschaltet werden)."
-                            },
+                            text = "Stelle Fragen zu Körpersprache, Verhalten, Ernährung (z. B. Zitrone, Schokolade, Reis) oder Notfällen. Der Ratgeber liefert sofort fundierte tierärztliche und ethologische Antworten.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -314,7 +326,7 @@ fun EncyclopediaScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                PawEyebrow(text = "BEISPIELFRAGEN")
+                PawEyebrow(text = "HÄUFIG GESTELLTE FRAGEN")
                 Spacer(modifier = Modifier.height(6.dp))
 
                 FlowRow(
@@ -323,10 +335,12 @@ fun EncyclopediaScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     listOf(
+                        "Darf mein Hund Zitrone fressen?",
                         "Warum leckt mein Hund die Pfoten?",
                         "Wie gewöhne ich die Katze an die Box?",
                         "Was tun bei Angst vor Gewitter?",
-                        "Darf mein Hund gekochten Reis fressen?"
+                        "Was hilft bei Durchfall (Morosche Suppe)?",
+                        "Warum schnurren Katzen wirklich?"
                     ).forEach { suggestion ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -447,25 +461,37 @@ private fun SpeciesFilterChipsRow(
     speciesFilter: PetSpecies?,
     onSelectSpecies: (PetSpecies?) -> Unit
 ) {
-    FlowRow(
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilterChip(
             selected = speciesFilter == null,
             onClick = { onSelectSpecies(null) },
-            label = { Text(stringResource(R.string.filter_all), maxLines = 1) }
+            label = { Text(stringResource(R.string.filter_all), maxLines = 1) },
+            leadingIcon = if (speciesFilter == null) {
+                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+            } else null
         )
         FilterChip(
             selected = speciesFilter == PetSpecies.DOG,
-            onClick = { onSelectSpecies(PetSpecies.DOG) },
-            label = { Text(stringResource(R.string.species_dogs_chip), maxLines = 1) }
+            onClick = {
+                onSelectSpecies(if (speciesFilter == PetSpecies.DOG) null else PetSpecies.DOG)
+            },
+            label = { Text(stringResource(R.string.species_dogs_chip), maxLines = 1) },
+            leadingIcon = if (speciesFilter == PetSpecies.DOG) {
+                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+            } else null
         )
         FilterChip(
             selected = speciesFilter == PetSpecies.CAT,
-            onClick = { onSelectSpecies(PetSpecies.CAT) },
-            label = { Text(stringResource(R.string.species_cats_chip), maxLines = 1) }
+            onClick = {
+                onSelectSpecies(if (speciesFilter == PetSpecies.CAT) null else PetSpecies.CAT)
+            },
+            label = { Text(stringResource(R.string.species_cats_chip), maxLines = 1) },
+            leadingIcon = if (speciesFilter == PetSpecies.CAT) {
+                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+            } else null
         )
     }
 }

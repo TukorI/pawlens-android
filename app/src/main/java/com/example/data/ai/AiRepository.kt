@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.example.data.food.ToxicFoodDatabase
 import com.example.data.network.OpenVisionService
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.BodyPosture
@@ -13,6 +14,7 @@ import com.example.model.MouthPosture
 import com.example.model.PetSpecies
 import com.example.model.PostureObservation
 import com.example.model.TailPosture
+import com.example.model.ToxicityLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tensorflow.lite.support.image.TensorImage
@@ -598,22 +600,95 @@ class LocalEthologyAiRepository(
     }
 
     override suspend fun askPetAdvice(species: PetSpecies, query: String): String {
-        val q = query.lowercase()
+        val q = query.lowercase().trim()
+        val isDog = species == PetSpecies.DOG
+
+        // 1. Spezifische Futter- & Giftstoffabfrage (z. B. Zitrone, Schokolade, Xylit, Weintrauben, Reis etc.)
+        val foodKeywords = listOf(
+            "zitrone", "orange", "mandarine", "zitrus", "grapefruit", "limette",
+            "schokolade", "kakao", "theobromin", "praline", "nutella",
+            "xylit", "birkenzucker", "kaugummi", "suessstoff", "sorbit",
+            "zwiebel", "knoblauch", "lauch", "schnittlauch", "baerlauch",
+            "traube", "rosine", "korinthe", "weintraube",
+            "avocado", "persin", "nuss", "macadamia", "walnuss",
+            "kaffee", "espresso", "koffein", "cola", "energy",
+            "alkohol", "bier", "wein", "schnaps",
+            "knochen", "graete", "rippchen", "gefluegelknochen",
+            "milch", "sahne", "kaese", "joghurt", "laktose",
+            "reis", "kartoffel", "nudel", "brot", "toast", "hafer",
+            "fleisch", "huhn", "rind", "lachs", "fisch", "schwein", "mett",
+            "apfel", "banane", "beere", "erdbeere", "heidelbeere", "himbeere",
+            "karotte", "moehre", "gurke", "zucchini", "kuerbis", "salat",
+            "paprika", "tomate", "aubergine", "spinat", "mangold", "pilz",
+            "pizza", "doener", "burger", "pommes", "salami", "chips", "currywurst",
+            "gummibaer", "bonbon", "zucker", "keks", "kuchen",
+            "fressen", "essen", "futter", "giftig", "darf", "fress", "snack"
+        )
+
+        val looksLikeFoodQuery = foodKeywords.any { q.contains(it) } ||
+            ToxicFoodDatabase.search(q, species).isNotEmpty()
+
+        if (looksLikeFoodQuery) {
+            val eval = ToxicFoodDatabase.evaluateFoodQuery(q, species)
+            val levelBadge = when (eval.level) {
+                ToxicityLevel.TOXIC -> "🚨 HOCHGIFTIG / NOTFALL"
+                ToxicityLevel.CAUTION -> "⚠️ VORSICHT / UNVERTRÄGLICH"
+                ToxicityLevel.SAFE -> "✅ UNBEDENKLICH / GESUNDER SNACK"
+            }
+            return buildString {
+                appendLine("$levelBadge: ${eval.nameGerman}")
+                appendLine("• Bewertung für ${species.germanName}: ${eval.level.labelDe}")
+                appendLine("• Inhaltsstoff / Gefahr: ${eval.toxicAgent}")
+                appendLine("• Typische Symptome: ${eval.symptoms}")
+                appendLine("• Tierärztlicher Rat: ${eval.emergencyAdvice}")
+                if (!eval.safeServingTip.isNullOrBlank()) {
+                    appendLine("• Fütterungshinweis: ${eval.safeServingTip}")
+                }
+            }.trim()
+        }
+
+        // 2. Fundierte Verhaltens-, Gesundheits- und Alltagsberatung
         return when {
+            q.contains("pfote") || q.contains("lecken") -> {
+                if (isDog) {
+                    "Intensives Pfotenlecken beim Hund kann mehrere Ursachen haben: 1. Allergien (Grasmilben, Futtermittelallergie), 2. Mechanische Reizung (Streusalz im Winter, Dornen, eingewachsene Haare/Fremdkörper), 3. Stress oder Langeweile (Übersprungsverhalten/Leckdermatitis). Untersuche vorsichtig die Zehenzwischenräume auf Rötungen und wasche die Pfoten nach dem Spaziergang mit lauwarmem Wasser ab."
+                } else {
+                    "Katzen betreiben intensive Fellpflege. Wenn die Pfote jedoch kahlgeleckt wird oder Schwellungen sichtbar sind, liegt häufig eine Verletzung der Kralle, ein Insektenstich oder eine schmerzhafte Gelenkentzündung (Arthrose) vor. Bei geröteter Haut tierärztlich abklären lassen."
+                }
+            }
+            q.contains("transportbox") || q.contains("kiste") || q.contains("box") -> {
+                "Tipp für entspanntes Boxentraining: 1. Die Transportbox nicht im Keller verstecken, sondern dauerhaft offen im Wohnraum als gemütliche Schlafhöhle aufstellen. 2. Eine vertraut riechende Kuscheldecke und gelegentlich ein Lieblingsleckerli hineinlegen. 3. Erst wenn das Tier freiwillig darin schläft, die Tür für wenige Sekunden schließen, belohnen und sofort wieder öffnen. So wird die Box nicht mehr automatisch mit dem Tierarztbesuch verknüpft."
+            }
+            q.contains("gewitter") || q.contains("silvester") || q.contains("feuerwerk") || q.contains("panik") || q.contains("angst") -> {
+                "Bei akuter Geräuschangst (${species.germanName}): 1. Einen abgedunkelten, fensterlosen Rückzugsort anbieten (z. B. Bad oder Schrankecke mit Decken). 2. Rollos schließen, beruhigende Musik oder leises weißes Rauschen laufen lassen. 3. Nicht in Panik übermäßig trösten (kann die Angst bestätigen), sondern ruhige, souveräne Präsenz zeigen. 4. Bei extremer Phobie rechtzeitig mit dem Tierarzt über tiergerechte Entspannungshilfen (z. B. Pheromone oder Adaptogene) sprechen."
+            }
+            q.contains("unsauber") || q.contains("pinkelt") || q.contains("klo") || q.contains("harn") -> {
+                if (isDog) {
+                    "Plötzliche Unsauberkeit beim Hund ist oft medizinisch bedingt (Blasenentzündung, Nierenprobleme oder Inkontinenz). Bitte immer zuerst eine Urinprobe beim Tierarzt untersuchen lassen, bevor an Verhaltensursachen wie Trennungsstress gedacht wird."
+                } else {
+                    "Katzenunsauberkeit ist ein Alarmsignal: 1. Zu 70 % steckt eine schmerzhafte Blasenentzündung (FLUTD / Harngrieß) dahinter – sofort tierärztlich prüfen! 2. Klomanagement: Faustregel 'Anzahl Katzen + 1' Klos, offene Schalen ohne Haube, feine klumpende Sandstreu ohne Duftstoffe. 3. Verunreinigte Stellen ausschließlich mit Enzymreiniger (ohne Ammoniak) reinigen."
+                }
+            }
+            q.contains("magendrehung") || q.contains("bauch") && (q.contains("hart") || q.contains("aufgeblaeht")) -> {
+                "🚨 LEBENSGEFAHR MAGENDREHUNG: Symptome sind erfolgloses Würgen/Erbrechen, starker Speichelfluss, unruhiges Umherwandern, flache Atmung und ein trommelartig aufgeblähter, steinharter Bauch. Das ist ein absoluter Notfall – binnen 30 bis 60 Minuten droht Kreislaufversagen! Sofort ohne Zeitverlust die nächste Tierklinik anfahren und telefonisch vorankündigen."
+            }
+            q.contains("durchfall") || q.contains("morosch") || q.contains("schonkost") -> {
+                "Bewährte Erste-Hilfe bei akutem Magen-Darm-Infekt: Die 'Morosche Karottensuppe'. Rezept: 500 g geschälte Karotten genau 60 Minuten in 1 Liter Wasser kochen, fein pürieren, 3 g Kochsalz hinzufügen und wieder mit abgekochtem Wasser auf 1 Liter auffüllen. Die beim langen Kochen entstehenden Oligosaccharide blockieren die Rezeptoren an der Darmwand, sodass Keime abgleiten. Bei Fieber, Blut im Stuhl oder Apathie sofort zum Tierarzt!"
+            }
             q.contains("gras") -> {
-                "Hunde und Katzen fressen gelegentlich Gras, um Ballaststoffe aufzunehmen, die Verdauung anzuregen oder Haarballen leichter hochzuwürgen. Solange das Gras ungespritzt ist und kein wiederholtes Erbrechen auftritt, ist das meist unbedenklich."
+                "Hunde und Katzen fressen instinktiv frisches Gras: 1. Es liefert wichtige Rohfaserstoffe und Folsäure, 2. regt die Darmmotorik an und 3. hilft Katzen, verschluckte Haarballen (Trichobezoare) hochzuwürgen. Solange das Gras ungespritzt ist und kein Dauererbrechen oder Blut auftritt, ist das Verhalten vollkommen normal."
             }
-            q.contains("schokolade") -> {
-                "Achtung: Schokolade enthält Theobromin und ist für Hunde und Katzen giftig. Je höher der Kakaoanteil, desto gefährlicher. Bitte umgehend eine Tierarztpraxis anrufen und Menge sowie Kakaogehalt bereithalten."
+            q.contains("knurren") || q.contains("beissen") || q.contains("aggression") -> {
+                "Wichtiges Ethologie-Grundwissen: Knurren ist ein unverzichtbares, deeskalierendes Warnsignal und bedeutet: 'Ich fühle mich bedroht, bitte halte Abstand!'. Knurren niemals bestrafen! Ein bestrafter Hund lernt nur, die Warnstufe zu überspringen, und beißt beim nächsten Mal ohne Vorwarnung zu. Die richtige Reaktion: Reizquelle sofort stoppen, Abstand herstellen und die Ursache analysieren."
             }
-            q.contains("entwurmen") || q.contains("wurm") -> {
-                "Für Freigänger-Katzen und Hunde mit viel Außenkontakt empfehlen Tierärzte oft alle drei Monate eine Entwurmung – oder alternativ eine regelmäßige Kotuntersuchung, um Medikamente nur bei Bedarf einzusetzen."
+            q.contains("schnurren") -> {
+                "Katzen schnurren nicht nur bei Wohlbefinden und Entspannung! Sie nutzen das Schnurren (im Frequenzbereich 20 bis 50 Hz) auch zur Selbstberuhigung bei starken Schmerzen, Geburten oder Todesangst. Wissenschaftlich belegt ist, dass diese Vibrationen die Knochenregeneration und Wundheilung beschleunigen."
             }
-            q.contains("katze leckt") || q.contains("ablecken") -> {
-                "Wenn dich deine Katze ableckt, ist das meist ein starkes Zeichen von Vertrauen und Zugehörigkeit. Es gehört zum sozialen Pflegeverhalten."
+            q.contains("entwurmen") || q.contains("wurm") || q.contains("parasit") || q.contains("zecke") -> {
+                "Empfehlung für Parasitenvorsorge: Freigänger-Katzen und stöbernde Hunde haben ein hohes Risiko für Band- und Spulwürmer. Tierärzte empfehlen entweder alle 3 Monate eine Entwurmung oder alternativ alle 3 Monate eine 3-Tage-Sammelkotprobe im Labor testen zu lassen, um Medikamente nur gezielt bei Befall zu geben."
             }
             else -> {
-                "Allgemeiner Tipp für ${species.germanName}: Ein geregelter Alltag aus passender Beschäftigung, ausgewogener Ernährung und verlässlichen Ruhezeiten stärkt das Wohlbefinden deines Tieres am besten. Aktiviere bei Bedarf die Live-Suche unter „Privat“, um zusätzlich Wikipedia- oder DuckDuckGo-Infos abzurufen."
+                "Tipp für ${species.germanName}: Ausgeglichenheit entsteht durch das Zusammenspiel aus artgerechter Beschäftigung, artreiner Ernährung und geschützten Ruhezonen. Schau für ausführliche Praxishilfen auch in die Fachartikel im Tab „Signale“ oder nutze den Gift-Prüfer im Menü „Futter“."
             }
         }
     }

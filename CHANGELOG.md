@@ -11,6 +11,7 @@ Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) wer
 - **Futter & Giftstoffe (`Futter`)**:
   - Durchsuchbarer Giftstoff-Prüfer mit Ampelsystem (hochgiftig, Vorsicht, sicher), Vergiftungs-Kurzleitfaden und FEDIAF-orientierter Futter-/Rationsrechner (Tabs: *Gift-Prüfer*, *Futterrechner*).
   - **Universeller veterinärmedizinischer Futter-Prüfer**: Erkennt nun jeden beliebigen Freitext (z. B. Pizza, Fast Food, Kaugummi, Früchte) mit sofortiger toxikologischer Gefahreneinstufung ohne Sackgassen.
+  - **Wikipedia & DuckDuckGo Wissenslexikon direkt integriert**: Zu jedem Suchbegriff oder Futtermittel kann per Knopfdruck der vollständige Enzyklopädie-Eintrag mit Pflanzenbild und botanischem Hintergrund geladen werden.
 - **Tierpass & Gesundheit (`Tierpass`)**:
   - **Reiner Start ohne Dummy-Daten**: Automatische Test-Tiere (Luna & Milo) entfernt – sofort startklar für das eigene Haustier oder Tierpass-Scan.
   - Mehrere Tierprofile mit Alter, Rasse, Chipnummer und Tierarzt-Notfallkarte.
@@ -21,7 +22,8 @@ Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) wer
   - **Schnellwechsel** direkt zwischen Scanner/Deutung und Tierpass.
 - **Wissen & Rassenlexikon (`Lexikon`)**:
   - Ausbau auf über **40 beliebte Hunde- und Katzenrassen** (u. a. Chihuahua, Mops, Cocker Spaniel, Pudel, Berner Sennenhund, BKH, EKH, Perser, Norweger, Sphynx) mit Verhaltensbesonderheiten und Lautäußerungen.
-  - **20 fundierte tierethologische Fachartikel** und nahtlos integrierter Verhaltensberater mit Schnelltipps.
+  - **20 fundierte tierethologische Fachartikel** und intelligenter Verhaltens- & Ernährungsberater (beantwortet nun auch alle Futter- und Giftfragen wie Zitrone, Schokolade, Reis, Pfotenlecken, Gewitterangst).
+  - **Direkter Rasse- und Signale-Filter**: Umschalten zwischen Hunden und Katzen nun direkt, mit Abwahl per Klick und Schnell-Löschung des Suchfelds.
   - Lokale Artikel zu Beschwichtigungssignalen, Katzensprache und Rassenprofilen inkl. Abkürzungs-Suche (*BKH*, *EKH*, *DSH*, *Aussie*, *Frenchie*) (Tabs: *Signale*, *Ratgeber*).
 - **Optionale Wissenssuche & Bilderkennung (`Privat`)**:
   - Standardmäßig deaktivierte Opt-in-Suche über **Wikipedia (DE)** und **DuckDuckGo**.

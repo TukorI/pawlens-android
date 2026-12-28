@@ -324,4 +324,15 @@ class ExampleUnitTest {
 
         assertTrue(com.example.data.encyclopedia.PetEncyclopedia.articles.size >= 15)
     }
+
+    @Test
+    fun testAskPetAdviceRecognizesLemonAndPfoten() = runBlocking {
+        val repo = LocalEthologyAiRepository()
+        val lemon = repo.askPetAdvice(PetSpecies.DOG, "Darf mein Hund Zitrone essen?")
+        assertTrue(lemon.contains("Zitrus") || lemon.contains("Zitrone") || lemon.contains("Citronensäure"))
+        assertTrue(lemon.contains("VORSICHT") || lemon.contains("Gefahr") || lemon.contains("Unverträglich"))
+
+        val paws = repo.askPetAdvice(PetSpecies.DOG, "Warum leckt mein Hund die Pfoten?")
+        assertTrue(paws.contains("Pfotenlecken") || paws.contains("Pfote"))
+    }
 }

@@ -1,14 +1,21 @@
 package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.data.food.ToxicFoodDatabase
+import com.example.data.network.OpenSearchResult
+import com.example.data.network.OpenSearchService
 import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-class FoodNutritionViewModel : ViewModel() {
+class FoodNutritionViewModel(
+    private val openSearchService: OpenSearchService = OpenSearchService()
+) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -28,8 +35,22 @@ class FoodNutritionViewModel : ViewModel() {
     private val _lifeStageFactor = MutableStateFlow(1.0)
     val lifeStageFactor: StateFlow<Double> = _lifeStageFactor.asStateFlow()
 
+    private val _wikiResult = MutableStateFlow<OpenSearchResult?>(null)
+    val wikiResult: StateFlow<OpenSearchResult?> = _wikiResult.asStateFlow()
+
+    private val _isWikiSearching = MutableStateFlow(false)
+    val isWikiSearching: StateFlow<Boolean> = _isWikiSearching.asStateFlow()
+
+    private val _activeWikiQuery = MutableStateFlow<String?>(null)
+    val activeWikiQuery: StateFlow<String?> = _activeWikiQuery.asStateFlow()
+
+    private var wikiSearchJob: Job? = null
+
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
+        if (query.isBlank()) {
+            clearOnlineKnowledge()
+        }
     }
 
     fun setSpeciesFilter(species: PetSpecies?) {
@@ -63,6 +84,29 @@ class FoodNutritionViewModel : ViewModel() {
         if (factor.isFinite()) {
             _lifeStageFactor.value = factor.coerceIn(0.8, 1.2)
         }
+    }
+
+    fun fetchOnlineKnowledge(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return
+        _activeWikiQuery.value = trimmed
+        wikiSearchJob?.cancel()
+        wikiSearchJob = viewModelScope.launch {
+            _isWikiSearching.value = true
+            try {
+                val res = openSearchService.searchWikipedia(trimmed) ?: openSearchService.searchDuckDuckGo(trimmed)
+                _wikiResult.value = res
+            } finally {
+                _isWikiSearching.value = false
+            }
+        }
+    }
+
+    fun clearOnlineKnowledge() {
+        wikiSearchJob?.cancel()
+        _wikiResult.value = null
+        _activeWikiQuery.value = null
+        _isWikiSearching.value = false
     }
 
     fun getFilteredFoodItems(): List<ToxicFoodItem> {

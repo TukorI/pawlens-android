@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,9 +27,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,14 +53,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.network.OpenSearchResult
 import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
 import com.example.model.ToxicityLevel
@@ -77,6 +90,9 @@ fun FoodNutritionScreen(
     val calcWeightKg by viewModel.calcWeightKg.collectAsStateWithLifecycle()
     val calcActivityFactor by viewModel.calcActivityFactor.collectAsStateWithLifecycle()
     val lifeStageFactor by viewModel.lifeStageFactor.collectAsStateWithLifecycle()
+    val wikiResult by viewModel.wikiResult.collectAsStateWithLifecycle()
+    val isWikiSearching by viewModel.isWikiSearching.collectAsStateWithLifecycle()
+    val activeWikiQuery by viewModel.activeWikiQuery.collectAsStateWithLifecycle()
     val semanticColors = LocalPawSemanticColors.current
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futterrechner
@@ -142,25 +158,37 @@ fun FoodNutritionScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                FlowRow(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
                         selected = speciesFilter == null,
                         onClick = { viewModel.setSpeciesFilter(null) },
-                        label = { Text(stringResource(R.string.filter_all), maxLines = 1) }
+                        label = { Text(stringResource(R.string.filter_all), maxLines = 1) },
+                        leadingIcon = if (speciesFilter == null) {
+                            { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
                     )
                     FilterChip(
                         selected = speciesFilter == PetSpecies.DOG,
-                        onClick = { viewModel.setSpeciesFilter(PetSpecies.DOG) },
-                        label = { Text(stringResource(R.string.species_dog_chip), maxLines = 1) }
+                        onClick = {
+                            viewModel.setSpeciesFilter(if (speciesFilter == PetSpecies.DOG) null else PetSpecies.DOG)
+                        },
+                        label = { Text(stringResource(R.string.species_dog_chip), maxLines = 1) },
+                        leadingIcon = if (speciesFilter == PetSpecies.DOG) {
+                            { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
                     )
                     FilterChip(
                         selected = speciesFilter == PetSpecies.CAT,
-                        onClick = { viewModel.setSpeciesFilter(PetSpecies.CAT) },
-                        label = { Text(stringResource(R.string.species_cat_chip), maxLines = 1) }
+                        onClick = {
+                            viewModel.setSpeciesFilter(if (speciesFilter == PetSpecies.CAT) null else PetSpecies.CAT)
+                        },
+                        label = { Text(stringResource(R.string.species_cat_chip), maxLines = 1) },
+                        leadingIcon = if (speciesFilter == PetSpecies.CAT) {
+                            { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
                     )
                 }
 
@@ -177,7 +205,7 @@ fun FoodNutritionScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Kein Lebensmittel gefunden für '$searchQuery'.\nIm Zweifel bitte vor der Fütterung den Tierarzt fragen!",
+                            text = "Kein lokales Lebensmittel gefunden für '$searchQuery'.\nNutze unten die Online-Suche oder frage im Zweifel den Tierarzt!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -185,8 +213,25 @@ fun FoodNutritionScreen(
                 }
             } else {
                 items(items, key = { it.id }) { item ->
-                    FoodCard(item = item)
+                    FoodCard(
+                        item = item,
+                        forceExpanded = searchQuery.isNotBlank() && items.size == 1,
+                        onFetchWiki = { viewModel.fetchOnlineKnowledge(it) }
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
+                }
+            }
+
+            if (searchQuery.isNotBlank()) {
+                item {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OnlineFoodKnowledgeCard(
+                        searchQuery = searchQuery,
+                        wikiResult = wikiResult,
+                        isSearching = isWikiSearching,
+                        onFetch = { viewModel.fetchOnlineKnowledge(searchQuery) }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
         } else {
@@ -429,8 +474,12 @@ fun FoodNutritionScreen(
 }
 
 @Composable
-private fun FoodCard(item: ToxicFoodItem) {
-    var expanded by remember { mutableStateOf(false) }
+private fun FoodCard(
+    item: ToxicFoodItem,
+    forceExpanded: Boolean = false,
+    onFetchWiki: (String) -> Unit = {}
+) {
+    var expanded by remember(item.id, forceExpanded) { mutableStateOf(forceExpanded) }
 
     val semanticColors = LocalPawSemanticColors.current
     val levelBg = when (item.level) {
@@ -516,7 +565,7 @@ private fun FoodCard(item: ToxicFoodItem) {
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Symptome: ${item.symptoms}",
+                        text = "Symptome & Vergiftungsbild: ${item.symptoms}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -524,7 +573,7 @@ private fun FoodCard(item: ToxicFoodItem) {
                     PawCalloutStrip(
                         accentColor = levelBar,
                         containerColor = levelBg,
-                        title = "Handlungsempfehlung",
+                        title = "Tierärztliche Handlungsempfehlung",
                         body = item.emergencyAdvice
                     )
                     if (item.safeServingTip != null) {
@@ -532,16 +581,182 @@ private fun FoodCard(item: ToxicFoodItem) {
                         PawCalloutStrip(
                             accentColor = MaterialTheme.colorScheme.primary,
                             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                            title = "Zubereitungs-Hinweis",
+                            title = "Zubereitung & sichere Portionsgröße",
                             body = item.safeServingTip
                         )
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            val cleanTerm = item.nameGerman
+                                .substringBefore('(')
+                                .substringBefore('&')
+                                .substringBefore(',')
+                                .trim()
+                            onFetchWiki(cleanTerm)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Ausführliches Wikipedia-Wissen abrufen",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Medizinischer Hinweis: Kein Ersatz für einen Tierarzt. ${item.sourceLabel}; ${item.lastReviewed}; ${item.reviewStatus}.",
                         style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnlineFoodKnowledgeCard(
+    searchQuery: String,
+    wikiResult: OpenSearchResult?,
+    isSearching: Boolean,
+    onFetch: () -> Unit
+) {
+    val context = LocalContext.current
+    PawHairlineCard(
+        cornerRadius = 16.dp,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Enzyklopädie & Hintergrundwissen",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)
+                ) {
+                    Text(
+                        text = "Wikipedia & DuckDuckGo",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            if (isSearching) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Recherchiere freies Wissen zu „$searchQuery“...",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            } else if (wikiResult != null) {
+                Text(
+                    text = wikiResult.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                if (!wikiResult.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = wikiResult.imageUrl,
+                        contentDescription = wikiResult.title,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 160.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+
+                Text(
+                    text = wikiResult.summaryGerman,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Quelle: ${wikiResult.sourceName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    if (!wikiResult.webUrl.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(wikiResult.webUrl))
+                                context.startActivity(intent)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Wikipedia öffnen", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = "Möchtest du detaillierte botanische und chemische Informationen zu „$searchQuery“ aus Wikipedia und DuckDuckGo nachschlagen?",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Button(
+                    onClick = onFetch,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Jetzt aus Wikipedia & DuckDuckGo laden")
                 }
             }
         }

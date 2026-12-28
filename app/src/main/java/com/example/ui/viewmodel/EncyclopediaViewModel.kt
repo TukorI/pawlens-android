@@ -150,9 +150,7 @@ class EncyclopediaViewModel(
     fun askQuestion(query: String) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
-        refreshPrivacySettings()
         val speciesSnapshot = _speciesFilter.value ?: PetSpecies.DOG
-        val liveEnabledSnapshot = _isLiveSearchEnabled.value
         val userMsg = QaMessage(sender = "USER", text = trimmed)
         _qaMessages.value = _qaMessages.value + userMsg
 
@@ -160,24 +158,11 @@ class EncyclopediaViewModel(
         _isAnswering.value = true
         viewModelScope.launch {
             try {
-                val liveResult = if (liveEnabledSnapshot) {
-                    openSearchService.searchDuckDuckGo(trimmed) ?: openSearchService.searchWikipedia(trimmed)
-                } else {
-                    null
-                }
-
                 val localAnswer = aiRepository.askPetAdvice(
                     species = speciesSnapshot,
                     query = trimmed
                 )
-
-                val combinedText = if (liveResult != null && liveResult.summaryGerman.isNotBlank()) {
-                    "$localAnswer\n\nFreies Webwissen (${liveResult.sourceName}):\n„${liveResult.summaryGerman}“"
-                } else {
-                    localAnswer
-                }
-
-                _qaMessages.value = _qaMessages.value + QaMessage(sender = "AI", text = combinedText)
+                _qaMessages.value = _qaMessages.value + QaMessage(sender = "AI", text = localAnswer)
             } finally {
                 activeQaRequests = (activeQaRequests - 1).coerceAtLeast(0)
                 _isAnswering.value = activeQaRequests > 0

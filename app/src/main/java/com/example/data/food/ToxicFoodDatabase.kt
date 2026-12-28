@@ -681,6 +681,48 @@ object ToxicFoodDatabase {
                 )
             }
 
+            // Zitrusfrüchte (Zitrone, Orange, Limette, Mandarine, Grapefruit)
+            q.contains("zitrone") || q.contains("orange") || q.contains("mandarine") ||
+                q.contains("limette") || q.contains("zitrus") || q.contains("grapefruit") -> {
+                ToxicFoodItem(
+                    id = "eval_citrus_$q",
+                    nameGerman = "Einschätzung für „$query“ (Zitrusfrucht)",
+                    appliesTo = null,
+                    level = ToxicityLevel.CAUTION,
+                    toxicAgent = "Ätherische Öle (Limonen, Linalool), Psoralene & Citronensäure",
+                    symptoms = "Heftige Magenreizung, Erbrechen, Schleimhautentzündung, Bauchschmerzen. Bei Katzen zusätzlich Leberbelastung durch ätherische Öle.",
+                    emergencyAdvice = "Zitrusfrüchte sind für Haustiere ungeeignet! Niemals als Futter anbieten. Bei Verzehr frisches Wasser bereitstellen und auf Erbrechen achten."
+                )
+            }
+
+            // Schmerzmittel & Medikamente (Ibuprofen, Paracetamol, Aspirin)
+            q.contains("ibuprofen") || q.contains("paracetamol") || q.contains("aspirin") ||
+                q.contains("diclofenac") || q.contains("voltaren") || q.contains("tablette") -> {
+                ToxicFoodItem(
+                    id = "eval_med_$q",
+                    nameGerman = "Einschätzung für „$query“ (Menschliches Medikament)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Nichtsteroidale Antirheumatika (NSAR) / Paracetamol",
+                    symptoms = "Schwere Magengeschwüre, Magenblutungen, akutes Nieren- und Leberversagen, Methämoglobinämie.",
+                    emergencyAdvice = "HÖCHSTE NOTSTUFE: Menschliche Schmerzmittel sind für Hunde und Katzen in geringsten Dosen tödlich! Sofort mit Verpackung zur nächsten Tierklinik!"
+                )
+            }
+
+            // Giftige Zimmerpflanzen (Monstera, Efeu, Ficus, Dieffenbachie)
+            q.contains("monstera") || q.contains("efeu") || q.contains("ficus") ||
+                q.contains("dieffenbach") || q.contains("philodendron") || q.contains("weihnachtsstern") -> {
+                ToxicFoodItem(
+                    id = "eval_plant_$q",
+                    nameGerman = "Einschätzung für „$query“ (Giftige Zimmerpflanze)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Unlösliche Calciumoxalat-Nadeln (Raphiden) & toxischer Pflanzensaft",
+                    symptoms = "Brennende Schmerzen in Maul und Rachen, Schwellung von Zunge und Atemwegen, extremes Speicheln, Schlucknot.",
+                    emergencyAdvice = "Pflanzenreste sofort aus dem Maul entfernen! Maul vorsichtig mit Wasser ausspülen und Notfall-Tierarzt anrufen."
+                )
+            }
+
             // Fast Food, Salami, stark gewürzt
             q.contains("pizza") || q.contains("doener") || q.contains("burger") ||
                 q.contains("pommes") || q.contains("salami") || q.contains("currywurst") ||
