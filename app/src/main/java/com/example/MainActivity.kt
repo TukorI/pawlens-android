@@ -32,8 +32,8 @@ class MainActivity : ComponentActivity() {
 
         val scannerViewModel = ScannerViewModel(petRepository, aiRepository, applicationContext)
         val foodViewModel = FoodNutritionViewModel()
-        val profileViewModel = PetProfileViewModel(petRepository)
-        val encyclopediaViewModel = EncyclopediaViewModel(aiRepository)
+        val profileViewModel = PetProfileViewModel(petRepository, applicationContext)
+        val encyclopediaViewModel = EncyclopediaViewModel(aiRepository, context = applicationContext)
 
         setContent {
             PawLensTheme {

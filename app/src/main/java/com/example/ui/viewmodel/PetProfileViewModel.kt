@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.HealthEntryEntity
@@ -17,7 +18,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetProfileViewModel(
-    private val petRepository: PetRepository
+    private val petRepository: PetRepository,
+    private val context: Context
 ) : ViewModel() {
 
     val profiles: StateFlow<List<PetProfileEntity>> = petRepository.allProfiles
@@ -78,6 +80,14 @@ class PetProfileViewModel(
     fun deleteHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
             petRepository.deleteHealthEntry(entry)
+        }
+    }
+
+    fun clearAllPersonalData() {
+        viewModelScope.launch {
+            petRepository.clearAllPersonalData()
+            context.filesDir.resolve("photo_scans").deleteRecursively()
+            _selectedPet.value = null
         }
     }
 }

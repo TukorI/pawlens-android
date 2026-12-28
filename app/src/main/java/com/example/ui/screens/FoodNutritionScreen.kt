@@ -68,6 +68,7 @@ fun FoodNutritionScreen(
     val calcSpecies by viewModel.calcSpecies.collectAsStateWithLifecycle()
     val calcWeightKg by viewModel.calcWeightKg.collectAsStateWithLifecycle()
     val calcActivityFactor by viewModel.calcActivityFactor.collectAsStateWithLifecycle()
+    val lifeStageFactor by viewModel.lifeStageFactor.collectAsStateWithLifecycle()
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futter-Rechner
 
@@ -147,6 +148,12 @@ fun FoodNutritionScreen(
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Hinweis: Die Werte sind eine allgemeine Orientierung. Krankheitszustände, Gewichtszunahme/-verlust, Trächtigkeit, Kastration und das konkrete Futterkcal-Werk erfordern eine individuelle tierärztliche Anpassung.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 }
                 Spacer(modifier = Modifier.height(14.dp))
             }
@@ -290,6 +297,29 @@ fun FoodNutritionScreen(
                                 steps = 50,
                                 modifier = Modifier.fillMaxWidth()
                             )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Text(
+                                text = "Lebensphase:",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val stages = listOf(
+                                    "Wachstum" to 1.2,
+                                    "Erwachsen" to 1.0,
+                                    "Senior" to 0.9
+                                )
+                                stages.forEach { (label, factor) ->
+                                    FilterChip(
+                                        selected = kotlin.math.abs(lifeStageFactor - factor) < 0.05,
+                                        onClick = { viewModel.setLifeStageFactor(factor) },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
 
                             Spacer(modifier = Modifier.height(10.dp))
 
@@ -540,6 +570,12 @@ private fun FoodCard(item: ToxicFoodItem) {
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Medizinischer Hinweis: Kein Ersatz für einen Tierarzt. ${item.sourceLabel}; ${item.lastReviewed}; ${item.reviewStatus}.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

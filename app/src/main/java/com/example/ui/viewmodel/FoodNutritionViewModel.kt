@@ -25,6 +25,9 @@ class FoodNutritionViewModel : ViewModel() {
     private val _calcActivityFactor = MutableStateFlow(1.6) // 1.2 to 2.0
     val calcActivityFactor: StateFlow<Double> = _calcActivityFactor.asStateFlow()
 
+    private val _lifeStageFactor = MutableStateFlow(1.0)
+    val lifeStageFactor: StateFlow<Double> = _lifeStageFactor.asStateFlow()
+
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
     }
@@ -54,6 +57,10 @@ class FoodNutritionViewModel : ViewModel() {
         _calcActivityFactor.value = factor
     }
 
+    fun setLifeStageFactor(factor: Double) {
+        _lifeStageFactor.value = factor.coerceIn(0.8, 1.2)
+    }
+
     fun getFilteredFoodItems(): List<ToxicFoodItem> {
         return ToxicFoodDatabase.search(_searchQuery.value, _speciesFilter.value)
     }
@@ -62,7 +69,7 @@ class FoodNutritionViewModel : ViewModel() {
         return ToxicFoodDatabase.calculateDailyNutrition(
             species = _calcSpecies.value,
             weightKg = _calcWeightKg.value,
-            activityFactor = _calcActivityFactor.value
+            activityFactor = (_calcActivityFactor.value * _lifeStageFactor.value).coerceIn(1.0, 2.4)
         )
     }
 }

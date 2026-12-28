@@ -102,6 +102,7 @@ fun AppNavigation(
                 modifier = Modifier.padding(innerPadding)
             )
             NavDestination.SETTINGS -> SettingsPrivacyScreen(
+                profileViewModel = profileViewModel,
                 modifier = Modifier.padding(innerPadding)
             )
         }

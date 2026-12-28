@@ -355,6 +355,14 @@ fun ProfileHealthScreen(
                                     if (entry.notes.isNotBlank()) {
                                         Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                    if (entry.nextDueDate != null) {
+                                        Text(
+                                            "Fällig: " + SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY).format(Date(entry.nextDueDate)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                     Text(
                                         SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY).format(Date(entry.timestamp)),
                                         style = MaterialTheme.typography.labelSmall,
@@ -381,6 +389,7 @@ fun ProfileHealthScreen(
         var birthYear by remember { mutableStateOf("2023") }
         var weight by remember { mutableStateOf("10.0") }
         var notes by remember { mutableStateOf("") }
+        var chipNumber by remember { mutableStateOf("") }
 
         AlertDialog(
             onDismissRequest = { showAddPetDialog = false },
@@ -455,6 +464,13 @@ fun ProfileHealthScreen(
                         label = { Text("Besonderheiten / Notizen") },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = chipNumber,
+                        onValueChange = { chipNumber = it },
+                        label = { Text("Chipnummer") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
             confirmButton = {
@@ -468,7 +484,8 @@ fun ProfileHealthScreen(
                                     breed = breed.trim(),
                                     birthYear = birthYear.toIntOrNull() ?: 2023,
                                     weightKg = weight.toDoubleOrNull() ?: 10.0,
-                                    notes = notes.trim()
+                                    notes = notes.trim(),
+                                    chipNumber = chipNumber.trim()
                                 )
                             )
                             showAddPetDialog = false
@@ -492,6 +509,7 @@ fun ProfileHealthScreen(
         var title by remember { mutableStateOf("") }
         var weightVal by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
+        var dueDateText by remember { mutableStateOf("") }
 
         AlertDialog(
             onDismissRequest = { showAddEntryDialog = false },
@@ -513,6 +531,11 @@ fun ProfileHealthScreen(
                             selected = category == "TIERARZT",
                             onClick = { category = "TIERARZT" },
                             label = { Text("Tierarzt") }
+                        )
+                        FilterChip(
+                            selected = category == "WURMKUR",
+                            onClick = { category = "WURMKUR" },
+                            label = { Text("Wurmkur") }
                         )
                     }
 
@@ -538,6 +561,14 @@ fun ProfileHealthScreen(
                         label = { Text("Notizen / Befund") },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = dueDateText,
+                        onValueChange = { dueDateText = it },
+                        label = { Text("Nächster Termin/Jahr (dd.MM.yyyy)") },
+                        placeholder = { Text("31.12.2027") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
             confirmButton = {
@@ -546,13 +577,19 @@ fun ProfileHealthScreen(
                         val petId = selectedPet?.id ?: return@Button
                         if (title.isNotBlank() || category == "GEWICHT") {
                             val w = weightVal.toDoubleOrNull()
+                            val dueDate = dueDateText.takeIf { it.isNotBlank() }?.let {
+                                runCatching {
+                                    SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).parse(it)?.time
+                                }.getOrNull()
+                            }
                             viewModel.addHealthEntry(
                                 HealthEntryEntity(
                                     petId = petId,
                                     category = category,
                                     title = if (title.isBlank() && category == "GEWICHT") "Gewichts-Messung" else title.trim(),
                                     weightValue = w,
-                                    notes = notes.trim()
+                                    notes = notes.trim(),
+                                    nextDueDate = dueDate
                                 )
                             )
                             showAddEntryDialog = false

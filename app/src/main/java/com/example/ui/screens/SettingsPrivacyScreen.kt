@@ -31,8 +31,15 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,12 +48,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.privacy.PrivacyPreferences
+import com.example.ui.viewmodel.PetProfileViewModel
 
 @Composable
 fun SettingsPrivacyScreen(
+    profileViewModel: PetProfileViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val privacyPreferences = remember(context) { PrivacyPreferences(context) }
+    var liveSearchEnabled by remember {
+        mutableStateOf(privacyPreferences.liveSearchEnabled)
+    }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
@@ -245,6 +260,74 @@ fun SettingsPrivacyScreen(
             }
         }
 
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Live-Wissenssuche",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Erlaubt Wikipedia- und DuckDuckGo-Anfragen. Standardmäßig deaktiviert.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = liveSearchEnabled,
+                            onCheckedChange = {
+                                liveSearchEnabled = it
+                                privacyPreferences.liveSearchEnabled = it
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Lokale Daten löschen",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Entfernt alle Tierprofile, Gesundheitsdaten und Verhaltensscans unwiderruflich von diesem Gerät.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = { showDeleteDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text("Alle Daten löschen")
+                    }
+                }
+            }
+        }
+
         // App & Version Info Card
         item {
             Card(
@@ -278,6 +361,30 @@ fun SettingsPrivacyScreen(
                     }
                 }
             }
+
         }
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Alle lokalen Daten löschen?") },
+            text = { Text("Tierprofile, Gesundheits-Historie, Fotos und Verhaltensscans werden endgültig entfernt.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        profileViewModel.clearAllPersonalData()
+                        showDeleteDialog = false
+                    }
+                ) {
+                    Text("Endgültig löschen", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
     }
 }

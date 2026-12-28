@@ -24,6 +24,9 @@ interface PetDao {
 
     @Delete
     suspend fun deleteProfile(profile: PetProfileEntity)
+
+    @Query("DELETE FROM pet_profiles")
+    suspend fun clearProfiles()
 }
 
 @Dao
@@ -36,6 +39,9 @@ interface BehaviorScanDao {
 
     @Delete
     suspend fun deleteScan(scan: BehaviorScanEntity)
+
+    @Query("DELETE FROM behavior_scans")
+    suspend fun clearScans()
 }
 
 @Dao
@@ -51,4 +57,7 @@ interface HealthEntryDao {
 
     @Delete
     suspend fun deleteEntry(entry: HealthEntryEntity)
+
+    @Query("DELETE FROM health_entries")
+    suspend fun clearEntries()
 }

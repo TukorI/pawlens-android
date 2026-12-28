@@ -87,5 +87,8 @@ data class ToxicFoodItem(
     val toxicAgent: String,
     val symptoms: String,
     val emergencyAdvice: String,
-    val safeServingTip: String? = null
+    val safeServingTip: String? = null,
+    val sourceLabel: String = "Quellenstatus: fachlich zu prüfen",
+    val lastReviewed: String = "Noch nicht fachlich geprüft",
+    val reviewStatus: String = "Nicht freigegeben"
 )

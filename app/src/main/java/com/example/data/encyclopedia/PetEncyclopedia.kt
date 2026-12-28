@@ -10,7 +10,10 @@ data class EncyclopediaArticle(
     val category: String, // "KÖRPERSPRACHE", "LAUTE", "PSYCHOLOGIE", "GESUNDHEIT"
     val summary: String,
     val fullExplanation: String,
-    val practicalTip: String
+    val practicalTip: String,
+    val sourceLabel: String = "Quellenstatus: fachlich zu prüfen",
+    val lastReviewed: String = "Noch nicht fachlich geprüft",
+    val reviewStatus: String = "Nicht freigegeben"
 )
 
 object PetEncyclopedia {

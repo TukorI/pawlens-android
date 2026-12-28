@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AiRepository
@@ -9,6 +10,7 @@ import com.example.data.encyclopedia.EncyclopediaArticle
 import com.example.data.encyclopedia.PetEncyclopedia
 import com.example.data.network.OpenSearchResult
 import com.example.data.network.OpenSearchService
+import com.example.data.privacy.PrivacyPreferences
 import com.example.model.PetSpecies
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,8 +25,11 @@ data class QaMessage(
 
 class EncyclopediaViewModel(
     private val aiRepository: AiRepository,
-    private val openSearchService: OpenSearchService = OpenSearchService()
+    private val openSearchService: OpenSearchService = OpenSearchService(),
+    context: Context
 ) : ViewModel() {
+
+    private val privacyPreferences = PrivacyPreferences(context)
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -94,6 +99,11 @@ class EncyclopediaViewModel(
 
     fun performLiveSearch(query: String) {
         if (query.isBlank()) return
+        if (!privacyPreferences.liveSearchEnabled) {
+            _liveSearchResult.value = null
+            _isSearchingLive.value = false
+            return
+        }
         viewModelScope.launch {
             _isSearchingLive.value = true
             try {
@@ -113,8 +123,11 @@ class EncyclopediaViewModel(
         viewModelScope.launch {
             _isAnswering.value = true
             try {
-                // First check live DuckDuckGo / Wikipedia for free open-web knowledge
-                val liveResult = openSearchService.searchDuckDuckGo(query) ?: openSearchService.searchWikipedia(query)
+                val liveResult = if (privacyPreferences.liveSearchEnabled) {
+                    openSearchService.searchDuckDuckGo(query) ?: openSearchService.searchWikipedia(query)
+                } else {
+                    null
+                }
 
                 val localAnswer = aiRepository.askPetAdvice(
                     species = _speciesFilter.value ?: PetSpecies.DOG,

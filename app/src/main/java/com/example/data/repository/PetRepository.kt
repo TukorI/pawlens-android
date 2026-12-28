@@ -33,4 +33,10 @@ class PetRepository(
     suspend fun saveHealthEntry(entry: HealthEntryEntity): Long = healthDao.insertEntry(entry)
 
     suspend fun deleteHealthEntry(entry: HealthEntryEntity) = healthDao.deleteEntry(entry)
+
+    suspend fun clearAllPersonalData() {
+        healthDao.clearEntries()
+        scanDao.clearScans()
+        petDao.clearProfiles()
+    }
 }

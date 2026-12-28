@@ -1,0 +1,14 @@
+{
+  "modelFile": "pawlens_behavior_lite.tflite",
+  "status": "not-installed",
+  "task": "multi-class pet behavior image classification",
+  "labels": [
+    "Entspannt",
+    "Verspielt",
+    "Angst/Stress",
+    "Warnung/Abwehr",
+    "Reizüberflutung"
+  ],
+  "diagnostic": false,
+  "minimumConfidence": 0.75
+}
