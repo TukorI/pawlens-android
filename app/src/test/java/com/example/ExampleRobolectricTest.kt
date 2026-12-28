@@ -234,55 +234,7 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `offlineLicenseVerifier validates genuine ECDSA tokens and rejects tampering`() {
-    val kpg = java.security.KeyPairGenerator.getInstance("EC").apply {
-      initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
-    }
-    val keyPair = kpg.generateKeyPair()
-    val pubB64 = android.util.Base64.encodeToString(keyPair.public.encoded, android.util.Base64.NO_WRAP)
-
-    val payloadJson = """{"v":1,"tier":"pro","label":"Supporter #42"}"""
-    val payloadB64 = android.util.Base64.encodeToString(
-      payloadJson.toByteArray(Charsets.UTF_8),
-      android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
-    )
-    val signingInput = "PAWLENS1.$payloadB64"
-    val sigBytes = java.security.Signature.getInstance("SHA256withECDSA").run {
-      initSign(keyPair.private)
-      update(signingInput.toByteArray(Charsets.UTF_8))
-      sign()
-    }
-    val sigB64 = android.util.Base64.encodeToString(
-      sigBytes,
-      android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
-    )
-    val validToken = "  $signingInput.$sigB64 \n"
-
-    val ok = com.example.data.pro.OfflineLicenseVerifier.verify(validToken, pubB64)
-    assertTrue(ok is com.example.data.pro.LicenseVerificationResult.Valid)
-    assertEquals("Supporter #42", (ok as com.example.data.pro.LicenseVerificationResult.Valid).label)
-
-    // Tamper payload -> must fail signature verification
-    val tamperedPayload = android.util.Base64.encodeToString(
-      """{"v":1,"tier":"pro","label":"Hacker"}""".toByteArray(Charsets.UTF_8),
-      android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
-    )
-    val tampered = com.example.data.pro.OfflineLicenseVerifier.verify("PAWLENS1.$tamperedPayload.$sigB64", pubB64)
-    assertEquals(
-      com.example.data.pro.LicenseVerificationResult.Invalid(com.example.data.pro.LicenseInvalidReason.INVALID_SIGNATURE),
-      tampered
-    )
-
-    // Unconfigured blank key -> reports KEY_NOT_CONFIGURED cleanly
-    val unconfigured = com.example.data.pro.OfflineLicenseVerifier.verify("$signingInput.$sigB64", "")
-    assertEquals(
-      com.example.data.pro.LicenseVerificationResult.Invalid(com.example.data.pro.LicenseInvalidReason.KEY_NOT_CONFIGURED),
-      unconfigured
-    )
-  }
-
-  @Test
-  fun `proAccessManager enforces weekly quota rolling reset and release debug guard`() {
+  fun `proAccessManager enforces weekly quota rolling reset supporter unlock and release debug guard`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     var nowMs = 1_750_000_000_000L
     val store = com.example.data.pro.ProPreferencesStore(context) { nowMs }
@@ -292,7 +244,6 @@ class ExampleRobolectricTest {
     val releaseManager = com.example.data.pro.ProAccessManager(
       context = context,
       isDebugBuild = false,
-      publicKeyBase64 = "",
       store = store
     )
     releaseManager.setDebugProEnabled(true)
@@ -308,11 +259,18 @@ class ExampleRobolectricTest {
     assertTrue("Expected weekly quota to reset after 7 days", releaseManager.canRunPhotoScan())
     assertEquals(0, releaseManager.state.value.weeklyScansUsed)
 
+    // Confirming supporter unlock enables Pro cleanly even in release builds
+    releaseManager.unlockAsSupporter()
+    assertTrue(releaseManager.isPro)
+    assertTrue(releaseManager.canExportPdf())
+    assertTrue(releaseManager.canUseJsonBackup())
+    releaseManager.lockSupporterPro()
+    assertEquals(false, releaseManager.isPro)
+
     // Debug build honors simulation toggle and clearAll resets it
     val debugManager = com.example.data.pro.ProAccessManager(
       context = context,
       isDebugBuild = true,
-      publicKeyBase64 = "",
       store = store
     )
     debugManager.setDebugProEnabled(true)
@@ -322,7 +280,7 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `viewModels enforce free limits and unlock cleanly when debug pro is enabled`() = runBlocking {
+  fun `viewModels enforce free limits and unlock cleanly on supporter confirmation`() = runBlocking {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
       .allowMainThreadQueries()
@@ -332,7 +290,6 @@ class ExampleRobolectricTest {
     val proManager = com.example.data.pro.ProAccessManager(
       context = context,
       isDebugBuild = true,
-      publicKeyBase64 = "",
       store = store
     )
 
@@ -376,10 +333,11 @@ class ExampleRobolectricTest {
       }
       scannerVm.analyzePhotoUpload("Vierter Scan", null)
       assertEquals(com.example.data.pro.ProFeatureReason.UNLIMITED_PHOTO_SCANS, profileVm.proPromptReason.value)
-      profileVm.dismissProPrompt()
 
-      // Enabling debug Pro unlocks 2nd pet creation immediately
-      profileVm.setDebugProEnabled(true)
+      // Confirming "Ich habe bereits unterstützt" unlocks all Pro features immediately
+      profileVm.confirmSupporterPro()
+      assertNull(profileVm.proPromptReason.value)
+      assertTrue(profileVm.proState.value.isPro)
       profileVm.saveProfile(PetProfileEntity(name = "Minka", species = "CAT", breed = "BKH"))
       awaitCondition { repo.allProfiles.first().size == 2 }
       assertEquals(2, repo.allProfiles.first().size)

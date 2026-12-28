@@ -19,7 +19,7 @@ import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Coffee
-import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -32,9 +32,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,16 +59,16 @@ import com.example.ui.theme.LocalPawSemanticColors
 fun ProPromptSheet(
     reason: ProFeatureReason,
     proState: ProAccessState,
-    feedback: Pair<Boolean, String>?,
-    onActivateKey: (String) -> Unit,
-    onRemoveKey: () -> Unit,
+    onConfirmSupporter: () -> Unit,
+    onResetSupporter: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val semanticColors = LocalPawSemanticColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var keyInput by remember { mutableStateOf("") }
     var browserError by remember { mutableStateOf<String?>(null) }
+    val supportUrl = stringResource(R.string.support_url)
+    val noBrowserMessage = stringResource(R.string.error_no_browser)
 
     val reasonText = stringResource(
         when (reason) {
@@ -161,7 +161,7 @@ fun ProPromptSheet(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (proState.isDebugOverrideActive && !proState.hasValidLicense) {
+                            text = if (proState.isDebugOverrideActive && !proState.isSupporterUnlocked) {
                                 stringResource(R.string.pro_settings_status_debug)
                             } else {
                                 stringResource(R.string.pro_active_badge)
@@ -203,11 +203,11 @@ fun ProPromptSheet(
                     val opened = runCatching {
                         val intent = Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse(context.getString(R.string.support_url))
+                            Uri.parse(supportUrl)
                         )
                         context.startActivity(intent)
                     }.isSuccess
-                    browserError = if (opened) null else context.getString(R.string.error_no_browser)
+                    browserError = if (opened) null else noBrowserMessage
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = semanticColors.supportAccent,
@@ -216,12 +216,12 @@ fun ProPromptSheet(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("pro_support_get_key_button")
+                    .testTag("pro_support_buymeacoffee_button")
             ) {
                 Icon(Icons.Default.Coffee, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.pro_support_get_key),
+                    text = stringResource(R.string.pro_support_buymeacoffee),
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -236,51 +236,29 @@ fun ProPromptSheet(
                 )
             }
 
-            OutlinedTextField(
-                value = keyInput,
-                onValueChange = { keyInput = it },
-                label = { Text(stringResource(R.string.pro_key_label)) },
-                placeholder = { Text(stringResource(R.string.pro_key_placeholder)) },
-                leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("pro_key_input")
-            )
-
-            if (feedback != null) {
-                val (isError, message) = feedback
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isError) MaterialTheme.colorScheme.error else semanticColors.statusOnSafeContainer,
-                    modifier = Modifier.testTag("pro_key_feedback")
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { onActivateKey(keyInput) },
+            if (!proState.isSupporterUnlocked) {
+                OutlinedButton(
+                    onClick = onConfirmSupporter,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
-                        .weight(1f)
-                        .testTag("pro_unlock_button")
+                        .fillMaxWidth()
+                        .testTag("pro_confirm_supporter_button")
                 ) {
-                    Text(stringResource(R.string.pro_unlock_button), fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.pro_confirm_supporter_button),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-                if (proState.hasValidLicense) {
-                    OutlinedButton(
-                        onClick = onRemoveKey,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("pro_remove_key_button")
-                    ) {
-                        Text(stringResource(R.string.pro_remove_key_button))
-                    }
+            } else {
+                TextButton(
+                    onClick = onResetSupporter,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pro_reset_supporter_button")
+                ) {
+                    Text(stringResource(R.string.pro_reset_supporter_button))
                 }
             }
 

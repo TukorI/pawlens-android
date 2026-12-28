@@ -17,8 +17,6 @@ import com.example.data.privacy.PrivacyPreferences
 import com.example.data.privacy.ThemePreferenceStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
-import com.example.data.pro.LicenseInvalidReason
-import com.example.data.pro.LicenseVerificationResult
 import com.example.data.pro.ProAccessManager
 import com.example.data.pro.ProAccessState
 import com.example.data.pro.ProFeatureReason
@@ -51,9 +49,6 @@ class PetProfileViewModel(
 
     val proState: StateFlow<ProAccessState> = proAccessManager.state
     val proPromptReason: StateFlow<ProFeatureReason?> = proAccessManager.promptReason
-
-    private val _proActivationFeedback = MutableStateFlow<Pair<Boolean, String>?>(null)
-    val proActivationFeedback: StateFlow<Pair<Boolean, String>?> = _proActivationFeedback.asStateFlow()
 
     val profiles: StateFlow<List<PetProfileEntity>> = petRepository.allProfiles
         .stateIn(
@@ -117,40 +112,23 @@ class PetProfileViewModel(
     }
 
     fun openProPrompt(reason: ProFeatureReason) {
-        _proActivationFeedback.value = null
         proAccessManager.requestProPrompt(reason)
     }
 
     fun dismissProPrompt() {
-        _proActivationFeedback.value = null
         proAccessManager.dismissProPrompt()
     }
 
-    fun clearProActivationFeedback() {
-        _proActivationFeedback.value = null
+    fun confirmSupporterPro() {
+        proAccessManager.unlockAsSupporter()
+        proAccessManager.dismissProPrompt()
+        _operationIsError.value = false
+        _operationMessage.value = context.getString(R.string.pro_unlocked_toast)
     }
 
-    fun activateProLicenseKey(rawKey: String) {
-        when (val result = proAccessManager.activateLicenseKey(rawKey)) {
-            is LicenseVerificationResult.Valid -> {
-                _proActivationFeedback.value = false to context.getString(R.string.pro_key_activated_feedback, result.label)
-            }
-            is LicenseVerificationResult.Invalid -> {
-                val msgRes = when (result.reason) {
-                    LicenseInvalidReason.EMPTY -> R.string.pro_key_error_empty
-                    LicenseInvalidReason.MALFORMED,
-                    LicenseInvalidReason.INVALID_PAYLOAD -> R.string.pro_key_error_malformed
-                    LicenseInvalidReason.KEY_NOT_CONFIGURED -> R.string.pro_key_error_not_configured
-                    LicenseInvalidReason.INVALID_SIGNATURE -> R.string.pro_key_error_signature
-                }
-                _proActivationFeedback.value = true to context.getString(msgRes)
-            }
-        }
-    }
-
-    fun removeProLicenseKey() {
-        proAccessManager.removeLicenseKey()
-        _proActivationFeedback.value = false to context.getString(R.string.pro_key_removed_feedback)
+    fun resetSupporterPro() {
+        proAccessManager.lockSupporterPro()
+        proAccessManager.dismissProPrompt()
     }
 
     fun setDebugProEnabled(enabled: Boolean) {
@@ -350,7 +328,6 @@ class PetProfileViewModel(
                 vetStore.clear()
             }
             proAccessManager.clearAll()
-            _proActivationFeedback.value = null
             _vetContact.value = VetContact()
             _themeMode.value = AppThemeMode.SYSTEM
             _selectedPet.value = null

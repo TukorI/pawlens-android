@@ -13,7 +13,7 @@ Dieses Dokument fasst den aktuellen Stand von **PawLens** (`com.aistudio.pawlens
 - **Sichere Ablage optionaler Schlüssel:** API-Schlüssel für optionale Bilddienste werden verschlüsselt im Android Keystore (`AES/GCM/NoPadding`, 256-Bit) gespeichert und strikt an den jeweiligen Anbieter gebunden.
 - **Offline-First & Opt-in:** Alle Kernfunktionen arbeiten ohne Internet. Wikipedia, DuckDuckGo sowie optionale externe Bilddienste sind standardmäßig **aus**.
 - **Store-Metadaten (Fastlane):** Vollständig unter `fastlane/metadata/android/de-DE/` und `en-US/` gepflegt (`title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/1.txt`).
-- **Freiwillige Unterstützung & Pro-Schlüssel:** `https://buymeacoffee.com/tukori` sowie eine 100 % offline prüfbare ECDSA-Einmal-Freischaltung (`OfflineLicenseVerifier`, ohne Billing-SDK, ohne Server, ohne Account; öffentlicher Schlüssel in `OfflineLicenseVerifier.DEFAULT_PUBLIC_KEY_BASE64` konfigurierbar, privater Schlüssel bleibt außerhalb des Repositories).
+- **Freiwillige Unterstützung & Pro-Funktionen:** `https://buymeacoffee.com/tukori` sowie eine freiwillige, vertrauensbasierte „Bereits unterstützt“-Freischaltung für Pro-Extras (kein Billing-SDK, kein Schlüsselzwang, kein Server, kein Account).
 
 ## IzzyOnDroid vs. offizielles F-Droid-Hauptrepository
 

@@ -54,6 +54,7 @@ fun VetEmergencyCard(
     val context = LocalContext.current
     var showEditDialog by remember { mutableStateOf(false) }
     var dialError by remember { mutableStateOf<String?>(null) }
+    val noDialerMessage = stringResource(R.string.error_no_dialer)
 
     ElevatedCard(
         modifier = modifier
@@ -130,7 +131,7 @@ fun VetEmergencyCard(
                                 val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${vetContact.phoneNumber}"))
                                 context.startActivity(dialIntent)
                             }.isSuccess
-                            dialError = if (opened) null else context.getString(R.string.error_no_dialer)
+                            dialError = if (opened) null else noDialerMessage
                         },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("call_vet_button")

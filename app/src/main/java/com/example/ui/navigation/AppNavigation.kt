@@ -86,7 +86,6 @@ fun AppNavigation(
     val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
     val proState by profileViewModel.proState.collectAsStateWithLifecycle()
     val proPromptReason by profileViewModel.proPromptReason.collectAsStateWithLifecycle()
-    val proFeedback by profileViewModel.proActivationFeedback.collectAsStateWithLifecycle()
 
     LaunchedEffect(dataResetCount) {
         if (dataResetCount > 0) {
@@ -212,9 +211,8 @@ fun AppNavigation(
         ProPromptSheet(
             reason = reason,
             proState = proState,
-            feedback = proFeedback,
-            onActivateKey = { profileViewModel.activateProLicenseKey(it) },
-            onRemoveKey = { profileViewModel.removeProLicenseKey() },
+            onConfirmSupporter = { profileViewModel.confirmSupporterPro() },
+            onResetSupporter = { profileViewModel.resetSupporterPro() },
             onDismiss = { profileViewModel.dismissProPrompt() }
         )
     }

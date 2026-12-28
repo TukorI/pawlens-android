@@ -89,6 +89,8 @@ fun SettingsPrivacyScreen(
     val backupIsError by profileViewModel.backupIsError.collectAsStateWithLifecycle()
     val proState by profileViewModel.proState.collectAsStateWithLifecycle()
     val semanticColors = LocalPawSemanticColors.current
+    val supportUrl = stringResource(R.string.support_url)
+    val noBrowserMessage = stringResource(R.string.error_no_browser)
 
     LaunchedEffect(dataResetCount) {
         liveSearchEnabled = privacyPreferences.liveSearchEnabled
@@ -188,10 +190,10 @@ fun SettingsPrivacyScreen(
                     Button(
                         onClick = {
                             val opened = runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(context.getString(R.string.support_url)))
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(supportUrl))
                                 context.startActivity(intent)
                             }.isSuccess
-                            browserError = if (opened) null else context.getString(R.string.error_no_browser)
+                            browserError = if (opened) null else noBrowserMessage
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = semanticColors.supportAccent,

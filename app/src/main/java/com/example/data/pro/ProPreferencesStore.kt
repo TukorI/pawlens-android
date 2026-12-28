@@ -12,20 +12,10 @@ class ProPreferencesStore(
         Context.MODE_PRIVATE
     )
 
-    var licenseToken: String?
-        get() = preferences.getString(KEY_LICENSE_TOKEN, null)?.takeIf { it.isNotBlank() }
+    var isSupporterUnlocked: Boolean
+        get() = preferences.getBoolean(KEY_SUPPORTER_UNLOCKED, false)
         set(value) {
-            preferences.edit().apply {
-                if (value.isNullOrBlank()) remove(KEY_LICENSE_TOKEN) else putString(KEY_LICENSE_TOKEN, value)
-            }.apply()
-        }
-
-    var licenseLabel: String?
-        get() = preferences.getString(KEY_LICENSE_LABEL, null)?.takeIf { it.isNotBlank() }
-        set(value) {
-            preferences.edit().apply {
-                if (value.isNullOrBlank()) remove(KEY_LICENSE_LABEL) else putString(KEY_LICENSE_LABEL, value)
-            }.apply()
+            preferences.edit().putBoolean(KEY_SUPPORTER_UNLOCKED, value).apply()
         }
 
     var isDebugOverrideEnabled: Boolean
@@ -82,8 +72,7 @@ class ProPreferencesStore(
 
     companion object {
         private const val PREFS_NAME = "pawlens_pro"
-        private const val KEY_LICENSE_TOKEN = "license_token"
-        private const val KEY_LICENSE_LABEL = "license_label"
+        private const val KEY_SUPPORTER_UNLOCKED = "supporter_pro_unlocked"
         private const val KEY_WEEKLY_SCANS_USED = "weekly_scans_used"
         private const val KEY_WEEKLY_WINDOW_START = "weekly_window_start_ms"
         private const val KEY_DEBUG_PRO = "debug_pro_override"

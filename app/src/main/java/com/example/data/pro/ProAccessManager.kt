@@ -18,15 +18,14 @@ enum class ProFeatureReason {
 }
 
 data class ProAccessState(
-    val hasValidLicense: Boolean = false,
-    val licenseLabel: String? = null,
+    val isSupporterUnlocked: Boolean = false,
     val isDebugOverrideActive: Boolean = false,
     val isDebugBuild: Boolean = false,
     val weeklyScansUsed: Int = 0,
     val weeklyScansLimit: Int = ProAccessManager.FREE_WEEKLY_PHOTO_SCAN_LIMIT
 ) {
     val isPro: Boolean
-        get() = hasValidLicense || (isDebugBuild && isDebugOverrideActive)
+        get() = isSupporterUnlocked || (isDebugBuild && isDebugOverrideActive)
 
     val remainingFreePhotoScans: Int
         get() = (weeklyScansLimit - weeklyScansUsed).coerceAtLeast(0)
@@ -35,7 +34,6 @@ data class ProAccessState(
 class ProAccessManager(
     context: Context,
     private val isDebugBuild: Boolean = BuildConfig.DEBUG,
-    private val publicKeyBase64: String = OfflineLicenseVerifier.DEFAULT_PUBLIC_KEY_BASE64,
     private val store: ProPreferencesStore = ProPreferencesStore(context)
 ) {
     private val _state = MutableStateFlow(buildState())
@@ -85,22 +83,13 @@ class ProAccessManager(
 
     fun canUseJsonBackup(): Boolean = isPro
 
-    fun activateLicenseKey(rawToken: String): LicenseVerificationResult {
-        val result = OfflineLicenseVerifier.verify(
-            rawToken = rawToken,
-            publicKeyBase64 = publicKeyBase64
-        )
-        if (result is LicenseVerificationResult.Valid) {
-            store.licenseToken = OfflineLicenseVerifier.normalizeToken(rawToken)
-            store.licenseLabel = result.label
-            _state.value = buildState()
-        }
-        return result
+    fun unlockAsSupporter() {
+        store.isSupporterUnlocked = true
+        _state.value = buildState()
     }
 
-    fun removeLicenseKey() {
-        store.licenseToken = null
-        store.licenseLabel = null
+    fun lockSupporterPro() {
+        store.isSupporterUnlocked = false
         _state.value = buildState()
     }
 
@@ -121,22 +110,11 @@ class ProAccessManager(
     }
 
     private fun buildState(): ProAccessState {
-        val storedToken = store.licenseToken
-        val validResult = storedToken?.let { token ->
-            OfflineLicenseVerifier.verify(token, publicKeyBase64) as? LicenseVerificationResult.Valid
-        }
-        if (storedToken != null && validResult == null) {
-            // Do not keep tampered or unverified tokens around.
-            store.licenseToken = null
-            store.licenseLabel = null
-        }
-
         val weeklyUsed = store.getCurrentWeeklyScanCount()
         val debugOverride = isDebugBuild && store.isDebugOverrideEnabled
 
         return ProAccessState(
-            hasValidLicense = validResult != null,
-            licenseLabel = validResult?.label ?: store.licenseLabel?.takeIf { validResult != null },
+            isSupporterUnlocked = store.isSupporterUnlocked,
             isDebugOverrideActive = debugOverride,
             isDebugBuild = isDebugBuild,
             weeklyScansUsed = weeklyUsed,

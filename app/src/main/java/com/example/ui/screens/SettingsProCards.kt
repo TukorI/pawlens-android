@@ -44,10 +44,7 @@ internal fun ProStatusSettingsCard(
 ) {
     val semanticColors = LocalPawSemanticColors.current
     val statusText = when {
-        proState.hasValidLicense -> stringResource(
-            R.string.pro_settings_status_active,
-            proState.licenseLabel.orEmpty()
-        )
+        proState.isSupporterUnlocked -> stringResource(R.string.pro_settings_status_supporter)
         proState.isDebugOverrideActive -> stringResource(R.string.pro_settings_status_debug)
         else -> stringResource(
             R.string.pro_settings_status_free,
