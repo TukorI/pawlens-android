@@ -69,8 +69,8 @@
 
 ```bash
 # Repository klonen
-git clone https://github.com/DEIN-BENUTZERNAME/PawLens.git
-cd PawLens
+git clone https://github.com/TukorI/pawlens-android.git
+cd pawlens-android
 
 # Debug APK kompilieren
 ./gradlew assembleDebug

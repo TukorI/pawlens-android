@@ -2,5 +2,12 @@
   "name": "PawLens",
   "description": "KI-Erkennung & Verhaltens-Dolmetscher für Hunde und Katzen – analysiert Körpersprache, Rassen, Lautäußerungen und liefert fundierte Empfehlungen zu Wohlbefinden und Verhalten.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "OFFLINE_PET_BEHAVIOR_ANALYSIS",
+    "TOXIC_FOOD_DATABASE",
+    "PET_HEALTH_TRACKING",
+    "BREED_DATABASE",
+    "NUTRITION_CALCULATOR",
+    "LOCAL_TENSORFLOW_LITE_CLASSIFICATION"
+  ]
 }
