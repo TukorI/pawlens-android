@@ -1,0 +1,68 @@
+package com.example.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import com.example.data.food.ToxicFoodDatabase
+import com.example.model.PetSpecies
+import com.example.model.ToxicFoodItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class FoodNutritionViewModel : ViewModel() {
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _speciesFilter = MutableStateFlow<PetSpecies?>(null)
+    val speciesFilter: StateFlow<PetSpecies?> = _speciesFilter.asStateFlow()
+
+    private val _calcSpecies = MutableStateFlow(PetSpecies.DOG)
+    val calcSpecies: StateFlow<PetSpecies> = _calcSpecies.asStateFlow()
+
+    private val _calcWeightKg = MutableStateFlow(15.0)
+    val calcWeightKg: StateFlow<Double> = _calcWeightKg.asStateFlow()
+
+    private val _calcActivityFactor = MutableStateFlow(1.6) // 1.2 to 2.0
+    val calcActivityFactor: StateFlow<Double> = _calcActivityFactor.asStateFlow()
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun setSpeciesFilter(species: PetSpecies?) {
+        _speciesFilter.value = species
+    }
+
+    fun setCalcSpecies(species: PetSpecies) {
+        _calcSpecies.value = species
+        if (species == PetSpecies.CAT) {
+            _calcWeightKg.value = 4.5
+            _calcActivityFactor.value = 1.2
+        } else {
+            _calcWeightKg.value = 15.0
+            _calcActivityFactor.value = 1.6
+        }
+    }
+
+    fun setCalcWeight(weight: Double) {
+        if (weight > 0) {
+            _calcWeightKg.value = weight
+        }
+    }
+
+    fun setCalcActivity(factor: Double) {
+        _calcActivityFactor.value = factor
+    }
+
+    fun getFilteredFoodItems(): List<ToxicFoodItem> {
+        return ToxicFoodDatabase.search(_searchQuery.value, _speciesFilter.value)
+    }
+
+    fun getNutritionCalculation(): ToxicFoodDatabase.CalorieRequirement {
+        return ToxicFoodDatabase.calculateDailyNutrition(
+            species = _calcSpecies.value,
+            weightKg = _calcWeightKg.value,
+            activityFactor = _calcActivityFactor.value
+        )
+    }
+}

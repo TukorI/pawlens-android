@@ -1,0 +1,36 @@
+package com.example.data.repository
+
+import com.example.data.local.BehaviorScanDao
+import com.example.data.local.BehaviorScanEntity
+import com.example.data.local.HealthEntryDao
+import com.example.data.local.HealthEntryEntity
+import com.example.data.local.PetDao
+import com.example.data.local.PetProfileEntity
+import kotlinx.coroutines.flow.Flow
+
+class PetRepository(
+    private val petDao: PetDao,
+    private val scanDao: BehaviorScanDao,
+    private val healthDao: HealthEntryDao
+) {
+    val allProfiles: Flow<List<PetProfileEntity>> = petDao.getAllProfiles()
+    val allScans: Flow<List<BehaviorScanEntity>> = scanDao.getAllScans()
+
+    fun getProfile(id: Long): Flow<PetProfileEntity?> = petDao.getProfileById(id)
+
+    suspend fun saveProfile(profile: PetProfileEntity): Long = petDao.insertProfile(profile)
+
+    suspend fun updateProfile(profile: PetProfileEntity) = petDao.updateProfile(profile)
+
+    suspend fun deleteProfile(profile: PetProfileEntity) = petDao.deleteProfile(profile)
+
+    suspend fun saveScan(scan: BehaviorScanEntity): Long = scanDao.insertScan(scan)
+
+    suspend fun deleteScan(scan: BehaviorScanEntity) = scanDao.deleteScan(scan)
+
+    fun getHealthEntries(petId: Long): Flow<List<HealthEntryEntity>> = healthDao.getEntriesForPet(petId)
+
+    suspend fun saveHealthEntry(entry: HealthEntryEntity): Long = healthDao.insertEntry(entry)
+
+    suspend fun deleteHealthEntry(entry: HealthEntryEntity) = healthDao.deleteEntry(entry)
+}
