@@ -35,10 +35,10 @@
     <string name="error_no_dialer">Es konnte keine Telefon-App zum Anrufen gefunden werden.</string>
 
     <!-- Species & Common Labels -->
-    <string name="species_dog_chip">🐕 Hund</string>
-    <string name="species_cat_chip">🐈 Katze</string>
-    <string name="species_dogs_chip">🐕 Hunde</string>
-    <string name="species_cats_chip">🐈 Katzen</string>
+    <string name="species_dog_chip">Hund</string>
+    <string name="species_cat_chip">Katze</string>
+    <string name="species_dogs_chip">Hunde</string>
+    <string name="species_cats_chip">Katzen</string>
     <string name="filter_all">Alle</string>
     <string name="pet_avatar_cd">Tierfoto</string>
 
@@ -104,10 +104,10 @@
     <string name="food_calc_lifestage">Lebensphase:</string>
     <string name="food_calc_activity">Aktivitätsniveau:</string>
     <string name="food_calc_result_title">Empfohlene Tagesration:</string>
-    <string name="food_wet_title">🥩 Nassfutter</string>
-    <string name="food_wet_unit">pro Tag (~90 kcal/100g)</string>
-    <string name="food_dry_title">🥣 Trockenfutter</string>
-    <string name="food_dry_unit">pro Tag (~360 kcal/100g)</string>
+    <string name="food_wet_title">Nassfutter</string>
+    <string name="food_wet_unit">pro Tag (~90 kcal/100 g)</string>
+    <string name="food_dry_title">Trockenfutter</string>
+    <string name="food_dry_unit">pro Tag (~360 kcal/100 g)</string>
 
     <!-- Profile & Health Screen -->
     <string name="profile_subtitle">Impfungen, Erinnerungen und Gewicht</string>
@@ -131,6 +131,13 @@
     <string name="vet_card_title">Tierarzt &amp; Notfallkontakt</string>
     <string name="vet_card_empty">Hinterlege hier Praxisname und Notfallnummer, damit sie im Ernstfall sofort griffbereit sind.</string>
     <string name="vet_dialog_title">Tierarztkontakt bearbeiten</string>
+
+    <string name="tierpass_scan_button">Tierpass scannen</string>
+    <string name="tierpass_scan_card_title">Papier-Impfpass digitalisieren</string>
+    <string name="tierpass_scan_card_body">Fotografiere deinen EU-Heimtierausweis oder Impfpass. Offline-OCR erkennt Text &amp; Chipnummer lokal; ein aktivierter Vision-Dienst liest zusätzlich Handschrift &amp; Aufkleber aus.</string>
+    <string name="tierpass_scan_loading">Tierpass wird ausgelesen…</string>
+    <string name="tierpass_scan_review_title">Erkannte Passdaten prüfen</string>
+    <string name="tierpass_scan_save_button">In Tierpass übernehmen</string>
 
     <!-- Encyclopedia Screen -->
     <string name="encyclopedia_title">Wissen &amp; Rassen</string>

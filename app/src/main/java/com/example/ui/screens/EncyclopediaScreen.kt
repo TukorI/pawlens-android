@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,24 +21,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.QuestionAnswer
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +52,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.model.PetSpecies
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.components.PawScreenHeader
+import com.example.ui.components.PawSegmentedTabs
+import com.example.ui.components.PawSpeciesTag
 import com.example.ui.viewmodel.EncyclopediaViewModel
 
 @Composable
@@ -80,7 +80,7 @@ fun EncyclopediaScreen(
         viewModel.refreshPrivacySettings()
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Körpersprache, 1 = Rassen, 2 = Suche & Ratgeber
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Signale, 1 = Rassen, 2 = Ratgeber
     var questionInput by remember { mutableStateOf("") }
     var liveSearchInput by remember { mutableStateOf("") }
 
@@ -113,72 +113,27 @@ fun EncyclopediaScreen(
         contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp)
     ) {
         item {
-            Text(
-                text = stringResource(R.string.encyclopedia_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = stringResource(R.string.encyclopedia_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            PawScreenHeader(
+                eyebrow = "WISSENSDATENBANK",
+                title = stringResource(R.string.encyclopedia_title),
+                subtitle = stringResource(R.string.encyclopedia_subtitle)
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.clip(RoundedCornerShape(12.dp))
-            ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = {
-                        Text(
-                            stringResource(R.string.encyclopedia_tab_signals),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    icon = { Icon(Icons.Default.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = {
-                        Text(
-                            stringResource(R.string.encyclopedia_tab_breeds),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    icon = { Icon(Icons.Default.Pets, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = {
-                        Text(
-                            stringResource(R.string.encyclopedia_tab_guide),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    icon = { Icon(Icons.Default.QuestionAnswer, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-            }
+            PawSegmentedTabs(
+                tabs = listOf(
+                    stringResource(R.string.encyclopedia_tab_signals),
+                    stringResource(R.string.encyclopedia_tab_breeds),
+                    stringResource(R.string.encyclopedia_tab_guide)
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        // TAB 0: Body Language Articles
         if (selectedTab == 0) {
             item {
                 OutlinedTextField(
@@ -203,21 +158,24 @@ fun EncyclopediaScreen(
 
             val articles = viewModel.getFilteredArticles()
             items(articles, key = { it.id }) { article ->
-                Card(
+                PawHairlineCard(
+                    cornerRadius = 14.dp,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { viewModel.selectArticle(article) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                        .minimumInteractiveComponentSize()
+                        .clickable { viewModel.selectArticle(article) }
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = "${if (article.species == PetSpecies.DOG) "🐕" else "🐈"} ${article.category}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PawEyebrow(text = article.category, color = MaterialTheme.colorScheme.primary)
+                            PawSpeciesTag(species = article.species.name)
+                        }
                         Text(
                             text = article.titleGerman,
                             style = MaterialTheme.typography.titleMedium,
@@ -228,18 +186,17 @@ fun EncyclopediaScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = article.summary,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }
         } else if (selectedTab == 1) {
-            // TAB 1: Breed Database
             item {
                 OutlinedTextField(
                     value = breedSearchQuery,
@@ -263,76 +220,75 @@ fun EncyclopediaScreen(
 
             val breeds = viewModel.getFilteredBreeds()
             items(breeds, key = { it.id }) { breed ->
-                Card(
+                PawHairlineCard(
+                    cornerRadius = 14.dp,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { viewModel.selectBreed(breed) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                        .minimumInteractiveComponentSize()
+                        .clickable { viewModel.selectBreed(breed) }
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${if (breed.species == PetSpecies.DOG) "🐕" else "🐈"} ${breed.nameGerman}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            PawSpeciesTag(species = breed.species.name)
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
                             ) {
                                 Text(
                                     text = breed.originCountry,
                                     style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }
 
                         Text(
-                            text = breed.category,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            text = breed.nameGerman,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        PawEyebrow(text = breed.category, color = MaterialTheme.colorScheme.primary)
 
                         Text(
                             text = breed.temperamentDescription,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         Text(
-                            text = "🐾 Besonderheit: ${breed.typicalBodyLanguageQuirks}",
+                            text = "Besonderheit: ${breed.typicalBodyLanguageQuirks}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }
         } else {
-            // TAB 2: Free Live Search & Q&A Chat
             item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                PawHairlineCard(
+                    cornerRadius = 14.dp,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -342,6 +298,7 @@ fun EncyclopediaScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.encyclopedia_live_search_subtitle),
                             style = MaterialTheme.typography.bodySmall,
@@ -352,14 +309,15 @@ fun EncyclopediaScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = stringResource(R.string.encyclopedia_live_search_disabled_notice),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(8.dp)
+                                    modifier = Modifier.padding(10.dp)
                                 )
                             }
                         }
@@ -401,11 +359,12 @@ fun EncyclopediaScreen(
                         if (liveSearchResult != null) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
+                                Column(modifier = Modifier.padding(12.dp)) {
                                     Text(
                                         text = liveSearchResult!!.title,
                                         fontWeight = FontWeight.Bold,
@@ -437,6 +396,8 @@ fun EncyclopediaScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+                PawEyebrow(text = "RATGEBER-DIALOG")
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.encyclopedia_qa_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -445,7 +406,6 @@ fun EncyclopediaScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Chat Messages
             items(qaMessages) { msg ->
                 val isUser = msg.sender == "USER"
                 Row(
@@ -458,10 +418,11 @@ fun EncyclopediaScreen(
                         shape = RoundedCornerShape(
                             topStart = 14.dp,
                             topEnd = 14.dp,
-                            bottomStart = if (isUser) 14.dp else 2.dp,
-                            bottomEnd = if (isUser) 2.dp else 14.dp
+                            bottomStart = if (isUser) 14.dp else 4.dp,
+                            bottomEnd = if (isUser) 4.dp else 14.dp
                         ),
-                        color = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = if (isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth(0.85f)
                     ) {
                         Text(
@@ -477,7 +438,9 @@ fun EncyclopediaScreen(
             if (isAnswering) {
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp),
                         horizontalArrangement = Arrangement.Start
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -490,7 +453,6 @@ fun EncyclopediaScreen(
                 }
             }
 
-            // Input Row
             item {
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(

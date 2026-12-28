@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,17 +14,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +31,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.HealthEntryEntity
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.theme.LocalPawSemanticColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -98,14 +101,12 @@ internal fun UpcomingRemindersCard(
     if (upcoming.isEmpty()) return
 
     if (!isPro) {
-        ElevatedCard(
+        PawHairlineCard(
             modifier = modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .minimumInteractiveComponentSize()
                 .clickable(onClick = onUnlockPro)
                 .testTag("upcoming_reminders_pro_teaser"),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+            cornerRadius = 16.dp
         ) {
             Row(
                 modifier = Modifier
@@ -121,8 +122,10 @@ internal fun UpcomingRemindersCard(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column {
+                        PawEyebrow(text = "PAWLENS PRO")
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(R.string.pro_teaser_reminders_title),
                             style = MaterialTheme.typography.titleSmall,
@@ -135,17 +138,18 @@ internal fun UpcomingRemindersCard(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = stringResource(R.string.pro_teaser_action),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -154,94 +158,91 @@ internal fun UpcomingRemindersCard(
     }
 
     val dateFmt = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY) }
+    val semanticColors = LocalPawSemanticColors.current
 
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("upcoming_reminders_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    PawHairlineCard(
+        modifier = modifier.testTag("upcoming_reminders_card"),
+        cornerRadius = 16.dp
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.NotificationsActive,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+            Column {
+                PawEyebrow(text = "TERMINKALENDER")
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.profile_upcoming_reminders),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
             }
+            Icon(
+                imageVector = Icons.Default.NotificationsActive,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
 
-            upcoming.forEach { entry ->
-                val dueMillis = entry.nextDueDate ?: return@forEach
-                val countdown = remember(dueMillis) { computeDueCountdown(dueMillis) }
-                val badgeBg = when {
-                    countdown.isOverdue || countdown.daysDelta == 0 -> MaterialTheme.colorScheme.errorContainer
-                    countdown.isDueSoon -> MaterialTheme.colorScheme.primaryContainer
-                    else -> MaterialTheme.colorScheme.secondaryContainer
-                }
-                val badgeFg = when {
-                    countdown.isOverdue || countdown.daysDelta == 0 -> MaterialTheme.colorScheme.onErrorContainer
-                    countdown.isDueSoon -> MaterialTheme.colorScheme.onPrimaryContainer
-                    else -> MaterialTheme.colorScheme.onSecondaryContainer
-                }
+        upcoming.forEach { entry ->
+            val dueMillis = entry.nextDueDate ?: return@forEach
+            val countdown = remember(dueMillis) { computeDueCountdown(dueMillis) }
+            val badgeBg = when {
+                countdown.isOverdue || countdown.daysDelta == 0 -> semanticColors.statusDangerContainer
+                countdown.isDueSoon -> semanticColors.statusWarningContainer
+                else -> semanticColors.statusSafeContainer
+            }
+            val badgeFg = when {
+                countdown.isOverdue || countdown.daysDelta == 0 -> semanticColors.statusOnDangerContainer
+                countdown.isDueSoon -> semanticColors.statusOnWarningContainer
+                else -> semanticColors.statusOnSafeContainer
+            }
 
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clickable { onEntryClick(entry) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = entry.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${entry.category.lowercase(Locale.GERMANY).replaceFirstChar { it.titlecase(Locale.GERMANY) }} • ${dateFmt.format(Date(dueMillis))}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onEntryClick(entry) }
+                    shape = RoundedCornerShape(8.dp),
+                    color = badgeBg,
+                    border = BorderStroke(1.dp, badgeFg.copy(alpha = 0.25f))
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = entry.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${entry.category.lowercase().replaceFirstChar { it.titlecase() }} • ${dateFmt.format(Date(dueMillis))}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = badgeBg
-                        ) {
-                            Text(
-                                text = countdown.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = badgeFg,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
+                    Text(
+                        text = countdown.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeFg,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
             }
         }

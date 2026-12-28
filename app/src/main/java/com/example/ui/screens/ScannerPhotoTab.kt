@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,12 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +31,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +47,10 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ai.VisionStatus
 import com.example.data.pro.ProAccessState
+import com.example.ui.components.PawCalloutStrip
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.theme.LocalPawSemanticColors
 
 @Composable
 internal fun ScannerPhotoSituationTab(
@@ -62,74 +65,38 @@ internal fun ScannerPhotoSituationTab(
     onClearPhoto: () -> Unit,
     onAnalyze: () -> Unit
 ) {
+    val semanticColors = LocalPawSemanticColors.current
+
     Column(
         modifier = Modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (visionStatus.hasAnyVisionEngine) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+        PawCalloutStrip(
+            accentColor = if (visionStatus.hasAnyVisionEngine) {
+                semanticColors.statusSafeBar
             } else {
-                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                semanticColors.statusWarningBar
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("photo_status_notice")
-        ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Icon(
-                    imageVector = if (visionStatus.hasAnyVisionEngine) Icons.Default.CheckCircle else Icons.Default.Info,
-                    contentDescription = null,
-                    tint = if (visionStatus.hasAnyVisionEngine) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onTertiaryContainer
-                    },
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Foto-Status: ${visionStatus.shortBadgeDe}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (visionStatus.hasAnyVisionEngine) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        }
-                    )
-                    Text(
-                        text = when {
-                            visionStatus.isRemoteVisionReady ->
-                                "Gewählte Fotos werden verkleinert direkt an ${visionStatus.remoteProviderLabel} gesendet (nicht an Google). Mischlinge wie Cockapoo werden offen beschrieben."
-                            visionStatus.isLocalModelReady ->
-                                "Auswertung läuft vollständig offline mit ${visionStatus.localModelName}. Bei niedriger Sicherheit weist die App auf mögliche Mischlinge hin."
-                            else ->
-                                "Unter „Privat“ kannst du ein lokales .tflite-Rassenmodell importieren (offline) oder optional Ollama, OpenRouter, Mistral Pixtral bzw. Hugging Face aktivieren."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (visionStatus.hasAnyVisionEngine) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        }
-                    )
-                }
-            }
-        }
+            containerColor = if (visionStatus.hasAnyVisionEngine) {
+                semanticColors.statusSafeContainer
+            } else {
+                semanticColors.statusWarningContainer
+            },
+            title = "Foto-Status: ${visionStatus.shortBadgeDe}",
+            body = when {
+                visionStatus.isRemoteVisionReady ->
+                    "Gewählte Fotos werden verkleinert direkt an ${visionStatus.remoteProviderLabel} gesendet (nicht an Google). Mischlinge wie Cockapoo werden offen beschrieben."
+                visionStatus.isLocalModelReady ->
+                    "Auswertung läuft vollständig offline mit ${visionStatus.localModelName}. Bei niedriger Sicherheit weist die App auf mögliche Mischlinge hin."
+                else ->
+                    "Unter „Privat“ kannst du ein lokales .tflite-Rassenmodell importieren (offline) oder optional Ollama, OpenRouter, Mistral Pixtral bzw. Hugging Face aktivieren."
+            },
+            modifier = Modifier.testTag("photo_status_notice")
+        )
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            shape = RoundedCornerShape(16.dp)
+        PawHairlineCard(
+            cornerRadius = 16.dp,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -147,22 +114,31 @@ internal fun ScannerPhotoSituationTab(
                             .height(190.dp)
                             .clip(RoundedCornerShape(12.dp))
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                 } else {
-                    Icon(
-                        imageVector = Icons.Default.AddAPhoto,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                        modifier = Modifier.size(54.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddAPhoto,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(13.dp)
+                                .size(28.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
 
                 Text(
                     text = stringResource(R.string.scanner_photo_pick_title),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.scanner_photo_pick_subtitle),
                     style = MaterialTheme.typography.bodySmall,
@@ -170,7 +146,7 @@ internal fun ScannerPhotoSituationTab(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -203,7 +179,7 @@ internal fun ScannerPhotoSituationTab(
                 }
 
                 if (pickedImageUri != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Default.CheckCircle,
@@ -211,7 +187,7 @@ internal fun ScannerPhotoSituationTab(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = when {
                                 visionStatus.isRemoteVisionReady -> "Foto bereit für ${visionStatus.remoteProviderLabel}"
@@ -226,11 +202,7 @@ internal fun ScannerPhotoSituationTab(
             }
         }
 
-        Text(
-            text = stringResource(R.string.scanner_typical_situations),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        PawEyebrow(text = stringResource(R.string.scanner_typical_situations))
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val presets = listOf(
@@ -242,14 +214,19 @@ internal fun ScannerPhotoSituationTab(
             )
             items(presets) { preset ->
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    modifier = Modifier.clickable { onDescriptionChange(preset) }
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onDescriptionChange(preset) }
                 ) {
                     Text(
                         text = preset,
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -282,12 +259,10 @@ internal fun ScannerPhotoSituationTab(
         )
 
         if (!proState.isPro) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("photo_scan_quota_banner")
+            PawHairlineCard(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                cornerRadius = 10.dp,
+                modifier = Modifier.testTag("photo_scan_quota_banner")
             ) {
                 Text(
                     text = stringResource(
@@ -297,7 +272,7 @@ internal fun ScannerPhotoSituationTab(
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                 )
             }
         }
@@ -317,7 +292,7 @@ internal fun ScannerPhotoSituationTab(
                     modifier = Modifier.size(22.dp)
                 )
             } else {
-                Icon(Icons.Default.Psychology, contentDescription = null)
+                Icon(Icons.Default.Visibility, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {

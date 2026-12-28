@@ -1,13 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,18 +26,17 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Vaccines
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -51,6 +53,8 @@ import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.PetPhotoStore
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -76,12 +80,17 @@ internal fun PetProfileDetailCard(
         value = withContext(Dispatchers.IO) { petPhotoStore.hasPhoto(pet.id) }
     }
 
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    PawHairlineCard(
+        borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f),
+        cornerRadius = 16.dp
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        // Passport Cobalt-Slate Header Band
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.tertiary)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -93,7 +102,7 @@ internal fun PetProfileDetailCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(58.dp)
                             .clip(CircleShape)
                             .clickable(onClick = onPickPhoto)
                             .testTag("pet_avatar_picker"),
@@ -103,37 +112,42 @@ internal fun PetProfileDetailCard(
                             petId = pet.id,
                             species = pet.species,
                             photoVersion = photoVersion,
-                            size = 56.dp
+                            size = 58.dp
                         )
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .size(20.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                .size(22.dp)
+                                .background(MaterialTheme.colorScheme.surface, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AddAPhoto,
                                 contentDescription = stringResource(R.string.profile_change_photo_cd),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(12.dp)
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(13.dp)
                             )
                         }
                     }
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
+                        PawEyebrow(
+                            text = "DIGITALER TIERPASS",
+                            color = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.78f)
+                        )
                         Text(
                             text = pet.name,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onTertiary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${pet.breed.ifBlank { "Ohne Rasseangabe" }} • $age Jahre alt",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            text = "${pet.breed.ifBlank { if (pet.species == "DOG") "Hund" else "Katze" }} • $age Jahre",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.9f),
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -147,104 +161,100 @@ internal fun PetProfileDetailCard(
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = stringResource(R.string.profile_edit_cd),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.onTertiary
                         )
                     }
                     IconButton(onClick = onDeleteProfile) {
                         Icon(
                             Icons.Default.Delete,
                             contentDescription = stringResource(R.string.profile_delete_cd),
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
+                            tint = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.8f)
                         )
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            stringResource(R.string.profile_weight_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                        Text(
-                            "${String.format(Locale.GERMANY, "%.1f", pet.weightKg)} kg",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            stringResource(R.string.profile_birth_year_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                        Text(
-                            "${pet.birthYear}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        stringResource(R.string.profile_chip_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = pet.chipNumber.ifBlank { stringResource(R.string.profile_chip_empty) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            if (pet.notes.isNotBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
+        // Structured Metadata Ledger Grid
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Notizen: ${pet.notes}",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.profile_weight_label),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    text = "${String.format(Locale.GERMANY, "%.1f", pet.weightKg)} kg",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
+            VerticalDivider(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.profile_birth_year_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${pet.birthYear}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.profile_chip_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = pet.chipNumber.ifBlank { stringResource(R.string.profile_chip_empty) },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (pet.notes.isNotBlank()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
+                text = "Vermerke: ${pet.notes}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -255,7 +265,7 @@ internal fun PetProfileDetailCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.testTag("open_scanner_with_pet_button")
                 ) {
-                    Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.profile_open_in_scanner), maxLines = 1)
                 }
@@ -285,7 +295,6 @@ internal fun PetProfileDetailCard(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onExportPdf,
                 shape = RoundedCornerShape(10.dp),
@@ -312,58 +321,72 @@ internal fun HealthEntryItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-    ) {
+    val (icon, tint, catLabel) = when (entry.category) {
+        "IMPFUNG" -> Triple(Icons.Default.Vaccines, MaterialTheme.colorScheme.tertiary, "Impfung")
+        "GEWICHT" -> Triple(Icons.Default.MonitorWeight, MaterialTheme.colorScheme.primary, "Gewicht")
+        "WURMKUR" -> Triple(Icons.Default.MedicalServices, MaterialTheme.colorScheme.secondary, "Wurmkur")
+        else -> Triple(Icons.Default.MedicalServices, MaterialTheme.colorScheme.secondary, "Tierarzt")
+    }
+
+    PawHairlineCard {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                val (icon, tint) = when (entry.category) {
-                    "IMPFUNG" -> Icons.Default.Vaccines to MaterialTheme.colorScheme.primary
-                    "GEWICHT" -> Icons.Default.MonitorWeight to MaterialTheme.colorScheme.secondary
-                    else -> Icons.Default.MedicalServices to MaterialTheme.colorScheme.tertiary
-                }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(tint.copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.weight(1f)) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = tint.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, tint.copy(alpha = 0.25f)),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(entry.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PawEyebrow(text = catLabel, color = tint)
+                        Text(
+                            text = "• ${dateFmt.format(Date(entry.timestamp))}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = entry.title,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     if (entry.weightValue != null) {
                         Text(
-                            "Gemessen: ${String.format(Locale.GERMANY, "%.1f", entry.weightValue)} kg",
+                            text = "Gemessen: ${String.format(Locale.GERMANY, "%.1f", entry.weightValue)} kg",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     if (entry.notes.isNotBlank()) {
-                        Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = entry.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     if (entry.nextDueDate != null) {
                         Text(
-                            "Fällig: " + dateFmt.format(Date(entry.nextDueDate)),
+                            text = "Nächster Termin: ${dateFmt.format(Date(entry.nextDueDate))}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    Text(
-                        dateFmt.format(Date(entry.timestamp)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
                 }
             }
 

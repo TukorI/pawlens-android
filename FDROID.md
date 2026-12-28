@@ -61,6 +61,7 @@ Auskommentierte Template-Abhängigkeiten (z. B. `play-services-location`, Camera
 - **Room** (`androidx.room:room-runtime`, `room-ktx`, `room-compiler` via KSP) – Apache-2.0
 - **Kotlin Coroutines** (`kotlinx-coroutines-android`, `kotlinx-coroutines-core`) – Apache-2.0
 - **OkHttp** (`com.squareup.okhttp3:okhttp:4.10.0`) – Apache-2.0
+- **Tesseract4Android** (`cz.adaptech.tesseract4android:tesseract4android:4.9.0`) + `assets/tessdata/deu.traineddata` – Apache-2.0 (100 % Offline-OCR für den Tierpass-Scanner)
 - **TensorFlow Lite Task Vision** (`org.tensorflow:tensorflow-lite-task-vision:0.4.4`) – Apache-2.0 *(siehe Hinweis unten)*
 - **Nur Tests:** JUnit 4, AndroidX Test, Compose UI Test, Coroutines Test, Robolectric, Room Testing, Espresso (nicht in der Release-APK).
 

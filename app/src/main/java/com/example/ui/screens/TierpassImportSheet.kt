@@ -1,0 +1,598 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.local.PetProfileEntity
+import com.example.data.passport.ParsedPassportEntry
+import com.example.data.passport.TierpassScanSource
+import com.example.ui.components.PawCalloutStrip
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.theme.LocalPawSemanticColors
+import com.example.ui.viewmodel.TierpassScanUiState
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TierpassScanSheet(
+    scanState: TierpassScanUiState,
+    existingProfiles: List<PetProfileEntity>,
+    currentSelectedPet: PetProfileEntity?,
+    onDismiss: () -> Unit,
+    onRetryPickPhoto: () -> Unit,
+    onCommitImport: (
+        targetExistingPet: PetProfileEntity?,
+        petProfileDraft: PetProfileEntity,
+        selectedEntries: List<ParsedPassportEntry>
+    ) -> Unit
+) {
+    if (scanState is TierpassScanUiState.Idle) return
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.testTag("tierpass_scan_sheet")
+    ) {
+        when (scanState) {
+            TierpassScanUiState.Idle -> Unit
+            TierpassScanUiState.Scanning -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = stringResource(R.string.tierpass_scan_loading),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Offline-Texterkennung (Tesseract) prüft dein Foto direkt auf dem Gerät. Falls aktiviert, gleicht zusätzlich dein Vision-Dienst Handschrift und Impfaufkleber ab.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            is TierpassScanUiState.Error -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PawCalloutStrip(
+                        accentColor = MaterialTheme.colorScheme.error,
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                        title = "Tierpass konnte nicht gelesen werden",
+                        body = scanState.message
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        Button(onClick = onRetryPickPhoto, modifier = Modifier.weight(1f)) {
+                            Text("Anderes Foto")
+                        }
+                    }
+                }
+            }
+            is TierpassScanUiState.Review -> {
+                TierpassReviewContent(
+                    scanResult = scanState.result,
+                    existingProfiles = existingProfiles,
+                    currentSelectedPet = currentSelectedPet,
+                    onDismiss = onDismiss,
+                    onCommitImport = onCommitImport
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TierpassReviewContent(
+    scanResult: com.example.data.passport.ParsedTierpassResult,
+    existingProfiles: List<PetProfileEntity>,
+    currentSelectedPet: PetProfileEntity?,
+    onDismiss: () -> Unit,
+    onCommitImport: (
+        targetExistingPet: PetProfileEntity?,
+        petProfileDraft: PetProfileEntity,
+        selectedEntries: List<ParsedPassportEntry>
+    ) -> Unit
+) {
+    val semanticColors = LocalPawSemanticColors.current
+    val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
+    val dateFmt = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY) }
+
+    var targetExistingPetId by remember(scanResult) {
+        val trimmedScannedName = scanResult.petName.trim()
+        val matchedByName = if (trimmedScannedName.isNotEmpty()) {
+            existingProfiles.firstOrNull { it.name.equals(trimmedScannedName, ignoreCase = true) }
+        } else {
+            null
+        }
+        mutableStateOf(
+            when {
+                matchedByName != null -> matchedByName.id
+                existingProfiles.isNotEmpty() && trimmedScannedName.isEmpty() ->
+                    currentSelectedPet?.id ?: existingProfiles.first().id
+                else -> null
+            }
+        )
+    }
+    val selectedExistingPet = existingProfiles.firstOrNull { it.id == targetExistingPetId }
+
+    var petName by remember(scanResult) {
+        mutableStateOf(scanResult.petName.ifBlank { selectedExistingPet?.name.orEmpty() })
+    }
+    var species by remember(scanResult) { mutableStateOf(scanResult.species) }
+    var breed by remember(scanResult) { mutableStateOf(scanResult.breed) }
+    var birthYearText by remember(scanResult) {
+        mutableStateOf((scanResult.birthYear ?: (currentYear - 2).coerceAtLeast(1990)).toString())
+    }
+    var weightText by remember(scanResult) {
+        mutableStateOf(
+            scanResult.weightKg?.let { String.format(Locale.GERMANY, "%.1f", it) } ?: "10,0"
+        )
+    }
+    var chipNumber by remember(scanResult) { mutableStateOf(scanResult.chipNumber) }
+    var showRawOcr by remember { mutableStateOf(false) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    var nextManualId by remember(scanResult) { mutableLongStateOf(5000L) }
+    val editableEntries = remember(scanResult) {
+        mutableStateListOf<ParsedPassportEntry>().apply {
+            addAll(scanResult.entries)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                PawEyebrow(
+                    text = when (scanResult.source) {
+                        TierpassScanSource.COMBINED_OCR_AND_VISION ->
+                            "KOMBI: OFFLINE-OCR + ${scanResult.providerLabel.orEmpty()}"
+                        TierpassScanSource.LOCAL_OCR_FALLBACK ->
+                            "OFFLINE-OCR (VISION-RÜCKFALL)"
+                        TierpassScanSource.LOCAL_OCR ->
+                            "100 % OFFLINE-OCR (TESSERACT)"
+                    }
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.tierpass_scan_review_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel))
+            }
+        }
+
+        if (!scanResult.warningMessage.isNullOrBlank()) {
+            PawCalloutStrip(
+                accentColor = semanticColors.statusWarningBar,
+                containerColor = semanticColors.statusWarningContainer,
+                title = "Hinweis zur Erkennung",
+                body = scanResult.warningMessage
+            )
+        } else {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = semanticColors.statusSafeContainer,
+                border = BorderStroke(1.dp, semanticColors.statusSafeBar.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = semanticColors.statusOnSafeContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Bitte prüfe alle erkannten Felder vor dem Speichern.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = semanticColors.statusOnSafeContainer
+                    )
+                }
+            }
+        }
+
+        if (existingProfiles.isNotEmpty()) {
+            Text(
+                text = "Ziel im Tierpass",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = targetExistingPetId == null,
+                    onClick = { targetExistingPetId = null },
+                    label = { Text("Neues Profil anlegen") }
+                )
+                existingProfiles.forEach { existing ->
+                    FilterChip(
+                        selected = targetExistingPetId == existing.id,
+                        onClick = { targetExistingPetId = existing.id },
+                        label = { Text("Zu ${existing.name}") }
+                    )
+                }
+            }
+        }
+
+        if (targetExistingPetId == null) {
+            PawHairlineCard {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PawEyebrow(text = "STAMMDATEN")
+                    OutlinedTextField(
+                        value = petName,
+                        onValueChange = {
+                            petName = it
+                            validationError = null
+                        },
+                        label = { Text("Name des Tieres*") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = species == "DOG",
+                            onClick = { species = "DOG" },
+                            label = { Text(stringResource(R.string.species_dog_chip)) }
+                        )
+                        FilterChip(
+                            selected = species == "CAT",
+                            onClick = { species = "CAT" },
+                            label = { Text(stringResource(R.string.species_cat_chip)) }
+                        )
+                    }
+                    OutlinedTextField(
+                        value = breed,
+                        onValueChange = { breed = it },
+                        label = { Text("Rasse") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = birthYearText,
+                            onValueChange = {
+                                birthYearText = it
+                                validationError = null
+                            },
+                            label = { Text(stringResource(R.string.profile_birth_year_label)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = weightText,
+                            onValueChange = {
+                                weightText = it
+                                validationError = null
+                            },
+                            label = { Text("Gewicht (kg)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = chipNumber,
+                        onValueChange = { chipNumber = it },
+                        label = { Text("Chip- / Transponder-Nr.") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        } else {
+            PawHairlineCard {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PawEyebrow(text = "ERGÄNZUNG FÜR ${selectedExistingPet?.name.orEmpty()}")
+                    OutlinedTextField(
+                        value = chipNumber,
+                        onValueChange = { chipNumber = it },
+                        label = { Text("Chipnummer übernehmen (falls leer)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = breed,
+                        onValueChange = { breed = it },
+                        label = { Text("Rasse übernehmen (falls leer)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Erkannte Impfungen & Einträge (${editableEntries.count { it.selected }})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = {
+                    editableEntries += ParsedPassportEntry(
+                        tempId = nextManualId++,
+                        selected = true,
+                        category = "IMPFUNG",
+                        title = "Impfung",
+                        recordedDateMillis = System.currentTimeMillis(),
+                        nextDueDateMillis = null,
+                        notes = ""
+                    )
+                }
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Eintrag")
+            }
+        }
+
+        if (editableEntries.isEmpty()) {
+            PawHairlineCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)) {
+                Text(
+                    text = "Keine Impfzeilen automatisch erkannt. Tippe oben auf „+ Eintrag“, um Impfungen manuell zu ergänzen, oder übernimm nur die Stammdaten.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(14.dp)
+                )
+            }
+        } else {
+            editableEntries.forEachIndexed { idx, entry ->
+                PawHairlineCard(
+                    containerColor = if (entry.selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = entry.selected,
+                                onCheckedChange = { checked ->
+                                    editableEntries[idx] = entry.copy(selected = checked)
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                PawEyebrow(text = entry.category, color = MaterialTheme.colorScheme.tertiary)
+                                Text(
+                                    text = "Datum: ${dateFmt.format(Date(entry.recordedDateMillis))}" +
+                                        (entry.nextDueDateMillis?.let { " • Nächste: ${dateFmt.format(Date(it))}" } ?: ""),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { editableEntries.removeAt(idx) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.action_delete),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = entry.title,
+                            onValueChange = { updated ->
+                                editableEntries[idx] = entry.copy(title = updated)
+                            },
+                            label = { Text("Bezeichnung") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+
+        if (scanResult.rawOcrText.isNotBlank()) {
+            PawHairlineCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clickable { showRawOcr = !showRawOcr }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.DocumentScanner,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Erkannten OCR-Rohtext anzeigen",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showRawOcr) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null
+                        )
+                    }
+                    AnimatedVisibility(visible = showRawOcr) {
+                        Column {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text(
+                                text = scanResult.rawOcrText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (validationError != null) {
+            Text(
+                text = validationError.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        Button(
+            onClick = {
+                val chosenEntries = editableEntries.filter { it.selected && it.title.isNotBlank() }
+                if (selectedExistingPet == null) {
+                    val trimmedName = petName.trim()
+                    val parsedYear = birthYearText.trim().toIntOrNull()
+                    val parsedWeight = weightText.trim().replace(',', '.').toDoubleOrNull()
+                    when {
+                        trimmedName.isEmpty() -> {
+                            validationError = "Bitte einen Namen für das Tier eingeben."
+                            return@Button
+                        }
+                        parsedYear == null || parsedYear !in 1990..currentYear -> {
+                            validationError = "Bitte ein gültiges Geburtsjahr (1990–$currentYear) eingeben."
+                            return@Button
+                        }
+                        parsedWeight == null || !parsedWeight.isFinite() || parsedWeight !in 0.1..150.0 -> {
+                            validationError = "Bitte ein gültiges Gewicht (0,1–150 kg) eingeben."
+                            return@Button
+                        }
+                        else -> {
+                            onCommitImport(
+                                null,
+                                PetProfileEntity(
+                                    name = trimmedName,
+                                    species = species,
+                                    breed = breed.trim(),
+                                    birthYear = parsedYear,
+                                    weightKg = parsedWeight,
+                                    notes = scanResult.notes.trim(),
+                                    chipNumber = chipNumber.trim()
+                                ),
+                                chosenEntries
+                            )
+                        }
+                    }
+                } else {
+                    onCommitImport(
+                        selectedExistingPet,
+                        selectedExistingPet.copy(
+                            breed = breed.trim().ifBlank { selectedExistingPet.breed },
+                            chipNumber = chipNumber.trim().ifBlank { selectedExistingPet.chipNumber }
+                        ),
+                        chosenEntries
+                    )
+                }
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .testTag("commit_tierpass_import_button")
+        ) {
+            Text(stringResource(R.string.tierpass_scan_save_button), fontWeight = FontWeight.Bold)
+        }
+    }
+}

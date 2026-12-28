@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,18 +15,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -36,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.HealthEntryEntity
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,14 +53,12 @@ fun WeightChartCard(
     modifier: Modifier = Modifier
 ) {
     if (!isPro) {
-        ElevatedCard(
+        PawHairlineCard(
             modifier = modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .minimumInteractiveComponentSize()
                 .clickable(onClick = onUnlockPro)
                 .testTag("weight_chart_pro_teaser"),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+            cornerRadius = 16.dp
         ) {
             Row(
                 modifier = Modifier
@@ -72,8 +74,10 @@ fun WeightChartCard(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column {
+                        PawEyebrow(text = "PAWLENS PRO")
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(R.string.pro_teaser_weight_title),
                             style = MaterialTheme.typography.titleSmall,
@@ -86,17 +90,18 @@ fun WeightChartCard(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = stringResource(R.string.pro_teaser_action),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -104,21 +109,20 @@ fun WeightChartCard(
         return
     }
 
-    val points = entries
-        .filter { it.weightValue != null && it.weightValue > 0.0 }
-        .sortedBy { it.timestamp }
+    val points = remember(entries) {
+        entries
+            .filter { it.weightValue != null && it.weightValue > 0.0 }
+            .sortedBy { it.timestamp }
+    }
 
     val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     val pointCenterColor = MaterialTheme.colorScheme.surface
     val dateFmt = remember { SimpleDateFormat("dd.MM.", Locale.GERMANY) }
 
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("weight_chart_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    PawHairlineCard(
+        modifier = modifier.testTag("weight_chart_card"),
+        cornerRadius = 16.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -126,14 +130,9 @@ fun WeightChartCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.MonitorWeight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                    PawEyebrow(text = "KÖRPERGEWICHT")
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Gewichtsverlauf",
                         style = MaterialTheme.typography.titleSmall,
@@ -146,7 +145,8 @@ fun WeightChartCard(
                     val sign = if (delta > 0) "+" else ""
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = "$sign${String.format(Locale.GERMANY, "%.1f", delta)} kg",
@@ -162,6 +162,8 @@ fun WeightChartCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             if (points.size < 2) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "Aktuell hinterlegt: ${String.format(Locale.GERMANY, "%.1f", currentWeightKg)} kg. Erfasse mindestens zwei Gewichtsmessungen, um den Verlauf als Kurve zu sehen.",
                     style = MaterialTheme.typography.bodySmall,
@@ -194,14 +196,14 @@ fun WeightChartCard(
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(110.dp)
+                        .height(116.dp)
                 ) {
                     val padX = 12.dp.toPx()
                     val padY = 12.dp.toPx()
                     val plotW = (size.width - padX * 2).coerceAtLeast(1f)
                     val plotH = (size.height - padY * 2).coerceAtLeast(1f)
+                    val bottomY = padY + plotH
 
-                    // Subtle horizontal grid lines
                     for (step in 0..2) {
                         val y = padY + (plotH * step / 2f)
                         drawLine(
@@ -220,6 +222,24 @@ fun WeightChartCard(
                             y = padY + (1f - fractionY.toFloat()) * plotH
                         )
                     }
+
+                    val areaPath = Path().apply {
+                        moveTo(coords.first().x, bottomY)
+                        coords.forEach { lineTo(it.x, it.y) }
+                        lineTo(coords.last().x, bottomY)
+                        close()
+                    }
+                    drawPath(
+                        path = areaPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                lineColor.copy(alpha = 0.22f),
+                                Color.Transparent
+                            ),
+                            startY = padY,
+                            endY = bottomY
+                        )
+                    )
 
                     val linePath = Path().apply {
                         moveTo(coords.first().x, coords.first().y)

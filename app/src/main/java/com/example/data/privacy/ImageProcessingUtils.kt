@@ -53,7 +53,10 @@ object ImageProcessingUtils {
             BitmapFactory.decodeStream(
                 input,
                 null,
-                BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
             )
         } ?: throw IllegalArgumentException("Das ausgewählte Foto konnte nicht geladen werden.")
 

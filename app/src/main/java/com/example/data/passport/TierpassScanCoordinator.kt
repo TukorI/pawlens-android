@@ -1,0 +1,96 @@
+package com.example.data.passport
+
+import android.content.Context
+import android.net.Uri
+import com.example.data.ai.VisionSettingsStore
+import com.example.data.network.OpenVisionService
+import com.example.data.privacy.ImageProcessingUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Coordinates the hybrid Tierpass digitization pipeline:
+ * 1. Always runs 100% offline Tesseract OCR locally.
+ * 2. If the user explicitly enabled a Vision provider under "Privat", sends the photo + OCR pre-text
+ *    to that provider for higher accuracy on handwriting, stamps, and two-column vaccination tables,
+ *    merging verified local OCR results (e.g., 15-digit chip number) with Vision output.
+ * 3. Falls back seamlessly to local OCR if Vision is disabled or unreachable.
+ */
+class TierpassScanCoordinator(
+    private val context: Context,
+    private val ocrEngine: PassportOcrEngine = TesseractOcrEngine(context),
+    private val visionSettingsStore: VisionSettingsStore = VisionSettingsStore(context),
+    private val openVisionService: OpenVisionService = OpenVisionService()
+) {
+
+    suspend fun scanPassportPhoto(imageUri: Uri): Result<ParsedTierpassResult> = withContext(Dispatchers.IO) {
+        val ocrBitmap = runCatching {
+            ImageProcessingUtils.decodeSampledOrientedBitmapOrThrow(
+                context = context,
+                uri = imageUri,
+                maxDimensionPx = OCR_MAX_DIMENSION_PX
+            )
+        }.getOrElse { err ->
+            return@withContext Result.failure(
+                IllegalArgumentException(err.message ?: "Das Tierpass-Foto konnte nicht geladen werden.")
+            )
+        }
+
+        val ocrResult = try {
+            ocrEngine.recognizeText(ocrBitmap)
+        } finally {
+            ocrBitmap.recycle()
+        }
+        val ocrText = ocrResult.getOrDefault("")
+
+        val localParsed = TierpassParser.parseOcrText(ocrText)
+        val remoteConfig = visionSettingsStore.loadConfig()
+
+        if (!remoteConfig.isReadyForRemoteAnalysis) {
+            return@withContext if (ocrText.isBlank()) {
+                val hint = ocrResult.exceptionOrNull()?.message?.let { "$it " }.orEmpty()
+                Result.success(
+                    localParsed.copy(
+                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Du kannst die Felder unten direkt ergänzen oder unter „Privat“ zusätzlich einen Vision-Dienst aktivieren."
+                    )
+                )
+            } else {
+                Result.success(localParsed)
+            }
+        }
+
+        val apiKey = visionSettingsStore.loadApiKeyFor(remoteConfig.provider)
+        val visionJsonOutcome = openVisionService.analyzePetPassportRaw(
+            context = context,
+            config = remoteConfig,
+            apiKey = apiKey,
+            imageUri = imageUri,
+            ocrTextHint = ocrText
+        )
+
+        visionJsonOutcome.fold(
+            onSuccess = { rawJsonText ->
+                Result.success(
+                    TierpassParser.parseVisionPassportJson(
+                        modelText = rawJsonText,
+                        ocrFallback = localParsed,
+                        providerLabel = remoteConfig.provider.labelDe
+                    )
+                )
+            },
+            onFailure = { err ->
+                Result.success(
+                    localParsed.copy(
+                        source = TierpassScanSource.LOCAL_OCR_FALLBACK,
+                        providerLabel = remoteConfig.provider.labelDe,
+                        warningMessage = "${err.message ?: "Vision-Dienst nicht erreichbar."} Es wurde stattdessen die Offline-OCR verwendet."
+                    )
+                )
+            }
+        )
+    }
+
+    companion object {
+        private const val OCR_MAX_DIMENSION_PX = 1800
+    }
+}

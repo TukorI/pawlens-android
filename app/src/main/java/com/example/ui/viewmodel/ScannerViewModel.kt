@@ -293,6 +293,7 @@ class ScannerViewModel(
     }
 
     fun runAnalysis() {
+        if (_isAnalyzing.value) return
         viewModelScope.launch {
             _isAnalyzing.value = true
             _savedScanSuccess.value = false
@@ -317,6 +318,8 @@ class ScannerViewModel(
     }
 
     fun analyzePhotoUpload(description: String, photoUriString: String?) {
+        if (_isAnalyzing.value) return
+        refreshVisionStatus()
         if (!proAccessManager.canRunPhotoScan()) {
             proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PHOTO_SCANS)
             return

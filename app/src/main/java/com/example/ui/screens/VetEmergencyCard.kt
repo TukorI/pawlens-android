@@ -20,8 +20,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.privacy.VetContact
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
 
 @Composable
 fun VetEmergencyCard(
@@ -56,14 +56,8 @@ fun VetEmergencyCard(
     var dialError by remember { mutableStateOf<String?>(null) }
     val noDialerMessage = stringResource(R.string.error_no_dialer)
 
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("vet_emergency_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-        )
+    PawHairlineCard(
+        modifier = modifier.testTag("vet_emergency_card")
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -79,7 +73,7 @@ fun VetEmergencyCard(
                         imageVector = Icons.Default.LocalHospital,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(

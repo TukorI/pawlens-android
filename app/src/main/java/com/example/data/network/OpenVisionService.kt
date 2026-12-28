@@ -222,6 +222,67 @@ class OpenVisionService(
         }
     }
 
+    suspend fun analyzePetPassportRaw(
+        context: Context,
+        config: VisionConfig,
+        apiKey: String,
+        imageUri: Uri,
+        ocrTextHint: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val urlCheck = validateEndpointUrl(config.endpointUrl, config.provider, config.allowLocalHttp)
+        val endpoint = urlCheck.normalizedUrl
+            ?: return@withContext Result.failure(IllegalArgumentException(urlCheck.errorGerman ?: "Ungültige URL."))
+
+        if (config.provider.requiresApiKey && apiKey.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Es ist kein API-Schlüssel hinterlegt."))
+        }
+        if (config.modelName.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Es ist kein Modellname konfiguriert."))
+        }
+
+        val imageBase64 = encodeResizedJpegBase64(context, imageUri, MAX_PASSPORT_DIMENSION_PX)
+            ?: return@withContext Result.failure(IllegalArgumentException("Das Tierpass-Foto konnte nicht für den Versand vorbereitet werden."))
+
+        val prompt = buildPassportPrompt(ocrTextHint)
+
+        try {
+            val payload = if (config.provider == VisionProvider.OLLAMA) {
+                buildOllamaPayload(config.modelName.trim(), prompt, imageBase64)
+            } else {
+                buildOpenAiCompatiblePayload(config.modelName.trim(), prompt, imageBase64, maxTokens = 1100)
+            }
+
+            val request = buildJsonPostRequest(endpoint, payload, config.provider, apiKey)
+            client.newCall(request).execute().use { response ->
+                if (response.code in 300..399) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Weiterleitungen (HTTP ${response.code}) werden aus Sicherheitsgründen blockiert.")
+                    )
+                }
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Der Bilddienst antwortete mit HTTP ${response.code}.")
+                    )
+                }
+                val rawBody = readResponseBounded(response, MAX_RESPONSE_BYTES)
+                    ?: return@withContext Result.failure(
+                        IllegalStateException("Die Antwort des Bilddienstes war zu groß und wurde verworfen.")
+                    )
+                val modelText = extractAssistantContent(rawBody, config.provider)
+                if (modelText.isBlank()) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Der Bilddienst lieferte keine lesbare Antwort zurück.")
+                    )
+                }
+                Result.success(modelText)
+            }
+        } catch (e: Exception) {
+            Result.failure(
+                IllegalStateException("Fehler beim Auslesen über ${config.provider.labelDe} (${e.javaClass.simpleName}).")
+            )
+        }
+    }
+
     private fun buildJsonPostRequest(
         endpoint: String,
         payload: JSONObject,
@@ -263,7 +324,12 @@ class OpenVisionService(
         }
     }
 
-    private fun buildOpenAiCompatiblePayload(model: String, prompt: String, imageBase64: String): JSONObject {
+    private fun buildOpenAiCompatiblePayload(
+        model: String,
+        prompt: String,
+        imageBase64: String,
+        maxTokens: Int = 700
+    ): JSONObject {
         val contentArray = JSONArray()
             .put(
                 JSONObject().apply {
@@ -285,7 +351,7 @@ class OpenVisionService(
 
         return JSONObject().apply {
             put("model", model)
-            put("max_tokens", 700)
+            put("max_tokens", maxTokens)
             put("temperature", 0.2)
             put(
                 "messages",
@@ -325,6 +391,44 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesen Feldern:
   "whatToDo": ["max 3 konkrete Tipps"],
   "whatToAvoid": ["max 2 konkrete Hinweise"],
   "expertBioInsight": "kurzer, sachlicher Zusatzhinweis"
+}
+        """.trimIndent()
+    }
+
+    private fun buildPassportPrompt(ocrTextHint: String): String {
+        val sanitizedOcr = ocrTextHint
+            .replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
+            .replace("\"", "'")
+            .trim()
+            .take(1500)
+            .ifBlank { "kein OCR-Vortext" }
+
+        return """
+Du liest ein Foto eines deutschen bzw. europäischen Heimtierausweises / Impfpasses aus.
+Ergänze und korrigiere handschriftliche Einträge, Aufkleber und Tabellen (auch "Gültig bis"-Spalten).
+Erfinde niemals Daten, die nicht sichtbar sind. Lasse unbekannte Felder einfach leer ("" oder null).
+
+Vorab-Text der lokalen Offline-OCR als Orientierung:
+"$sanitizedOcr"
+
+Antworte ausschließlich als gültiges JSON-Objekt mit genau diesem Schema:
+{
+  "petName": "Name des Tieres oder leer",
+  "species": "Hund" oder "Katze" oder "Unklar",
+  "breed": "Rasse auf Deutsch oder leer",
+  "birthYear": 2021 oder null,
+  "chipNumber": "15-stellige Transpondernummer ohne Leerzeichen oder leer",
+  "weightKg": 12.5 oder null,
+  "notes": "kurzer Hinweis (z. B. Fellfarbe, Praxis) oder leer",
+  "entries": [
+    {
+      "category": "IMPFUNG" | "WURMKUR" | "GEWICHT" | "TIERARZT",
+      "title": "z. B. Tollwut-Impfung oder SHPPi + L4",
+      "date": "YYYY-MM-DD oder DD.MM.YYYY",
+      "nextDueDate": "YYYY-MM-DD oder DD.MM.YYYY oder leer",
+      "notes": "Impfstoff / Charge / Praxis oder leer"
+    }
+  ]
 }
         """.trimIndent()
     }
@@ -449,11 +553,15 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesen Feldern:
         }
     }
 
-    private fun encodeResizedJpegBase64(context: Context, imageUri: Uri): String? {
+    private fun encodeResizedJpegBase64(
+        context: Context,
+        imageUri: Uri,
+        maxDimensionPx: Int = MAX_UPLOAD_DIMENSION_PX
+    ): String? {
         val bitmap = ImageProcessingUtils.decodeSampledOrientedBitmap(
             context = context,
             uri = imageUri,
-            maxDimensionPx = MAX_UPLOAD_DIMENSION_PX
+            maxDimensionPx = maxDimensionPx
         ) ?: return null
         return try {
             ImageProcessingUtils.encodeBitmapAsJpegBase64(bitmap, JPEG_QUALITY)
@@ -465,6 +573,7 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesen Feldern:
     companion object {
         private const val USER_AGENT = "PawLensAndroid/1.0 (Privacy-First OpenSource)"
         private const val MAX_UPLOAD_DIMENSION_PX = 1024
+        private const val MAX_PASSPORT_DIMENSION_PX = 1400
         private const val JPEG_QUALITY = 80
         private const val MAX_RESPONSE_BYTES = 1024 * 1024
         private const val MAX_PROMPT_HINT_CHARS = 500

@@ -16,6 +16,7 @@ Dieses Dokument listet alle mitgelieferten Grafik- und Icon-Dateien von **PawLen
 | `app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/` | Rasterisierte Launcher-Icons | Aus dem Projekt-Icon erzeugt – Lizenz folgt dem Ursprungs-Icon (`ic_pawlens_icon.jpg` / Launcher-Vektor) |
 | `app/src/main/res/font/fraunces.ttf` | Lokal gebündelte Überschriftenschrift (*Fraunces*) | Google Fonts / Undercase Type – **SIL Open Font License 1.1** (frei, F-Droid-kompatibel) |
 | `app/src/main/res/font/plus_jakarta_sans.ttf` | Lokal gebündelte Fließtextschrift (*Plus Jakarta Sans*) | Google Fonts / Tokotype – **SIL Open Font License 1.1** (frei, F-Droid-kompatibel) |
+| `app/src/main/assets/tessdata/deu.traineddata` | Deutsches Sprachmodell für Offline-Tierpass-OCR (*Tesseract tessdata_fast*) | Tesseract-OCR (`tesseract-ocr/tessdata_fast`) – **Apache-2.0** (frei, F-Droid-kompatibel) |
 
 ## Hinweise für F-Droid-Reviewer
 

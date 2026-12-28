@@ -16,23 +16,28 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fastfood
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.outlined.Fastfood
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Pets
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,9 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import com.example.R
 import com.example.ui.screens.EncyclopediaScreen
 import com.example.ui.screens.FoodNutritionScreen
@@ -66,11 +73,16 @@ enum class NavDestination(
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    SCANNER(R.string.nav_scanner, Icons.Filled.Psychology, Icons.Outlined.Psychology, "nav_scanner"),
-    FOOD(R.string.nav_food, Icons.Filled.Fastfood, Icons.Outlined.Fastfood, "nav_food"),
+    SCANNER(R.string.nav_scanner, Icons.Filled.Visibility, Icons.Outlined.Visibility, "nav_scanner"),
+    FOOD(R.string.nav_food, Icons.Filled.Restaurant, Icons.Outlined.Restaurant, "nav_food"),
     PROFILE(R.string.nav_profile, Icons.Filled.Pets, Icons.Outlined.Pets, "nav_profile"),
-    ENCYCLOPEDIA(R.string.nav_encyclopedia, Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_encyclopedia"),
-    SETTINGS(R.string.nav_settings, Icons.Filled.Security, Icons.Outlined.Security, "nav_settings")
+    ENCYCLOPEDIA(
+        R.string.nav_encyclopedia,
+        Icons.AutoMirrored.Filled.MenuBook,
+        Icons.AutoMirrored.Outlined.MenuBook,
+        "nav_encyclopedia"
+    ),
+    SETTINGS(R.string.nav_settings, Icons.Filled.Shield, Icons.Outlined.Shield, "nav_settings")
 }
 
 @Composable
@@ -103,6 +115,7 @@ fun AppNavigation(
         if (useNavigationRail) {
             Row(modifier = Modifier.fillMaxSize()) {
                 NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxHeight()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
@@ -122,16 +135,24 @@ fun AppNavigation(
                             label = {
                                 Text(
                                     text = label,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                            ),
                             modifier = Modifier.testTag(dest.testTag)
                         )
                     }
                 }
+                VerticalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
@@ -160,32 +181,45 @@ fun AppNavigation(
             }
         } else {
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxSize(),
                 contentWindowInsets = WindowInsets.safeDrawing,
                 bottomBar = {
-                    NavigationBar(tonalElevation = 6.dp) {
-                        NavDestination.entries.forEach { dest ->
-                            val isSelected = currentDestination == dest
-                            val label = stringResource(dest.titleRes)
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = { currentDestination = dest },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = label
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                modifier = Modifier.testTag(dest.testTag)
-                            )
+                    Column {
+                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp
+                        ) {
+                            NavDestination.entries.forEach { dest ->
+                                val isSelected = currentDestination == dest
+                                val label = stringResource(dest.titleRes)
+                                NavigationBarItem(
+                                    selected = isSelected,
+                                    onClick = { currentDestination = dest },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = label
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                    ),
+                                    modifier = Modifier.testTag(dest.testTag)
+                                )
+                            }
                         }
                     }
                 }

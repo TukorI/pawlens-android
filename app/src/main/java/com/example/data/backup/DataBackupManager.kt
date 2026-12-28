@@ -231,6 +231,7 @@ class DataBackupManager(
                 }
 
                 if (vet.hasAnyInfo) {
+                    ensureSpace(78f)
                     y += 8f
                     canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                     y += 22f
@@ -250,6 +251,7 @@ class DataBackupManager(
                     }
                 }
 
+                ensureSpace(58f)
                 y += 10f
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                 y += 22f

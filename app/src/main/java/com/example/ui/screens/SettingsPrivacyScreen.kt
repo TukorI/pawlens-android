@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -20,32 +21,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +64,9 @@ import com.example.R
 import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.PrivacyPreferences
 import com.example.data.pro.ProFeatureReason
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.components.PawScreenHeader
 import com.example.ui.theme.LocalPawSemanticColors
 import com.example.ui.viewmodel.PetProfileViewModel
 
@@ -120,30 +119,25 @@ fun SettingsPrivacyScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+            PawScreenHeader(
+                eyebrow = "DATENSCHUTZ & PROJEKT",
+                title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.settings_subtitle)
             )
-            Text(
-                text = stringResource(R.string.settings_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
         }
 
-        // Buy Me a Coffee Support Card (User's link)
+        // Section: Support & Pro
         item {
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("support_project_card"),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = semanticColors.supportCardBg
-                )
+            PawEyebrow(text = "UNTERSTÜTZUNG & PRO")
+        }
+
+        item {
+            PawHairlineCard(
+                modifier = Modifier.testTag("support_project_card"),
+                containerColor = semanticColors.supportCardBg,
+                borderColor = semanticColors.supportAccent.copy(alpha = 0.45f),
+                cornerRadius = 16.dp
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,7 +151,7 @@ fun SettingsPrivacyScreen(
                                 tint = semanticColors.supportOnAccent,
                                 modifier = Modifier
                                     .padding(8.dp)
-                                    .size(26.dp)
+                                    .size(24.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -199,7 +193,7 @@ fun SettingsPrivacyScreen(
                             containerColor = semanticColors.supportAccent,
                             contentColor = semanticColors.supportOnAccent
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("buy_me_a_coffee_button")
@@ -226,7 +220,6 @@ fun SettingsPrivacyScreen(
             }
         }
 
-        // PawLens Pro Status & Unlock Card
         item {
             ProStatusSettingsCard(
                 proState = proState,
@@ -245,18 +238,20 @@ fun SettingsPrivacyScreen(
             }
         }
 
-        // Privacy Guarantee Card
+        // Section: Privacy & Search & Vision
         item {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            Spacer(modifier = Modifier.height(4.dp))
+            PawEyebrow(text = "DATENSCHUTZ, SUCHE & BILDERKENNUNG")
+        }
+
+        item {
+            PawHairlineCard(cornerRadius = 16.dp) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = semanticColors.statusSafeContainer
+                            color = semanticColors.statusSafeContainer,
+                            border = BorderStroke(1.dp, semanticColors.statusSafeBar.copy(alpha = 0.25f))
                         ) {
                             Icon(
                                 Icons.Default.VerifiedUser,
@@ -264,7 +259,7 @@ fun SettingsPrivacyScreen(
                                 tint = semanticColors.statusOnSafeContainer,
                                 modifier = Modifier
                                     .padding(8.dp)
-                                    .size(24.dp)
+                                    .size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -305,12 +300,10 @@ fun SettingsPrivacyScreen(
             }
         }
 
-        // Search Engine & Open Source Info
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            PawHairlineCard(
+                cornerRadius = 16.dp,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -318,7 +311,7 @@ fun SettingsPrivacyScreen(
                             Icons.Default.Public,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
@@ -327,9 +320,7 @@ fun SettingsPrivacyScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
-
                     Spacer(modifier = Modifier.height(8.dp))
-
                     Text(
                         text = stringResource(R.string.settings_open_search_body),
                         style = MaterialTheme.typography.bodySmall,
@@ -348,47 +339,48 @@ fun SettingsPrivacyScreen(
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.settings_live_search_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_live_search_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = liveSearchEnabled,
-                            onCheckedChange = {
-                                liveSearchEnabled = it
-                                privacyPreferences.liveSearchEnabled = it
-                            }
+            PawHairlineCard(cornerRadius = 16.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_live_search_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_live_search_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = liveSearchEnabled,
+                        onCheckedChange = {
+                            liveSearchEnabled = it
+                            privacyPreferences.liveSearchEnabled = it
+                        }
+                    )
                 }
             }
         }
 
-        // Theme Selector Card (System / Light / Dark)
+        // Section: Appearance & Data
         item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("theme_selector_card"),
-                shape = RoundedCornerShape(16.dp)
+            Spacer(modifier = Modifier.height(4.dp))
+            PawEyebrow(text = "DARSTELLUNG & DATENSICHERUNG")
+        }
+
+        item {
+            PawHairlineCard(
+                modifier = Modifier.testTag("theme_selector_card"),
+                cornerRadius = 16.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,14 +431,10 @@ fun SettingsPrivacyScreen(
             }
         }
 
-        // Local JSON Backup & Restore Card
         item {
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("local_backup_card"),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+            PawHairlineCard(
+                modifier = Modifier.testTag("local_backup_card"),
+                cornerRadius = 16.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -516,27 +504,28 @@ fun SettingsPrivacyScreen(
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            PawHairlineCard(
+                cornerRadius = 16.dp,
+                containerColor = semanticColors.statusDangerContainer.copy(alpha = 0.75f),
+                borderColor = semanticColors.statusDangerBar.copy(alpha = 0.35f)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = stringResource(R.string.settings_delete_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                        color = semanticColors.statusOnDangerContainer
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = stringResource(R.string.settings_delete_desc),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                        color = semanticColors.statusOnDangerContainer.copy(alpha = 0.9f)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
                         onClick = { showDeleteDialog = true },
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError
@@ -548,60 +537,59 @@ fun SettingsPrivacyScreen(
             }
         }
 
-        // App & Version Info Card
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("App", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            stringResource(R.string.app_name),
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.End
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Version", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            "${BuildConfig.VERSION_NAME} (Open Source)",
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Unterstützen", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            "buymeacoffee.com/tukori",
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            PawHairlineCard(cornerRadius = 16.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("App", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        stringResource(R.string.app_name),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.End
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Version", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        "${BuildConfig.VERSION_NAME} (Open Source)",
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Unterstützen", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        "buymeacoffee.com/tukori",
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

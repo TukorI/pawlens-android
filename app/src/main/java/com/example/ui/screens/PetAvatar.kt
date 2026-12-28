@@ -1,25 +1,27 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
@@ -34,8 +36,7 @@ internal fun PetAvatar(
     species: String,
     photoVersion: Int,
     size: Dp,
-    modifier: Modifier = Modifier,
-    emojiFontSizeSp: Float = (size.value * 0.52f).coerceIn(12f, 28f)
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
@@ -53,35 +54,50 @@ internal fun PetAvatar(
         }
     }
 
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center
+    val isDog = species == "DOG"
+    val containerColor = if (isDog) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val iconTint = if (isDog) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.secondary
+    }
+
+    Surface(
+        modifier = modifier.size(size),
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, iconTint.copy(alpha = 0.25f))
     ) {
-        val currentFile = photoFile
-        if (currentFile != null) {
-            val cacheKey = "pet_avatar_${petId}_$photoVersion"
-            val request = remember(currentFile, cacheKey, context) {
-                ImageRequest.Builder(context)
-                    .data(currentFile)
-                    .memoryCacheKey(cacheKey)
-                    .diskCacheKey(cacheKey)
-                    .crossfade(true)
-                    .build()
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            val currentFile = photoFile
+            if (currentFile != null) {
+                val cacheKey = "pet_avatar_${petId}_$photoVersion"
+                val request = remember(currentFile, cacheKey, context) {
+                    ImageRequest.Builder(context)
+                        .data(currentFile)
+                        .memoryCacheKey(cacheKey)
+                        .diskCacheKey(cacheKey)
+                        .crossfade(true)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = stringResource(R.string.pet_avatar_cd),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Pets,
+                    contentDescription = if (isDog) "Hund" else "Katze",
+                    tint = iconTint,
+                    modifier = Modifier.size((size * 0.54f).coerceIn(12.dp, 28.dp))
+                )
             }
-            AsyncImage(
-                model = request,
-                contentDescription = stringResource(R.string.pet_avatar_cd),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Text(
-                text = if (species == "DOG") "🐕" else "🐈",
-                fontSize = emojiFontSizeSp.sp
-            )
         }
     }
 }

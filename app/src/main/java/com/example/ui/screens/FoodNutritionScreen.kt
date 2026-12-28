@@ -1,14 +1,17 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,26 +22,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Emergency
-import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,21 +45,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
 import com.example.model.ToxicityLevel
+import com.example.ui.components.PawCalloutStrip
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.components.PawScreenHeader
+import com.example.ui.components.PawSegmentedTabs
+import com.example.ui.components.PawSpeciesTag
 import com.example.ui.theme.LocalPawSemanticColors
 import com.example.ui.viewmodel.FoodNutritionViewModel
+import java.util.Locale
 
 @Composable
 fun FoodNutritionScreen(
@@ -74,8 +77,9 @@ fun FoodNutritionScreen(
     val calcWeightKg by viewModel.calcWeightKg.collectAsStateWithLifecycle()
     val calcActivityFactor by viewModel.calcActivityFactor.collectAsStateWithLifecycle()
     val lifeStageFactor by viewModel.lifeStageFactor.collectAsStateWithLifecycle()
+    val semanticColors = LocalPawSemanticColors.current
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futter-Rechner
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futterrechner
 
     LazyColumn(
         modifier = modifier
@@ -83,103 +87,39 @@ fun FoodNutritionScreen(
             .testTag("food_nutrition_screen"),
         contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp)
     ) {
-        // Top Header
         item {
-            Text(
-                text = stringResource(R.string.food_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = stringResource(R.string.food_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            PawScreenHeader(
+                eyebrow = "NAHRUNG & SICHERHEIT",
+                title = stringResource(R.string.food_title),
+                subtitle = stringResource(R.string.food_subtitle)
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.clip(RoundedCornerShape(12.dp))
-            ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = {
-                        Text(
-                            stringResource(R.string.food_tab_checker),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    icon = { Icon(Icons.Default.Fastfood, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = {
-                        Text(
-                            stringResource(R.string.food_tab_calculator),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    icon = { Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-            }
+            PawSegmentedTabs(
+                tabs = listOf(
+                    stringResource(R.string.food_tab_checker),
+                    stringResource(R.string.food_tab_calculator)
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
 
         if (selectedTab == 0) {
-            // Emergency Quick Card
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Emergency,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.food_emergency_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Text(
-                                text = stringResource(R.string.food_emergency_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f)
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.food_disclaimer),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
-                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-                    )
-                }
+                PawCalloutStrip(
+                    accentColor = semanticColors.statusDangerBar,
+                    containerColor = semanticColors.statusDangerContainer,
+                    title = stringResource(R.string.food_emergency_title),
+                    body = stringResource(R.string.food_emergency_body),
+                    footer = stringResource(R.string.food_disclaimer)
+                )
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Search Bar & Filter Chips
             item {
                 OutlinedTextField(
                     value = searchQuery,
@@ -227,7 +167,6 @@ fun FoodNutritionScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Food Items List
             val items = viewModel.getFilteredFoodItems()
             if (items.isEmpty()) {
                 item {
@@ -251,14 +190,15 @@ fun FoodNutritionScreen(
                 }
             }
         } else {
-            // TAB 1: Veterinary Nutrition & Calorie Calculator
             item {
+                val result = remember(calcSpecies, calcWeightKg, calcActivityFactor, lifeStageFactor) {
+                    viewModel.getNutritionCalculation()
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
+                    PawHairlineCard(cornerRadius = 16.dp) {
                         Column(modifier = Modifier.padding(18.dp)) {
+                            PawEyebrow(text = "FEDIAF-BEDARFSRECHNER")
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = stringResource(R.string.food_calc_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -272,7 +212,6 @@ fun FoodNutritionScreen(
 
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            // Species switch
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -293,7 +232,6 @@ fun FoodNutritionScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Weight slider
                             val maxWeight = if (calcSpecies == PetSpecies.DOG) 60f else 12f
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -305,7 +243,7 @@ fun FoodNutritionScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "${String.format(java.util.Locale.GERMANY, "%.1f", calcWeightKg)} kg",
+                                    text = "${String.format(Locale.GERMANY, "%.1f", calcWeightKg)} kg",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -350,7 +288,6 @@ fun FoodNutritionScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // Activity factor
                             Text(
                                 text = stringResource(R.string.food_calc_activity),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -373,41 +310,39 @@ fun FoodNutritionScreen(
                             }
 
                             activities.forEach { (label, factor) ->
-                                Row(
+                                val isSelected = kotlin.math.abs(calcActivityFactor - factor) < 0.05
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                    border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)) else null,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
                                         .clickable { viewModel.setCalcActivity(factor) }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .padding(vertical = 2.dp)
                                 ) {
-                                    val isSelected = kotlin.math.abs(calcActivityFactor - factor) < 0.05
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    )
                                 }
                             }
                         }
                     }
 
-                    // Calculation Results Card
-                    val result = viewModel.getNutritionCalculation()
-                    ElevatedCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("nutrition_result_card"),
-                        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    // Calculation Results Hairline Card
+                    PawHairlineCard(
+                        modifier = Modifier.testTag("nutrition_result_card"),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                        cornerRadius = 16.dp
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
+                            PawEyebrow(text = "ENERGIEBEDARF")
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = stringResource(R.string.food_calc_result_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -423,69 +358,66 @@ fun FoodNutritionScreen(
                             Text(
                                 text = "Ruhebedarf (RER): ${result.rerKcal} kcal",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
                             Spacer(modifier = Modifier.height(14.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(modifier = Modifier.height(14.dp))
 
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(
-                                            text = stringResource(R.string.food_wet_title),
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "~${result.wetFoodGrams} g",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.food_wet_unit),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.food_wet_title),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "~${result.wetFoodGrams} g",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.food_wet_unit),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(
-                                            text = stringResource(R.string.food_dry_title),
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "~${result.dryFoodGrams} g",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.secondary,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.food_dry_unit),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                VerticalDivider(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(horizontal = 14.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.food_dry_title),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "~${result.dryFoodGrams} g",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.food_dry_unit),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -506,19 +438,22 @@ private fun FoodCard(item: ToxicFoodItem) {
         ToxicityLevel.CAUTION -> semanticColors.statusWarningContainer
         ToxicityLevel.SAFE -> semanticColors.statusSafeContainer
     }
-
+    val levelBar = when (item.level) {
+        ToxicityLevel.TOXIC -> semanticColors.statusDangerBar
+        ToxicityLevel.CAUTION -> semanticColors.statusWarningBar
+        ToxicityLevel.SAFE -> semanticColors.statusSafeBar
+    }
     val levelColor = when (item.level) {
         ToxicityLevel.TOXIC -> semanticColors.statusOnDangerContainer
         ToxicityLevel.CAUTION -> semanticColors.statusOnWarningContainer
         ToxicityLevel.SAFE -> semanticColors.statusOnSafeContainer
     }
 
-    Card(
+    PawHairlineCard(
+        cornerRadius = 14.dp,
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable { expanded = !expanded },
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .minimumInteractiveComponentSize()
+            .clickable { expanded = !expanded }
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -526,31 +461,32 @@ private fun FoodCard(item: ToxicFoodItem) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PawSpeciesTag(species = item.appliesTo?.name)
                     Text(
                         text = item.nameGerman,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "Gilt für: ${if (item.appliesTo == null) "Hunde & Katzen" else item.appliesTo.germanName}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
+
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = levelBg
+                    color = levelBg,
+                    border = BorderStroke(1.dp, levelColor.copy(alpha = 0.25f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = when (item.level) {
-                                ToxicityLevel.TOXIC -> Icons.Default.Warning
-                                ToxicityLevel.CAUTION -> Icons.Default.Warning
+                                ToxicityLevel.TOXIC, ToxicityLevel.CAUTION -> Icons.Default.Warning
                                 ToxicityLevel.SAFE -> Icons.Default.CheckCircle
                             },
                             contentDescription = null,
@@ -569,7 +505,9 @@ private fun FoodCard(item: ToxicFoodItem) {
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column(modifier = Modifier.padding(top = 10.dp)) {
+                Column(modifier = Modifier.padding(top = 12.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "Gefahrenstoff: ${item.toxicAgent}",
                         style = MaterialTheme.typography.bodySmall,
@@ -582,26 +520,20 @@ private fun FoodCard(item: ToxicFoodItem) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = levelBg,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = item.emergencyAdvice,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = levelColor,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PawCalloutStrip(
+                        accentColor = levelBar,
+                        containerColor = levelBg,
+                        title = "Handlungsempfehlung",
+                        body = item.emergencyAdvice
+                    )
                     if (item.safeServingTip != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "💡 Zubereitungs-Tipp: ${item.safeServingTip}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PawCalloutStrip(
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            title = "Zubereitungs-Hinweis",
+                            body = item.safeServingTip
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))

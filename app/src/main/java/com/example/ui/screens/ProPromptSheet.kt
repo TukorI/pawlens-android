@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.pro.ProAccessState
 import com.example.data.pro.ProFeatureReason
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
 import com.example.ui.theme.LocalPawSemanticColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,6 +90,7 @@ fun ProPromptSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
         modifier = Modifier.testTag("pro_prompt_sheet")
     ) {
         Column(
@@ -107,7 +112,8 @@ fun ProPromptSheet(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                     ) {
                         Icon(
                             imageVector = Icons.Default.WorkspacePremium,
@@ -120,6 +126,7 @@ fun ProPromptSheet(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
+                        PawEyebrow(text = "PAWLENS UNTERSTÜTZEN")
                         Text(
                             text = stringResource(R.string.pro_sheet_title),
                             style = MaterialTheme.typography.titleLarge,
@@ -147,6 +154,7 @@ fun ProPromptSheet(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = semanticColors.statusSafeContainer,
+                    border = BorderStroke(1.dp, semanticColors.statusSafeBar.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -174,22 +182,26 @@ fun ProPromptSheet(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.fillMaxWidth()
+            PawHairlineCard(
+                cornerRadius = 14.dp,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     ProBenefitRow(
                         icon = Icons.Default.Pets,
                         text = stringResource(R.string.pro_benefit_profiles)
                     )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
                     ProBenefitRow(
                         icon = Icons.Default.AllInclusive,
                         text = stringResource(R.string.pro_benefit_scans)
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(vertical = 10.dp)
                     )
                     ProBenefitRow(
                         icon = Icons.Default.PictureAsPdf,

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -17,9 +18,6 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.pro.ProAccessState
+import com.example.ui.components.PawHairlineCard
 import com.example.ui.theme.LocalPawSemanticColors
 
 @Composable
@@ -53,12 +52,9 @@ internal fun ProStatusSettingsCard(
         )
     }
 
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("pro_status_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    PawHairlineCard(
+        modifier = Modifier.testTag("pro_status_card"),
+        cornerRadius = 16.dp
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -67,7 +63,11 @@ internal fun ProStatusSettingsCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (proState.isPro) semanticColors.statusSafeContainer else MaterialTheme.colorScheme.primaryContainer
+                    color = if (proState.isPro) semanticColors.statusSafeContainer else MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(
+                        1.dp,
+                        if (proState.isPro) semanticColors.statusSafeBar.copy(alpha = 0.25f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                    )
                 ) {
                     Icon(
                         imageVector = if (proState.isPro) Icons.Default.CheckCircle else Icons.Default.WorkspacePremium,
@@ -127,12 +127,11 @@ internal fun DebugProTestCard(
     onTestProSheet: () -> Unit,
     onResetWeeklyQuota: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("debug_pro_test_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f))
+    PawHairlineCard(
+        modifier = Modifier.testTag("debug_pro_test_card"),
+        cornerRadius = 16.dp,
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

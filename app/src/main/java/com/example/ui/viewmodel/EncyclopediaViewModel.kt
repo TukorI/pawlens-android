@@ -145,24 +145,30 @@ class EncyclopediaViewModel(
         }
     }
 
+    private var activeQaRequests = 0
+
     fun askQuestion(query: String) {
-        if (query.isBlank()) return
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return
         refreshPrivacySettings()
-        val userMsg = QaMessage(sender = "USER", text = query)
+        val speciesSnapshot = _speciesFilter.value ?: PetSpecies.DOG
+        val liveEnabledSnapshot = _isLiveSearchEnabled.value
+        val userMsg = QaMessage(sender = "USER", text = trimmed)
         _qaMessages.value = _qaMessages.value + userMsg
 
+        activeQaRequests++
+        _isAnswering.value = true
         viewModelScope.launch {
-            _isAnswering.value = true
             try {
-                val liveResult = if (_isLiveSearchEnabled.value) {
-                    openSearchService.searchDuckDuckGo(query) ?: openSearchService.searchWikipedia(query)
+                val liveResult = if (liveEnabledSnapshot) {
+                    openSearchService.searchDuckDuckGo(trimmed) ?: openSearchService.searchWikipedia(trimmed)
                 } else {
                     null
                 }
 
                 val localAnswer = aiRepository.askPetAdvice(
-                    species = _speciesFilter.value ?: PetSpecies.DOG,
-                    query = query
+                    species = speciesSnapshot,
+                    query = trimmed
                 )
 
                 val combinedText = if (liveResult != null && liveResult.summaryGerman.isNotBlank()) {
@@ -173,7 +179,8 @@ class EncyclopediaViewModel(
 
                 _qaMessages.value = _qaMessages.value + QaMessage(sender = "AI", text = combinedText)
             } finally {
-                _isAnswering.value = false
+                activeQaRequests = (activeQaRequests - 1).coerceAtLeast(0)
+                _isAnswering.value = activeQaRequests > 0
             }
         }
     }

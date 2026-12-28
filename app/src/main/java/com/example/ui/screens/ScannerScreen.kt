@@ -21,10 +21,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,9 +32,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -48,8 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -69,6 +63,11 @@ import com.example.model.EyePosture
 import com.example.model.MouthPosture
 import com.example.model.PetSpecies
 import com.example.model.TailPosture
+import com.example.ui.components.PawCalloutStrip
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.components.PawScreenHeader
+import com.example.ui.components.PawSegmentedTabs
 import com.example.ui.viewmodel.ScannerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -98,12 +97,12 @@ fun ScannerScreen(
     val heroMessage by viewModel.heroMessage.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Körpermerkmale, 1 = Foto & Situation
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Merkmale, 1 = Foto & Text
     var showHistorySheet by remember { mutableStateOf(false) }
     var showBreedPickerSheet by remember { mutableStateOf(false) }
     var photoDescriptionInput by remember { mutableStateOf("") }
     var pickedImageUri by remember { mutableStateOf<String?>(null) }
-    var pickedPreviewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var pickedPreviewBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var breedSearchText by remember { mutableStateOf("") }
     val visionStatus by viewModel.visionStatus.collectAsStateWithLifecycle()
     val proState by viewModel.proState.collectAsStateWithLifecycle()
@@ -145,7 +144,7 @@ fun ScannerScreen(
             .testTag("scanner_screen"),
         contentPadding = PaddingValues(bottom = 24.dp)
     ) {
-        // Dynamic & Customizable Hero Banner
+        // Framed Editorial Hero Banner
         item {
             DynamicHeroBanner(
                 mode = heroBannerMode,
@@ -166,7 +165,7 @@ fun ScannerScreen(
             )
         }
 
-        // Active Pet Selector Section
+        // Active Pet Selector & Header Section
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Row(
@@ -174,11 +173,8 @@ fun ScannerScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    PawEyebrow(
                         text = stringResource(R.string.scanner_profile_optional_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
@@ -257,54 +253,28 @@ fun ScannerScreen(
                     }
                 }
 
-                // Breed Active Notice Banner
+                // Breed Active Notice Strip
                 val currentBreed = selectedBreed ?: activePet?.breed?.let { BreedDatabase.findBreedByName(it) }
                 if (currentBreed != null) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(text = if (currentBreed.species == PetSpecies.DOG) "🐕" else "🐈", fontSize = 20.sp)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Ausgewählte Rasse (nicht aus Foto erkannt): ${currentBreed.nameGerman}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Text(
-                                    text = currentBreed.typicalBodyLanguageQuirks,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
-                                    maxLines = 2
-                                )
-                            }
-                        }
-                    }
+                    PawCalloutStrip(
+                        accentColor = MaterialTheme.colorScheme.secondary,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                        title = "${currentBreed.species.germanName} • ${currentBreed.nameGerman}",
+                        body = currentBreed.typicalBodyLanguageQuirks,
+                        footer = "Manuell gewähltes Rasseprofil (nicht automatisch aus Foto erkannt)"
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                Text(
-                    text = stringResource(R.string.scanner_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = stringResource(R.string.scanner_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                PawScreenHeader(
+                    eyebrow = "VERHALTENSANALYSE",
+                    title = stringResource(R.string.scanner_title),
+                    subtitle = stringResource(R.string.scanner_subtitle)
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Species Toggle
                 Row(
@@ -337,97 +307,76 @@ fun ScannerScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Mode Tabs
-                TabRow(
-                    selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                ) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = {
-                            Text(
-                                stringResource(R.string.scanner_tab_features),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        icon = { Icon(Icons.Default.Pets, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = {
-                            Text(
-                                stringResource(R.string.scanner_tab_photo),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        modifier = Modifier.testTag("tab_photo_situation"),
-                        icon = { Icon(Icons.Default.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    )
-                }
+                PawSegmentedTabs(
+                    tabs = listOf(
+                        stringResource(R.string.scanner_tab_features),
+                        stringResource(R.string.scanner_tab_photo)
+                    ),
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    testTags = listOf("tab_features", "tab_photo_situation")
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
 
-        // TAB 0: Interactive Feature Selectors
+        // TAB 0: Unified Numbered Observation Checklist Card
         if (selectedTab == 0) {
             item {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    PostureDropdownCard(
-                        title = "1. Ohrenstellung",
-                        selectedLabel = observation.ears.labelDe,
-                        description = observation.ears.descriptionDe,
-                        options = EarPosture.entries.map { it.labelDe to it.descriptionDe },
-                        onSelectIndex = { viewModel.updateEars(EarPosture.entries[it]) }
-                    )
-
-                    PostureDropdownCard(
-                        title = "2. Rute / Schwanz",
-                        selectedLabel = observation.tail.labelDe,
-                        description = observation.tail.descriptionDe,
-                        options = TailPosture.entries.map { it.labelDe to it.descriptionDe },
-                        onSelectIndex = { viewModel.updateTail(TailPosture.entries[it]) }
-                    )
-
-                    PostureDropdownCard(
-                        title = "3. Augen & Blick",
-                        selectedLabel = observation.eyes.labelDe,
-                        description = observation.eyes.descriptionDe,
-                        options = EyePosture.entries.map { it.labelDe to it.descriptionDe },
-                        onSelectIndex = { viewModel.updateEyes(EyePosture.entries[it]) }
-                    )
-
-                    PostureDropdownCard(
-                        title = "4. Maul & Schnauze",
-                        selectedLabel = observation.mouth.labelDe,
-                        description = observation.mouth.descriptionDe,
-                        options = MouthPosture.entries.map { it.labelDe to it.descriptionDe },
-                        onSelectIndex = { viewModel.updateMouth(MouthPosture.entries[it]) }
-                    )
-
-                    PostureDropdownCard(
-                        title = "5. Körperhaltung",
-                        selectedLabel = observation.body.labelDe,
-                        description = observation.body.descriptionDe,
-                        options = BodyPosture.entries.map { it.labelDe to it.descriptionDe },
-                        onSelectIndex = { viewModel.updateBody(BodyPosture.entries[it]) }
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
+                    PawHairlineCard(cornerRadius = 16.dp) {
+                        PostureChecklistRow(
+                            stepNumber = 1,
+                            title = "OHRENSTELLUNG",
+                            selectedLabel = observation.ears.labelDe,
+                            description = observation.ears.descriptionDe,
+                            options = EarPosture.entries.map { it.labelDe to it.descriptionDe },
+                            onSelectIndex = { viewModel.updateEars(EarPosture.entries[it]) },
+                            showBottomDivider = true
+                        )
+                        PostureChecklistRow(
+                            stepNumber = 2,
+                            title = "RUTE / SCHWANZ",
+                            selectedLabel = observation.tail.labelDe,
+                            description = observation.tail.descriptionDe,
+                            options = TailPosture.entries.map { it.labelDe to it.descriptionDe },
+                            onSelectIndex = { viewModel.updateTail(TailPosture.entries[it]) },
+                            showBottomDivider = true
+                        )
+                        PostureChecklistRow(
+                            stepNumber = 3,
+                            title = "AUGEN & BLICK",
+                            selectedLabel = observation.eyes.labelDe,
+                            description = observation.eyes.descriptionDe,
+                            options = EyePosture.entries.map { it.labelDe to it.descriptionDe },
+                            onSelectIndex = { viewModel.updateEyes(EyePosture.entries[it]) },
+                            showBottomDivider = true
+                        )
+                        PostureChecklistRow(
+                            stepNumber = 4,
+                            title = "MAUL & SCHNAUZE",
+                            selectedLabel = observation.mouth.labelDe,
+                            description = observation.mouth.descriptionDe,
+                            options = MouthPosture.entries.map { it.labelDe to it.descriptionDe },
+                            onSelectIndex = { viewModel.updateMouth(MouthPosture.entries[it]) },
+                            showBottomDivider = true
+                        )
+                        PostureChecklistRow(
+                            stepNumber = 5,
+                            title = "KÖRPERHALTUNG",
+                            selectedLabel = observation.body.labelDe,
+                            description = observation.body.descriptionDe,
+                            options = BodyPosture.entries.map { it.labelDe to it.descriptionDe },
+                            onSelectIndex = { viewModel.updateBody(BodyPosture.entries[it]) },
+                            showBottomDivider = false
+                        )
+                    }
 
                     Button(
                         onClick = { viewModel.runAnalysis() },
@@ -447,9 +396,13 @@ fun ScannerScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(stringResource(R.string.scanner_analyzing))
                         } else {
-                            Icon(Icons.Default.Psychology, contentDescription = null)
+                            Icon(Icons.Default.Visibility, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.scanner_analyze_behavior), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                text = stringResource(R.string.scanner_analyze_behavior),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
                         }
                     }
                 }
@@ -499,7 +452,6 @@ fun ScannerScreen(
         }
     }
 
-    // Modal Bottom Sheet for Breed Picker
     if (showBreedPickerSheet) {
         BreedPickerBottomSheet(
             sheetState = breedSheetState,
@@ -515,11 +467,11 @@ fun ScannerScreen(
         )
     }
 
-    // Modal Bottom Sheet for Scan History
     if (showHistorySheet) {
         ModalBottomSheet(
             onDismissRequest = { showHistorySheet = false },
-            sheetState = sheetState
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             ScanHistorySheetContent(
                 scanHistory = scanHistory,

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,22 +18,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,7 +45,11 @@ import com.example.R
 import com.example.data.breed.BreedInfo
 import com.example.data.encyclopedia.EncyclopediaArticle
 import com.example.data.network.OpenSearchResult
-import com.example.model.PetSpecies
+import com.example.ui.components.PawCalloutStrip
+import com.example.ui.components.PawEyebrow
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.components.PawSpeciesTag
+import com.example.ui.theme.LocalPawSemanticColors
 
 @Composable
 internal fun ArticleDetailView(
@@ -50,6 +58,8 @@ internal fun ArticleDetailView(
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
+    val semanticColors = LocalPawSemanticColors.current
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -60,16 +70,18 @@ internal fun ArticleDetailView(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onBack)
-                    .padding(end = 12.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back)
-                    )
-                }
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.encyclopedia_back_overview),
                     style = MaterialTheme.typography.labelLarge,
@@ -79,20 +91,15 @@ internal fun ArticleDetailView(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "${if (article.species == PetSpecies.DOG) "🐕 Hund" else "🐈 Katze"} • ${article.category}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+                PawSpeciesTag(species = article.species.name)
+                PawEyebrow(text = article.category, color = MaterialTheme.colorScheme.primary)
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = article.titleGerman,
@@ -105,19 +112,11 @@ internal fun ArticleDetailView(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            PawHairlineCard(cornerRadius = 16.dp) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = "Biologischer Hintergrund",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    PawEyebrow(text = "BIOLOGISCHER HINTERGRUND")
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = article.fullExplanation,
@@ -127,46 +126,22 @@ internal fun ArticleDetailView(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "💡 Praxistipp für Halter:",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = article.practicalTip,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
+                    PawCalloutStrip(
+                        accentColor = semanticColors.statusSafeBar,
+                        containerColor = semanticColors.statusSafeContainer.copy(alpha = 0.7f),
+                        title = "Praxistipp für Halter",
+                        body = article.practicalTip
+                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "Medizinischer Hinweis",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Text(
-                                text = "Dieser Artikel ersetzt keine tierärztliche Diagnose oder Behandlung. ${article.sourceLabel}; ${article.lastReviewed}; ${article.reviewStatus}.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
+
+                    PawCalloutStrip(
+                        accentColor = semanticColors.statusDangerBar,
+                        containerColor = semanticColors.statusDangerContainer.copy(alpha = 0.65f),
+                        title = "Medizinischer Hinweis",
+                        body = "Dieser Artikel ersetzt keine tierärztliche Diagnose oder Behandlung.",
+                        footer = "${article.sourceLabel} • ${article.lastReviewed} • ${article.reviewStatus}"
+                    )
                 }
             }
         }
@@ -194,16 +169,18 @@ internal fun BreedDetailView(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onBack)
-                    .padding(end = 12.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back)
-                    )
-                }
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.encyclopedia_back_breeds),
                     style = MaterialTheme.typography.labelLarge,
@@ -213,29 +190,27 @@ internal fun BreedDetailView(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PawSpeciesTag(species = breed.species.name)
+                PawEyebrow(text = "${breed.originCountry} • ${breed.category}")
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Text(
-                text = "${if (breed.species == PetSpecies.DOG) "🐕" else "🐈"} ${breed.nameGerman}",
+                text = breed.nameGerman,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "${breed.originCountry} • ${breed.category}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
+            PawHairlineCard(cornerRadius = 16.dp) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = "Charakter & Wesen",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    PawEyebrow(text = "CHARAKTER & WESEN")
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = breed.temperamentDescription,
@@ -259,29 +234,41 @@ internal fun BreedDetailView(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text("Energielevel", style = MaterialTheme.typography.labelSmall)
+                                Spacer(modifier = Modifier.height(4.dp))
                                 LinearProgressIndicator(
                                     progress = { breed.energyLevel / 5f },
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text("${breed.energyLevel} von 5", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text("Fellverlust", style = MaterialTheme.typography.labelSmall)
+                                Spacer(modifier = Modifier.height(4.dp))
                                 LinearProgressIndicator(
                                     progress = { breed.sheddingLevel / 5f },
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text("${breed.sheddingLevel} von 5", style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -289,68 +276,65 @@ internal fun BreedDetailView(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "🐾 Typische Körpersprache-Eigenheiten:",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = breed.typicalBodyLanguageQuirks,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
+                    PawCalloutStrip(
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        title = "Typische Körpersprache-Eigenheiten",
+                        body = breed.typicalBodyLanguageQuirks
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    BreedDetailFactRow(
+                        icon = Icons.AutoMirrored.Filled.VolumeUp,
+                        label = "Typische Lautäußerungen",
+                        value = breed.typicalVocalizations
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    BreedDetailFactRow(
+                        icon = Icons.Default.DirectionsRun,
+                        label = "Auslastung & Bewegung",
+                        value = breed.exerciseNeedsGerman
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    BreedDetailFactRow(
+                        icon = Icons.Default.ContentCut,
+                        label = "Fellpflege",
+                        value = breed.groomingNeedsGerman
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.MedicalServices,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Gesundheitliche Prädispositionen",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "🔊 Typische Lautäußerungen: ${breed.typicalVocalizations}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "🏃 Auslastung & Bewegung: ${breed.exerciseNeedsGerman}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "✂️ Fellpflege: ${breed.groomingNeedsGerman}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "🩺 Gesundheitliche Prädispositionen:",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     breed.healthPredispositions.forEach { h ->
                         Text(text = "• $h", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Free Online Search result for breed
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            PawHairlineCard(
+                cornerRadius = 14.dp,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -387,13 +371,44 @@ internal fun BreedDetailView(
                     } else {
                         Button(
                             onClick = { onFetchWikipedia(breed.wikipediaTitle) },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(10.dp)
                         ) {
                             Text(stringResource(R.string.encyclopedia_wiki_fetch))
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BreedDetailFactRow(
+    icon: ImageVector,
+    label: String,
+    value: String
+) {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Column {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

@@ -49,7 +49,7 @@ class HealthReminderReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_paw)
             .setContentTitle(context.getString(R.string.reminder_notification_title, petName))
             .setContentText(context.getString(R.string.reminder_notification_text, title))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

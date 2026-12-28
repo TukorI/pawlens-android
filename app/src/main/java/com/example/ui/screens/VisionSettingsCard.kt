@@ -2,13 +2,13 @@ package com.example.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,10 +25,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +56,9 @@ import com.example.data.ai.VisionConfig
 import com.example.data.ai.VisionProvider
 import com.example.data.ai.VisionSettingsStore
 import com.example.data.network.OpenVisionService
+import com.example.ui.components.PawCalloutStrip
+import com.example.ui.components.PawHairlineCard
+import com.example.ui.theme.LocalPawSemanticColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,12 +108,9 @@ fun LocalModelSettingsCard(
         }
     }
 
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("local_model_settings_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    PawHairlineCard(
+        modifier = modifier.testTag("local_model_settings_card"),
+        cornerRadius = 16.dp
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +136,8 @@ fun LocalModelSettingsCard(
 
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -218,6 +216,7 @@ fun RemoteVisionSettingsCard(
     val scope = rememberCoroutineScope()
     val settingsStore = remember(context) { VisionSettingsStore(context) }
     val visionService = remember { OpenVisionService() }
+    val semanticColors = LocalPawSemanticColors.current
 
     val initialConfig = remember { settingsStore.loadConfig() }
     var remoteEnabled by remember { mutableStateOf(initialConfig.remoteEnabled) }
@@ -272,12 +271,9 @@ fun RemoteVisionSettingsCard(
         VisionProvider.entries.filter { it != VisionProvider.NONE }
     }
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("remote_vision_settings_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    PawHairlineCard(
+        modifier = modifier.testTag("remote_vision_settings_card"),
+        cornerRadius = 16.dp
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -305,6 +301,7 @@ fun RemoteVisionSettingsCard(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Switch(
                     checked = remoteEnabled,
                     onCheckedChange = { enabled ->
@@ -354,18 +351,12 @@ fun RemoteVisionSettingsCard(
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Nur auf deinen Wunsch aktiv: Ein gewähltes Foto wird verkleinert (max. 1024 px) und direkt an den hier eingestellten Dienst gesendet – nicht an Google oder den Entwickler.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(10.dp)
-                )
-            }
+            PawCalloutStrip(
+                accentColor = semanticColors.statusWarningBar,
+                containerColor = semanticColors.statusWarningContainer.copy(alpha = 0.7f),
+                title = "Datenschutz-Hinweis zu Vision-Diensten",
+                body = "Nur auf deinen Wunsch aktiv: Ein gewähltes Foto wird verkleinert (max. 1024 px) und direkt an den hier eingestellten Dienst gesendet – nicht an Google oder den Entwickler."
+            )
 
             if (remoteEnabled) {
                 Text(
@@ -439,6 +430,7 @@ fun RemoteVisionSettingsCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = allowLocalHttp,
                             onCheckedChange = { allowLocalHttp = it }

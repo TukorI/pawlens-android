@@ -10,6 +10,9 @@ import com.example.data.ai.VisionSettingsStore
 import com.example.data.backup.DataBackupManager
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.passport.ParsedPassportEntry
+import com.example.data.passport.ParsedTierpassResult
+import com.example.data.passport.TierpassScanCoordinator
 import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.HeroBannerStore
 import com.example.data.privacy.PetPhotoStore
@@ -35,11 +38,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+sealed interface TierpassScanUiState {
+    data object Idle : TierpassScanUiState
+    data object Scanning : TierpassScanUiState
+    data class Review(val result: ParsedTierpassResult) : TierpassScanUiState
+    data class Error(val message: String) : TierpassScanUiState
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetProfileViewModel(
     private val petRepository: PetRepository,
     private val context: Context,
-    private val proAccessManager: ProAccessManager = ProAccessManager(context)
+    private val proAccessManager: ProAccessManager = ProAccessManager(context),
+    private val tierpassCoordinator: TierpassScanCoordinator = TierpassScanCoordinator(context)
 ) : ViewModel() {
 
     private val vetStore = VetContactStore(context)
@@ -102,6 +113,9 @@ class PetProfileViewModel(
 
     private val _backupIsError = MutableStateFlow(false)
     val backupIsError: StateFlow<Boolean> = _backupIsError.asStateFlow()
+
+    private val _tierpassScanState = MutableStateFlow<TierpassScanUiState>(TierpassScanUiState.Idle)
+    val tierpassScanState: StateFlow<TierpassScanUiState> = _tierpassScanState.asStateFlow()
 
     fun clearOperationMessage() {
         _operationMessage.value = null
@@ -221,7 +235,9 @@ class PetProfileViewModel(
                 return@launch
             }
             val newId = petRepository.saveHealthEntry(entry)
-            val petName = _selectedPet.value?.name ?: "Dein Tier"
+            val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
+                ?: _selectedPet.value?.name
+                ?: "Dein Tier"
             if (entry.nextDueDate != null) {
                 HealthReminderScheduler.scheduleReminder(
                     context = context,
@@ -238,7 +254,9 @@ class PetProfileViewModel(
         viewModelScope.launch {
             petRepository.updateHealthEntry(entry)
             HealthReminderScheduler.cancelReminder(context, entry.id)
-            val petName = _selectedPet.value?.name ?: "Dein Tier"
+            val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
+                ?: _selectedPet.value?.name
+                ?: "Dein Tier"
             if (entry.nextDueDate != null) {
                 HealthReminderScheduler.scheduleReminder(
                     context = context,
@@ -255,6 +273,98 @@ class PetProfileViewModel(
         viewModelScope.launch {
             HealthReminderScheduler.cancelReminder(context, entry.id)
             petRepository.deleteHealthEntry(entry)
+        }
+    }
+
+    fun scanTierpassPhoto(imageUri: Uri) {
+        viewModelScope.launch {
+            _tierpassScanState.value = TierpassScanUiState.Scanning
+            val result = tierpassCoordinator.scanPassportPhoto(imageUri)
+            result.onSuccess { parsed ->
+                _tierpassScanState.value = TierpassScanUiState.Review(parsed)
+            }.onFailure { err ->
+                _tierpassScanState.value = TierpassScanUiState.Error(
+                    err.message ?: "Der Tierpass konnte nicht gelesen werden."
+                )
+            }
+        }
+    }
+
+    fun dismissTierpassScan() {
+        _tierpassScanState.value = TierpassScanUiState.Idle
+    }
+
+    fun commitTierpassImport(
+        targetExistingPet: PetProfileEntity?,
+        petProfileDraft: PetProfileEntity,
+        selectedEntries: List<ParsedPassportEntry>
+    ) {
+        viewModelScope.launch {
+            val activeList = petRepository.allProfiles.first()
+            if (targetExistingPet == null && !proAccessManager.canCreatePetProfile(activeList.size)) {
+                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PETS)
+                return@launch
+            }
+
+            val existingEntriesCount = if (targetExistingPet != null) {
+                petRepository.getHealthEntries(targetExistingPet.id).first().size
+            } else {
+                0
+            }
+            if (selectedEntries.isNotEmpty() &&
+                !proAccessManager.canAddHealthEntry(existingEntriesCount + selectedEntries.size - 1)
+            ) {
+                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_HEALTH_ENTRIES)
+                return@launch
+            }
+
+            val resolvedPetId: Long
+            val resolvedPetName: String
+            if (targetExistingPet == null) {
+                resolvedPetId = petRepository.saveProfile(petProfileDraft)
+                resolvedPetName = petProfileDraft.name
+                _selectedPet.value = petProfileDraft.copy(id = resolvedPetId)
+            } else {
+                val mergedPet = targetExistingPet.copy(
+                    breed = targetExistingPet.breed.ifBlank { petProfileDraft.breed },
+                    chipNumber = targetExistingPet.chipNumber.ifBlank { petProfileDraft.chipNumber },
+                    notes = targetExistingPet.notes.ifBlank { petProfileDraft.notes }
+                )
+                if (mergedPet != targetExistingPet) {
+                    petRepository.updateProfile(mergedPet)
+                }
+                resolvedPetId = targetExistingPet.id
+                resolvedPetName = mergedPet.name
+                _selectedPet.value = mergedPet
+            }
+
+            var importedCount = 0
+            for (entry in selectedEntries) {
+                val entity = HealthEntryEntity(
+                    petId = resolvedPetId,
+                    timestamp = entry.recordedDateMillis,
+                    category = entry.category,
+                    title = entry.title.trim(),
+                    notes = entry.notes.trim(),
+                    weightValue = if (entry.category == "GEWICHT") petProfileDraft.weightKg else null,
+                    nextDueDate = entry.nextDueDateMillis
+                )
+                val newEntryId = petRepository.saveHealthEntry(entity)
+                importedCount++
+                if (entity.nextDueDate != null) {
+                    HealthReminderScheduler.scheduleReminder(
+                        context = context,
+                        entryId = newEntryId,
+                        petName = resolvedPetName,
+                        title = entity.title,
+                        dueDateMillis = entity.nextDueDate
+                    )
+                }
+            }
+
+            _tierpassScanState.value = TierpassScanUiState.Idle
+            _operationIsError.value = false
+            _operationMessage.value = "Tierpass für „$resolvedPetName“ übernommen ($importedCount Einträge)."
         }
     }
 
@@ -331,6 +441,7 @@ class PetProfileViewModel(
             _vetContact.value = VetContact()
             _themeMode.value = AppThemeMode.SYSTEM
             _selectedPet.value = null
+            _tierpassScanState.value = TierpassScanUiState.Idle
             _photoVersion.value += 1
             _operationMessage.value = null
             _backupIsError.value = false
