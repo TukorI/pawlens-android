@@ -57,6 +57,7 @@ import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.PetPhotoStore
+import com.example.data.pro.ProFeatureReason
 import com.example.ui.viewmodel.PetProfileViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -76,6 +77,7 @@ fun ProfileHealthScreen(
     val operationMessage by viewModel.operationMessage.collectAsStateWithLifecycle()
     val operationIsError by viewModel.operationIsError.collectAsStateWithLifecycle()
     val photoVersion by viewModel.photoVersion.collectAsStateWithLifecycle()
+    val proState by viewModel.proState.collectAsStateWithLifecycle()
 
     var showAddPetDialog by remember { mutableStateOf(false) }
     var petToEdit by remember { mutableStateOf<PetProfileEntity?>(null) }
@@ -133,7 +135,13 @@ fun ProfileHealthScreen(
         floatingActionButton = {
             if (selectedPet != null) {
                 FloatingActionButton(
-                    onClick = { showAddEntryDialog = true },
+                    onClick = {
+                        if (viewModel.canAddHealthEntry(healthEntries.size)) {
+                            showAddEntryDialog = true
+                        } else {
+                            viewModel.openProPrompt(ProFeatureReason.UNLIMITED_HEALTH_ENTRIES)
+                        }
+                    },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.testTag("add_health_entry_fab")
@@ -172,7 +180,13 @@ fun ProfileHealthScreen(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Button(
-                        onClick = { showAddPetDialog = true },
+                        onClick = {
+                            if (viewModel.canCreatePetProfile(profiles.size)) {
+                                showAddPetDialog = true
+                            } else {
+                                viewModel.openProPrompt(ProFeatureReason.UNLIMITED_PETS)
+                            }
+                        },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("add_pet_profile_button")
                     ) {
@@ -294,10 +308,14 @@ fun ProfileHealthScreen(
                         onDeleteProfile = { petToDelete = pet },
                         onOpenScanner = { onOpenScannerWithPet(pet) },
                         onExportPdf = {
-                            val safeFileName = pet.name
-                                .replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                .ifBlank { "Tier" }
-                            pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
+                            if (proState.isPro) {
+                                val safeFileName = pet.name
+                                    .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                    .ifBlank { "Tier" }
+                                pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
+                            } else {
+                                viewModel.openProPrompt(ProFeatureReason.PDF_EXPORT)
+                            }
                         }
                     )
                 }
@@ -308,6 +326,8 @@ fun ProfileHealthScreen(
                 item {
                     UpcomingRemindersCard(
                         entries = healthEntries,
+                        isPro = proState.isPro,
+                        onUnlockPro = { viewModel.openProPrompt(ProFeatureReason.WEIGHT_CHART_AND_REMINDERS) },
                         onEntryClick = { entryToEdit = it }
                     )
                 }
@@ -318,7 +338,9 @@ fun ProfileHealthScreen(
                 item {
                     WeightChartCard(
                         entries = healthEntries,
-                        currentWeightKg = pet.weightKg
+                        currentWeightKg = pet.weightKg,
+                        isPro = proState.isPro,
+                        onUnlockPro = { viewModel.openProPrompt(ProFeatureReason.WEIGHT_CHART_AND_REMINDERS) }
                     )
                 }
             }

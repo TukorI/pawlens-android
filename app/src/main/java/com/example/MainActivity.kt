@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.LocalEthologyAiRepository
 import com.example.data.local.AppDatabase
 import com.example.data.privacy.AppThemeMode
+import com.example.data.pro.ProAccessManager
 import com.example.data.repository.PetRepository
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.theme.PawLensTheme
@@ -35,19 +36,29 @@ class MainActivity : ComponentActivity() {
             scanDao = database.behaviorScanDao(),
             healthDao = database.healthEntryDao()
         )
+        val proAccessManager = ProAccessManager(appContext)
 
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 return when {
                     modelClass.isAssignableFrom(ScannerViewModel::class.java) -> {
-                        ScannerViewModel(petRepository, LocalEthologyAiRepository(appContext), appContext) as T
+                        ScannerViewModel(
+                            petRepository = petRepository,
+                            aiRepository = LocalEthologyAiRepository(appContext),
+                            context = appContext,
+                            proAccessManager = proAccessManager
+                        ) as T
                     }
                     modelClass.isAssignableFrom(FoodNutritionViewModel::class.java) -> {
                         FoodNutritionViewModel() as T
                     }
                     modelClass.isAssignableFrom(PetProfileViewModel::class.java) -> {
-                        PetProfileViewModel(petRepository, appContext) as T
+                        PetProfileViewModel(
+                            petRepository = petRepository,
+                            context = appContext,
+                            proAccessManager = proAccessManager
+                        ) as T
                     }
                     modelClass.isAssignableFrom(EncyclopediaViewModel::class.java) -> {
                         EncyclopediaViewModel(LocalEthologyAiRepository(appContext), context = appContext) as T

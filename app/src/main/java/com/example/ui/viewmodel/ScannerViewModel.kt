@@ -12,6 +12,9 @@ import com.example.data.local.BehaviorScanEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.HeroBannerMode
 import com.example.data.privacy.HeroBannerStore
+import com.example.data.pro.ProAccessManager
+import com.example.data.pro.ProAccessState
+import com.example.data.pro.ProFeatureReason
 import com.example.data.repository.PetRepository
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.BodyPosture
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,8 +40,11 @@ import java.util.UUID
 class ScannerViewModel(
     private val petRepository: PetRepository,
     private val aiRepository: AiRepository,
-    private val context: Context
+    private val context: Context,
+    private val proAccessManager: ProAccessManager = ProAccessManager(context)
 ) : ViewModel() {
+
+    val proState: StateFlow<ProAccessState> = proAccessManager.state
 
     private val _species = MutableStateFlow(PetSpecies.DOG)
     val species: StateFlow<PetSpecies> = _species.asStateFlow()
@@ -310,6 +317,10 @@ class ScannerViewModel(
     }
 
     fun analyzePhotoUpload(description: String, photoUriString: String?) {
+        if (!proAccessManager.canRunPhotoScan()) {
+            proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PHOTO_SCANS)
+            return
+        }
         viewModelScope.launch {
             _isAnalyzing.value = true
             _savedScanSuccess.value = false
@@ -339,11 +350,15 @@ class ScannerViewModel(
                         photoSavedInScan = false
                     }
                 }
+                val countsAgainstQuota = photoUri == null || _visionStatus.value.hasAnyVisionEngine
                 val result = aiRepository.analyzePhoto(
                     species = _species.value,
                     imageDescription = description,
                     imageUri = photoUri
                 )
+                if (countsAgainstQuota) {
+                    proAccessManager.recordPhotoScanIfFree()
+                }
                 val chosenBreed = _selectedBreed.value
                 val finalResult = if (
                     chosenBreed != null &&
@@ -369,6 +384,11 @@ class ScannerViewModel(
     fun saveCurrentScan() {
         val current = _analysisResult.value ?: return
         viewModelScope.launch {
+            val existingCount = petRepository.allScans.first().size
+            if (!proAccessManager.canSaveBehaviorScan(existingCount)) {
+                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_SCAN_HISTORY)
+                return@launch
+            }
             petRepository.saveScan(
                 BehaviorScanEntity(
                     petId = _activePet.value?.id,

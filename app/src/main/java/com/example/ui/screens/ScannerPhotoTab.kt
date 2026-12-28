@@ -47,10 +47,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ai.VisionStatus
+import com.example.data.pro.ProAccessState
 
 @Composable
 internal fun ScannerPhotoSituationTab(
     visionStatus: VisionStatus,
+    proState: ProAccessState,
     pickedImageUri: String?,
     pickedPreviewBitmap: ImageBitmap?,
     photoDescriptionInput: String,
@@ -278,6 +280,27 @@ internal fun ScannerPhotoSituationTab(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        if (!proState.isPro) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("photo_scan_quota_banner")
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.pro_quota_banner,
+                        proState.weeklyScansUsed,
+                        proState.weeklyScansLimit
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
 
         Button(
             onClick = onAnalyze,

@@ -84,6 +84,8 @@ internal fun computeDueCountdown(
 @Composable
 internal fun UpcomingRemindersCard(
     entries: List<HealthEntryEntity>,
+    isPro: Boolean = true,
+    onUnlockPro: () -> Unit = {},
     onEntryClick: (HealthEntryEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -94,6 +96,62 @@ internal fun UpcomingRemindersCard(
             .take(3)
     }
     if (upcoming.isEmpty()) return
+
+    if (!isPro) {
+        ElevatedCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onUnlockPro)
+                .testTag("upcoming_reminders_pro_teaser"),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.pro_teaser_reminders_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.pro_teaser_reminders_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = stringResource(R.string.pro_teaser_action),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+        return
+    }
 
     val dateFmt = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY) }
 

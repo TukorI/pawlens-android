@@ -51,6 +51,7 @@ import androidx.annotation.StringRes
 import com.example.R
 import com.example.ui.screens.EncyclopediaScreen
 import com.example.ui.screens.FoodNutritionScreen
+import com.example.ui.screens.ProPromptSheet
 import com.example.ui.screens.ProfileHealthScreen
 import com.example.ui.screens.ScannerScreen
 import com.example.ui.screens.SettingsPrivacyScreen
@@ -83,6 +84,9 @@ fun AppNavigation(
     var currentDestination by rememberSaveable { mutableStateOf(NavDestination.SCANNER) }
     val photoVersion by profileViewModel.photoVersion.collectAsStateWithLifecycle()
     val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
+    val proState by profileViewModel.proState.collectAsStateWithLifecycle()
+    val proPromptReason by profileViewModel.proPromptReason.collectAsStateWithLifecycle()
+    val proFeedback by profileViewModel.proActivationFeedback.collectAsStateWithLifecycle()
 
     LaunchedEffect(dataResetCount) {
         if (dataResetCount > 0) {
@@ -202,6 +206,17 @@ fun AppNavigation(
                 )
             }
         }
+    }
+
+    proPromptReason?.let { reason ->
+        ProPromptSheet(
+            reason = reason,
+            proState = proState,
+            feedback = proFeedback,
+            onActivateKey = { profileViewModel.activateProLicenseKey(it) },
+            onRemoveKey = { profileViewModel.removeProLicenseKey() },
+            onDismiss = { profileViewModel.dismissProPrompt() }
+        )
     }
 }
 

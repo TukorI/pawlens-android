@@ -106,6 +106,7 @@ fun ScannerScreen(
     var pickedPreviewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var breedSearchText by remember { mutableStateOf("") }
     val visionStatus by viewModel.visionStatus.collectAsStateWithLifecycle()
+    val proState by viewModel.proState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.refreshVisionStatus()
@@ -458,6 +459,7 @@ fun ScannerScreen(
             item {
                 ScannerPhotoSituationTab(
                     visionStatus = visionStatus,
+                    proState = proState,
                     pickedImageUri = pickedImageUri,
                     pickedPreviewBitmap = pickedPreviewBitmap,
                     photoDescriptionInput = photoDescriptionInput,

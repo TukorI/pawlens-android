@@ -67,6 +67,7 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.PrivacyPreferences
+import com.example.data.pro.ProFeatureReason
 import com.example.ui.theme.LocalPawSemanticColors
 import com.example.ui.viewmodel.PetProfileViewModel
 
@@ -86,6 +87,7 @@ fun SettingsPrivacyScreen(
     val themeMode by profileViewModel.themeMode.collectAsStateWithLifecycle()
     val backupMessage by profileViewModel.backupMessage.collectAsStateWithLifecycle()
     val backupIsError by profileViewModel.backupIsError.collectAsStateWithLifecycle()
+    val proState by profileViewModel.proState.collectAsStateWithLifecycle()
     val semanticColors = LocalPawSemanticColors.current
 
     LaunchedEffect(dataResetCount) {
@@ -219,6 +221,25 @@ fun SettingsPrivacyScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // PawLens Pro Status & Unlock Card
+        item {
+            ProStatusSettingsCard(
+                proState = proState,
+                onOpenProSheet = { profileViewModel.openProPrompt(ProFeatureReason.GENERAL) }
+            )
+        }
+
+        if (proState.isDebugBuild) {
+            item {
+                DebugProTestCard(
+                    proState = proState,
+                    onToggleDebugPro = { profileViewModel.setDebugProEnabled(it) },
+                    onTestProSheet = { profileViewModel.openProPrompt(ProFeatureReason.GENERAL) },
+                    onResetWeeklyQuota = { profileViewModel.resetWeeklyPhotoScans() }
+                )
             }
         }
 
@@ -458,7 +479,13 @@ fun SettingsPrivacyScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = { exportBackupLauncher.launch("pawlens_backup.json") },
+                            onClick = {
+                                if (proState.isPro) {
+                                    exportBackupLauncher.launch("pawlens_backup.json")
+                                } else {
+                                    profileViewModel.openProPrompt(ProFeatureReason.JSON_BACKUP)
+                                }
+                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("export_json_backup_button")
                         ) {
@@ -467,7 +494,13 @@ fun SettingsPrivacyScreen(
                             Text(stringResource(R.string.action_export), maxLines = 1)
                         }
                         OutlinedButton(
-                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain")) },
+                            onClick = {
+                                if (proState.isPro) {
+                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                                } else {
+                                    profileViewModel.openProPrompt(ProFeatureReason.JSON_BACKUP)
+                                }
+                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("import_json_backup_button")
                         ) {

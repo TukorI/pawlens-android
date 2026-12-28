@@ -178,4 +178,56 @@
     <string name="settings_delete_dialog_title">Alle lokalen Daten löschen?</string>
     <string name="settings_delete_dialog_body">Tierprofile, Gesundheitseinträge, ausgewählte Fotos und gespeicherte Einschätzungen werden endgültig entfernt.</string>
     <string name="settings_delete_confirm">Endgültig löschen</string>
+
+    <!-- PawLens Pro (F-Droid-kompatible Einmal-Freischaltung) -->
+    <string name="pro_sheet_title">PawLens Pro – Einmal freischalten</string>
+    <string name="pro_sheet_reason_pets">Für mehrere Tierprofile im Tierpass (Free: 1 Profil).</string>
+    <string name="pro_sheet_reason_health">Für mehr als 5 Gesundheitseinträge pro Tierprofil.</string>
+    <string name="pro_sheet_reason_history">Für unbegrenzt viele gespeicherte Deutungen (Free: 5 Einträge).</string>
+    <string name="pro_sheet_reason_photo_scans">Dein Wochenkontingent von 3 kostenlosen Foto- &amp; Text-Scans ist erreicht.</string>
+    <string name="pro_sheet_reason_pdf">Für den PDF-Tierpass-Export mit Foto und Gesundheitsdaten.</string>
+    <string name="pro_sheet_reason_backup">Für lokales JSON-Backup und Wiederherstellung beim Gerätewechsel.</string>
+    <string name="pro_sheet_reason_charts">Für Gewichtsverlauf-Kurve und Termin-Countdowns im Tierpass.</string>
+    <string name="pro_sheet_reason_general">Einmalige Unterstützung ohne Abo, ohne Konto und 100 % offline nutzbar.</string>
+
+    <string name="pro_benefit_profiles">Alle Tierprofile, Gesundheitseinträge, Gewichtskurve &amp; Countdowns</string>
+    <string name="pro_benefit_scans">Unbegrenzte Foto- &amp; Text-Scans sowie kompletter Deutungsverlauf</string>
+    <string name="pro_benefit_exports">PDF-Tierpass mit Tierfoto &amp; lokales JSON-Backup</string>
+
+    <string name="pro_support_get_key">Unterstützen &amp; Schlüssel erhalten</string>
+    <string name="pro_key_label">Persönlicher Pro-Schlüssel</string>
+    <string name="pro_key_placeholder">PAWLENS1.…</string>
+    <string name="pro_unlock_button">Freischalten</string>
+    <string name="pro_active_badge">PawLens Pro ist aktiv</string>
+    <string name="pro_remove_key_button">Schlüssel entfernen</string>
+    <string name="pro_no_sub_note">Einmalige Freischaltung • Kein Abo • Offline ohne Tracking unter Apache-2.0-Lizenz</string>
+    <string name="pro_close_cd">Pro-Hinweis schließen</string>
+
+    <string name="pro_key_activated_feedback">PawLens Pro freigeschaltet (%1$s).</string>
+    <string name="pro_key_removed_feedback">Pro-Schlüssel entfernt.</string>
+    <string name="pro_key_error_empty">Bitte gib zuerst einen Pro-Schlüssel ein.</string>
+    <string name="pro_key_error_malformed">Das Format des Schlüssels ist ungültig (erwartet PAWLENS1.…).</string>
+    <string name="pro_key_error_not_configured">In diesem Build ist noch kein öffentlicher Produktschlüssel hinterlegt.</string>
+    <string name="pro_key_error_signature">Die Signatur des Schlüssels konnte nicht bestätigt werden.</string>
+
+    <string name="pro_quota_banner">Diese Woche: %1$d von %2$d kostenlosen Foto-/Text-Scans genutzt</string>
+    <string name="pro_teaser_weight_title">Gewichtsverlauf (Pro)</string>
+    <string name="pro_teaser_weight_body">Sieh Gewichtskurven und Veränderungen im Überblick. Einmalig mit PawLens Pro freischalten.</string>
+    <string name="pro_teaser_reminders_title">Termin-Countdowns (Pro)</string>
+    <string name="pro_teaser_reminders_body">Alle fälligen Impfungen und Wurmkuren auf einen Blick mit Tages-Countdown.</string>
+    <string name="pro_teaser_action">Pro ansehen</string>
+
+    <string name="pro_settings_title">PawLens Pro</string>
+    <string name="pro_settings_status_active">PawLens Pro aktiv (%1$s)</string>
+    <string name="pro_settings_status_debug">PawLens Pro aktiv (Debug-Simulation)</string>
+    <string name="pro_settings_status_free">Kostenlose Version • %1$d/%2$d Foto-Scans diese Woche genutzt</string>
+    <string name="pro_settings_desc">Alle Sicherheits-, Giftstoff-, Wissens- und Grundfunktionen bleiben dauerhaft kostenlos. Mit Pro schaltest du unbegrenzte Profile, Exporte und Verlauf ohne Abo frei.</string>
+    <string name="pro_settings_open_btn">Pro freischalten</string>
+    <string name="pro_settings_manage_btn">Schlüssel verwalten</string>
+
+    <string name="debug_pro_title">Entwickler-Testmodus (nur Debug)</string>
+    <string name="debug_pro_desc">Teste Limits, Paywall und Pro-Funktionen lokal ohne echte Signaturschlüssel.</string>
+    <string name="debug_pro_toggle_title">PawLens Pro lokal simulieren</string>
+    <string name="debug_pro_test_sheet_btn">Pro-Hinweis testen</string>
+    <string name="debug_pro_reset_quota_btn">Wochen-Zähler zurücksetzen</string>
 </resources>

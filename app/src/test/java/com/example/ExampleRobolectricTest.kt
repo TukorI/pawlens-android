@@ -232,4 +232,160 @@ class ExampleRobolectricTest {
       db.close()
     }
   }
+
+  @Test
+  fun `offlineLicenseVerifier validates genuine ECDSA tokens and rejects tampering`() {
+    val kpg = java.security.KeyPairGenerator.getInstance("EC").apply {
+      initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
+    }
+    val keyPair = kpg.generateKeyPair()
+    val pubB64 = android.util.Base64.encodeToString(keyPair.public.encoded, android.util.Base64.NO_WRAP)
+
+    val payloadJson = """{"v":1,"tier":"pro","label":"Supporter #42"}"""
+    val payloadB64 = android.util.Base64.encodeToString(
+      payloadJson.toByteArray(Charsets.UTF_8),
+      android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+    )
+    val signingInput = "PAWLENS1.$payloadB64"
+    val sigBytes = java.security.Signature.getInstance("SHA256withECDSA").run {
+      initSign(keyPair.private)
+      update(signingInput.toByteArray(Charsets.UTF_8))
+      sign()
+    }
+    val sigB64 = android.util.Base64.encodeToString(
+      sigBytes,
+      android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+    )
+    val validToken = "  $signingInput.$sigB64 \n"
+
+    val ok = com.example.data.pro.OfflineLicenseVerifier.verify(validToken, pubB64)
+    assertTrue(ok is com.example.data.pro.LicenseVerificationResult.Valid)
+    assertEquals("Supporter #42", (ok as com.example.data.pro.LicenseVerificationResult.Valid).label)
+
+    // Tamper payload -> must fail signature verification
+    val tamperedPayload = android.util.Base64.encodeToString(
+      """{"v":1,"tier":"pro","label":"Hacker"}""".toByteArray(Charsets.UTF_8),
+      android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+    )
+    val tampered = com.example.data.pro.OfflineLicenseVerifier.verify("PAWLENS1.$tamperedPayload.$sigB64", pubB64)
+    assertEquals(
+      com.example.data.pro.LicenseVerificationResult.Invalid(com.example.data.pro.LicenseInvalidReason.INVALID_SIGNATURE),
+      tampered
+    )
+
+    // Unconfigured blank key -> reports KEY_NOT_CONFIGURED cleanly
+    val unconfigured = com.example.data.pro.OfflineLicenseVerifier.verify("$signingInput.$sigB64", "")
+    assertEquals(
+      com.example.data.pro.LicenseVerificationResult.Invalid(com.example.data.pro.LicenseInvalidReason.KEY_NOT_CONFIGURED),
+      unconfigured
+    )
+  }
+
+  @Test
+  fun `proAccessManager enforces weekly quota rolling reset and release debug guard`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    var nowMs = 1_750_000_000_000L
+    val store = com.example.data.pro.ProPreferencesStore(context) { nowMs }
+    store.clearAll()
+
+    // Release build must ignore debug override
+    val releaseManager = com.example.data.pro.ProAccessManager(
+      context = context,
+      isDebugBuild = false,
+      publicKeyBase64 = "",
+      store = store
+    )
+    releaseManager.setDebugProEnabled(true)
+    assertEquals(false, releaseManager.isPro)
+
+    // Free weekly quota allows 3 photo scans, then blocks 4th until 7 days pass
+    assertTrue(releaseManager.canRunPhotoScan())
+    repeat(3) { releaseManager.recordPhotoScanIfFree() }
+    assertEquals(3, releaseManager.state.value.weeklyScansUsed)
+    assertEquals(false, releaseManager.canRunPhotoScan())
+
+    nowMs += com.example.data.pro.ProPreferencesStore.WEEK_WINDOW_MILLIS + 1000L
+    assertTrue("Expected weekly quota to reset after 7 days", releaseManager.canRunPhotoScan())
+    assertEquals(0, releaseManager.state.value.weeklyScansUsed)
+
+    // Debug build honors simulation toggle and clearAll resets it
+    val debugManager = com.example.data.pro.ProAccessManager(
+      context = context,
+      isDebugBuild = true,
+      publicKeyBase64 = "",
+      store = store
+    )
+    debugManager.setDebugProEnabled(true)
+    assertTrue(debugManager.isPro)
+    debugManager.clearAll()
+    assertEquals(false, debugManager.isPro)
+  }
+
+  @Test
+  fun `viewModels enforce free limits and unlock cleanly when debug pro is enabled`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val store = com.example.data.pro.ProPreferencesStore(context)
+    store.clearAll()
+    val proManager = com.example.data.pro.ProAccessManager(
+      context = context,
+      isDebugBuild = true,
+      publicKeyBase64 = "",
+      store = store
+    )
+
+    suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
+      val deadline = System.currentTimeMillis() + timeoutMs
+      while (!predicate() && System.currentTimeMillis() < deadline) {
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        kotlinx.coroutines.delay(25)
+      }
+      org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+    }
+
+    try {
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao())
+      val profileVm = com.example.ui.viewmodel.PetProfileViewModel(repo, context, proManager)
+      val scannerVm = com.example.ui.viewmodel.ScannerViewModel(
+        petRepository = repo,
+        aiRepository = com.example.data.ai.LocalEthologyAiRepository(context = null),
+        context = context,
+        proAccessManager = proManager
+      )
+
+      // 1st pet allowed, 2nd pet triggers UNLIMITED_PETS prompt
+      val firstPetId = repo.saveProfile(PetProfileEntity(name = "Bello", species = "DOG", breed = "Pudel"))
+      profileVm.saveProfile(PetProfileEntity(name = "Minka", species = "CAT", breed = "BKH"))
+      awaitCondition { profileVm.proPromptReason.value != null }
+      assertEquals(com.example.data.pro.ProFeatureReason.UNLIMITED_PETS, profileVm.proPromptReason.value)
+      assertEquals(1, repo.allProfiles.first().size)
+      profileVm.dismissProPrompt()
+
+      // Editing existing 1st pet remains allowed
+      profileVm.saveProfile(PetProfileEntity(id = firstPetId, name = "Bello Jr.", species = "DOG", breed = "Pudel"))
+      awaitCondition { repo.allProfiles.first().firstOrNull()?.name == "Bello Jr." }
+      assertNull(profileVm.proPromptReason.value)
+      assertEquals("Bello Jr.", repo.allProfiles.first().first().name)
+
+      // 4th free situation/photo scan triggers UNLIMITED_PHOTO_SCANS prompt
+      repeat(3) { step ->
+        scannerVm.analyzePhotoUpload("Hund gähnt", null)
+        awaitCondition { proManager.state.value.weeklyScansUsed >= step + 1 }
+      }
+      scannerVm.analyzePhotoUpload("Vierter Scan", null)
+      assertEquals(com.example.data.pro.ProFeatureReason.UNLIMITED_PHOTO_SCANS, profileVm.proPromptReason.value)
+      profileVm.dismissProPrompt()
+
+      // Enabling debug Pro unlocks 2nd pet creation immediately
+      profileVm.setDebugProEnabled(true)
+      profileVm.saveProfile(PetProfileEntity(name = "Minka", species = "CAT", breed = "BKH"))
+      awaitCondition { repo.allProfiles.first().size == 2 }
+      assertEquals(2, repo.allProfiles.first().size)
+    } finally {
+      store.clearAll()
+      db.close()
+    }
+  }
 }

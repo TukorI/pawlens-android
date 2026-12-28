@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.data.ai.LocalModelManager
 import com.example.data.ai.VisionSettingsStore
 import com.example.data.backup.DataBackupManager
@@ -16,6 +17,11 @@ import com.example.data.privacy.PrivacyPreferences
 import com.example.data.privacy.ThemePreferenceStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
+import com.example.data.pro.LicenseInvalidReason
+import com.example.data.pro.LicenseVerificationResult
+import com.example.data.pro.ProAccessManager
+import com.example.data.pro.ProAccessState
+import com.example.data.pro.ProFeatureReason
 import com.example.data.reminders.HealthReminderScheduler
 import com.example.data.repository.PetRepository
 import kotlinx.coroutines.Dispatchers
@@ -34,13 +40,20 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetProfileViewModel(
     private val petRepository: PetRepository,
-    private val context: Context
+    private val context: Context,
+    private val proAccessManager: ProAccessManager = ProAccessManager(context)
 ) : ViewModel() {
 
     private val vetStore = VetContactStore(context)
     private val petPhotoStore = PetPhotoStore(context)
     private val themeStore = ThemePreferenceStore(context)
     private val backupManager = DataBackupManager(context, petRepository)
+
+    val proState: StateFlow<ProAccessState> = proAccessManager.state
+    val proPromptReason: StateFlow<ProFeatureReason?> = proAccessManager.promptReason
+
+    private val _proActivationFeedback = MutableStateFlow<Pair<Boolean, String>?>(null)
+    val proActivationFeedback: StateFlow<Pair<Boolean, String>?> = _proActivationFeedback.asStateFlow()
 
     val profiles: StateFlow<List<PetProfileEntity>> = petRepository.allProfiles
         .stateIn(
@@ -103,6 +116,57 @@ class PetProfileViewModel(
         _backupMessage.value = null
     }
 
+    fun openProPrompt(reason: ProFeatureReason) {
+        _proActivationFeedback.value = null
+        proAccessManager.requestProPrompt(reason)
+    }
+
+    fun dismissProPrompt() {
+        _proActivationFeedback.value = null
+        proAccessManager.dismissProPrompt()
+    }
+
+    fun clearProActivationFeedback() {
+        _proActivationFeedback.value = null
+    }
+
+    fun activateProLicenseKey(rawKey: String) {
+        when (val result = proAccessManager.activateLicenseKey(rawKey)) {
+            is LicenseVerificationResult.Valid -> {
+                _proActivationFeedback.value = false to context.getString(R.string.pro_key_activated_feedback, result.label)
+            }
+            is LicenseVerificationResult.Invalid -> {
+                val msgRes = when (result.reason) {
+                    LicenseInvalidReason.EMPTY -> R.string.pro_key_error_empty
+                    LicenseInvalidReason.MALFORMED,
+                    LicenseInvalidReason.INVALID_PAYLOAD -> R.string.pro_key_error_malformed
+                    LicenseInvalidReason.KEY_NOT_CONFIGURED -> R.string.pro_key_error_not_configured
+                    LicenseInvalidReason.INVALID_SIGNATURE -> R.string.pro_key_error_signature
+                }
+                _proActivationFeedback.value = true to context.getString(msgRes)
+            }
+        }
+    }
+
+    fun removeProLicenseKey() {
+        proAccessManager.removeLicenseKey()
+        _proActivationFeedback.value = false to context.getString(R.string.pro_key_removed_feedback)
+    }
+
+    fun setDebugProEnabled(enabled: Boolean) {
+        proAccessManager.setDebugProEnabled(enabled)
+    }
+
+    fun resetWeeklyPhotoScans() {
+        proAccessManager.resetWeeklyScanQuota()
+    }
+
+    fun canCreatePetProfile(existingCount: Int = profiles.value.size): Boolean =
+        proAccessManager.canCreatePetProfile(existingCount)
+
+    fun canAddHealthEntry(existingCount: Int = petHealthEntries.value.size): Boolean =
+        proAccessManager.canAddHealthEntry(existingCount)
+
     fun selectPet(pet: PetProfileEntity) {
         _selectedPet.value = pet
     }
@@ -142,6 +206,11 @@ class PetProfileViewModel(
     fun saveProfile(profile: PetProfileEntity) {
         viewModelScope.launch {
             if (profile.id == 0L) {
+                val existingCount = petRepository.allProfiles.first().size
+                if (!proAccessManager.canCreatePetProfile(existingCount)) {
+                    proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PETS)
+                    return@launch
+                }
                 val newId = petRepository.saveProfile(profile)
                 _selectedPet.value = profile.copy(id = newId)
             } else {
@@ -168,6 +237,11 @@ class PetProfileViewModel(
 
     fun addHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
+            val existingCount = petRepository.getHealthEntries(entry.petId).first().size
+            if (!proAccessManager.canAddHealthEntry(existingCount)) {
+                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_HEALTH_ENTRIES)
+                return@launch
+            }
             val newId = petRepository.saveHealthEntry(entry)
             val petName = _selectedPet.value?.name ?: "Dein Tier"
             if (entry.nextDueDate != null) {
@@ -207,6 +281,10 @@ class PetProfileViewModel(
     }
 
     fun exportJsonBackup(targetUri: Uri) {
+        if (!proAccessManager.canUseJsonBackup()) {
+            proAccessManager.requestProPrompt(ProFeatureReason.JSON_BACKUP)
+            return
+        }
         viewModelScope.launch {
             val result = backupManager.exportJsonBackup(targetUri)
             result.onSuccess { summary ->
@@ -220,6 +298,10 @@ class PetProfileViewModel(
     }
 
     fun importJsonBackup(sourceUri: Uri) {
+        if (!proAccessManager.canUseJsonBackup()) {
+            proAccessManager.requestProPrompt(ProFeatureReason.JSON_BACKUP)
+            return
+        }
         viewModelScope.launch {
             val result = backupManager.importJsonBackup(sourceUri)
             result.onSuccess { summary ->
@@ -234,6 +316,10 @@ class PetProfileViewModel(
     }
 
     fun exportPetPassportPdf(targetUri: Uri) {
+        if (!proAccessManager.canExportPdf()) {
+            proAccessManager.requestProPrompt(ProFeatureReason.PDF_EXPORT)
+            return
+        }
         val pet = _selectedPet.value ?: return
         viewModelScope.launch {
             val freshEntries = petRepository.getHealthEntries(pet.id).first()
@@ -263,6 +349,8 @@ class PetProfileViewModel(
                 themeStore.clear()
                 vetStore.clear()
             }
+            proAccessManager.clearAll()
+            _proActivationFeedback.value = null
             _vetContact.value = VetContact()
             _themeMode.value = AppThemeMode.SYSTEM
             _selectedPet.value = null
