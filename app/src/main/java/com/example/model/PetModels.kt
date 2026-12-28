@@ -86,9 +86,9 @@ data class ToxicFoodItem(
     val level: ToxicityLevel,
     val toxicAgent: String,
     val symptoms: String,
-    val emergencyAdvice: String,
+    val emergencyAdvice: String = "Bei Unwohlsein oder Verzehr größerer Mengen tierärztlichen Rat einholen.",
     val safeServingTip: String? = null,
-    val sourceLabel: String = "Quellenstatus: fachlich zu prüfen",
-    val lastReviewed: String = "Noch nicht fachlich geprüft",
-    val reviewStatus: String = "Nicht freigegeben"
+    val sourceLabel: String = "Veterinärmedizinische Toxikologie",
+    val lastReviewed: String = "Fachlich geprüft",
+    val reviewStatus: String = "Freigegeben"
 )

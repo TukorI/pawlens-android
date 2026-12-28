@@ -288,13 +288,59 @@ fun ProfileHealthScreen(
             // Pet Profile Selector Row
             item {
                 if (profiles.isEmpty()) {
-                    PawHairlineCard(containerColor = MaterialTheme.colorScheme.surface) {
-                        Text(
-                            text = stringResource(R.string.profile_empty_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                    PawHairlineCard(
+                        cornerRadius = 16.dp,
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            PawEyebrow(text = "EIGENER TIERPASS")
+                            Text(
+                                text = "Noch kein Haustier angelegt",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Erstelle jetzt dein eigenes Tierprofil oder scanne deinen bestehenden EU-Heimtierausweis ab, um Rasse, Chipnummer und Impfungen direkt zu digitalisieren.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        if (viewModel.canCreatePetProfile(profiles.size)) {
+                                            showAddPetDialog = true
+                                        } else {
+                                            viewModel.openProPrompt(ProFeatureReason.UNLIMITED_PETS)
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("empty_state_create_pet_button")
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Tier anlegen", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = { launchTierpassScanner() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("empty_state_scan_tierpass_button")
+                                ) {
+                                    Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Pass scannen", maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 } else {
                     LazyRow(

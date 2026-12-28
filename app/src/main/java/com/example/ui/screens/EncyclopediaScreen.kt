@@ -82,7 +82,6 @@ fun EncyclopediaScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Signale, 1 = Rassen, 2 = Ratgeber
     var questionInput by remember { mutableStateOf("") }
-    var liveSearchInput by remember { mutableStateOf("") }
 
     selectedArticle?.let { article ->
         ArticleDetailView(
@@ -284,126 +283,77 @@ fun EncyclopediaScreen(
         } else {
             item {
                 PawHairlineCard(
-                    cornerRadius = 14.dp,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                    cornerRadius = 16.dp,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(R.string.encyclopedia_live_search_title),
-                                style = MaterialTheme.typography.titleSmall,
+                                text = "Verhaltens- & Gesundheitsratgeber",
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = stringResource(R.string.encyclopedia_live_search_subtitle),
+                            text = if (isLiveSearchEnabled) {
+                                "Stelle Fragen zu Körpersprache, Ängsten oder Ernährung deines Tieres. Der Ratgeber kombiniert tiermedizinische Ethologie-Regeln mit freiem Wissen aus Wikipedia & DuckDuckGo."
+                            } else {
+                                "Stelle Fragen zu Körpersprache, Ängsten oder Ernährung deines Tieres. Der Ratgeber antwortet vollkommen offline auf Basis fundierter Ethologie-Regeln (unter „Privat“ kann zusätzlich Websuche zugeschaltet werden)."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
 
-                        if (!isLiveSearchEnabled) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.encyclopedia_live_search_disabled_notice),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(10.dp)
-                                )
-                            }
-                        }
+                Spacer(modifier = Modifier.height(12.dp))
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                PawEyebrow(text = "BEISPIELFRAGEN")
+                Spacer(modifier = Modifier.height(6.dp))
 
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = liveSearchInput,
-                                onValueChange = { liveSearchInput = it },
-                                placeholder = { Text(stringResource(R.string.encyclopedia_live_search_placeholder)) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp),
-                                singleLine = true,
-                                enabled = isLiveSearchEnabled
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = { viewModel.performLiveSearch(liveSearchInput) },
-                                shape = RoundedCornerShape(10.dp),
-                                enabled = isLiveSearchEnabled
-                            ) {
-                                Text(stringResource(R.string.action_search), maxLines = 1)
-                            }
-                        }
-
-                        if (isSearchingLive) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.encyclopedia_live_search_loading),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-
-                        if (liveSearchResult != null) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        text = liveSearchResult!!.title,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = liveSearchResult!!.summaryGerman,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        lineHeight = 18.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Quelle: ${liveSearchResult!!.sourceName}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(
+                        "Warum leckt mein Hund die Pfoten?",
+                        "Wie gewöhne ich die Katze an die Box?",
+                        "Was tun bei Angst vor Gewitter?",
+                        "Darf mein Hund gekochten Reis fressen?"
+                    ).forEach { suggestion ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    viewModel.askQuestion(suggestion)
                                 }
-                            }
-                        } else if (liveSearchNoResult && !isSearchingLive && isLiveSearchEnabled) {
-                            Spacer(modifier = Modifier.height(8.dp))
+                        ) {
                             Text(
-                                text = stringResource(R.string.encyclopedia_live_search_no_result),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = suggestion,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                PawEyebrow(text = "RATGEBER-DIALOG")
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.encyclopedia_qa_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(10.dp))
+
+                PawEyebrow(text = "BERATUNGSDIALOG")
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
             items(qaMessages) { msg ->

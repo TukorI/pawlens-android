@@ -1,6 +1,7 @@
 package com.example.data.breed
 
 import com.example.model.PetSpecies
+import java.util.Locale
 
 data class BreedInfo(
     val id: String,
@@ -24,58 +25,9 @@ data class BreedInfo(
 object BreedDatabase {
 
     val breeds: List<BreedInfo> = listOf(
+        // ==========================================
         // HUNDE
-        BreedInfo(
-            id = "cockapoo",
-            species = PetSpecies.DOG,
-            nameGerman = "Cockapoo",
-            originCountry = "USA / Großbritannien",
-            category = "Kreuzung aus Cocker Spaniel und Pudel",
-            characterTraits = listOf("Freundlich", "Aufmerksam", "Verspielt", "Anhänglich", "Lernfreudig"),
-            energyLevel = 3,
-            sheddingLevel = 2,
-            temperamentDescription = "Offener, fröhlicher Familienhund, der die Nähe zu seinen Menschen sucht. Verbindet oft die Neugier des Cocker Spaniels mit der schnellen Auffassungsgabe des Pudels.",
-            typicalBodyLanguageQuirks = "Die langen, weichen Schlappohren verdecken seitlich angelegte Ohren leicht – achte deshalb besonders auf Augen, Maulspannung und Körperhaltung. Viele Cockapoos zeigen bei Freude ein federndes Hüpfen.",
-            typicalVocalizations = "Mittelmäßig gesprächig: meldet Besucher manchmal kurz an und gibt bei Aufregung hohe Freudenlaute von sich.",
-            healthPredispositions = listOf("Ohrenentzündungen (wegen der Schlappohren)", "Kniescheibenluxation", "Augenerkrankungen"),
-            exerciseNeedsGerman = "Mittel bis hoch: Tägliche Spaziergänge, Suchspiele und kleinere Denkaufgaben lasten ihn gut aus.",
-            groomingNeedsGerman = "Lockiges bis welliges Fell regelmäßig bürsten und alle paar Wochen scheren; Ohren trocken und sauber halten.",
-            wikipediaTitle = "Cockapoo"
-        ),
-        BreedInfo(
-            id = "cocker_spaniel",
-            species = PetSpecies.DOG,
-            nameGerman = "Cocker Spaniel",
-            originCountry = "Großbritannien",
-            category = "FCI-Gruppe 8: Stöberhunde",
-            characterTraits = listOf("Lebhaft", "Zärtlich", "Neugierig", "Arbeitsfreudig", "Verspielt"),
-            energyLevel = 4,
-            sheddingLevel = 3,
-            temperamentDescription = "Fröhlicher, bewegungsfreudiger Begleithund mit starkem Spürsinn und großer Bindung an seine Familie.",
-            typicalBodyLanguageQuirks = "Durch die langen Schlappohren sind feine Ohrsignale schwerer erkennbar. Ein lebhaftes Wedeln mit dem ganzen Hinterkörper ist typisch für Freude.",
-            typicalVocalizations = "Kann beim Stöbern oder aus Vorfreude durchaus stimmfreudig sein.",
-            healthPredispositions = listOf("Ohrenentzündungen", "Hüftdysplasie (HD)", "Augenerkrankungen"),
-            exerciseNeedsGerman = "Hoch: Liebt lange Schnüffelrunden, Fährten- und Apportierspiele.",
-            groomingNeedsGerman = "Seidiges Fell mehrmals pro Woche kämmen; Ohrbelüftung und Behänge regelmäßig kontrollieren.",
-            wikipediaTitle = "English_Cocker_Spaniel"
-        ),
-        BreedInfo(
-            id = "pudel",
-            species = PetSpecies.DOG,
-            nameGerman = "Pudel",
-            originCountry = "Frankreich / Deutschland",
-            category = "FCI-Gruppe 9: Gesellschafts- und Begleithunde",
-            characterTraits = listOf("Sehr intelligent", "Aufmerksam", "Verspielt", "Sportlich", "Feinfühlig"),
-            energyLevel = 4,
-            sheddingLevel = 1,
-            temperamentDescription = "Wacher, feinfühliger und erstaunlich sportlicher Begleiter, der sehr schnell lernt und eng mit seinen Menschen zusammenarbeitet.",
-            typicalBodyLanguageQuirks = "Zeigt feine Spannungswechsel oft zuerst in der Kopf- und Blickhaltung sowie in federnden Bewegungen. Reagiert sensibel auf Stimmung und Tonfall.",
-            typicalVocalizations = "Aufmerksam und wachsam, meldet ungewöhnliche Geräusche meist prompt.",
-            healthPredispositions = listOf("Kniescheibenluxation", "Augenerkrankungen", "Ohrenentzündungen"),
-            exerciseNeedsGerman = "Hoch: Mag abwechslungsreiches Training, Suchspiele und Bewegung – je nach Größe von Zwerg- bis Großpudel.",
-            groomingNeedsGerman = "Haart kaum, muss aber regelmäßig gebürstet und alle 6 bis 8 Wochen geschoren werden.",
-            wikipediaTitle = "Pudel"
-        ),
+        // ==========================================
         BreedInfo(
             id = "golden_retriever",
             species = PetSpecies.DOG,
@@ -85,12 +37,12 @@ object BreedDatabase {
             characterTraits = listOf("Freundlich", "Klug", "Sanft", "Kooperativ", "Kinderlieb"),
             energyLevel = 4,
             sheddingLevel = 4,
-            temperamentDescription = "Ausgeglichen, lernfreudig und anpassungsfähig. Sucht engen Familienanschluss und arbeitet gerne mit seinem Menschen zusammen.",
-            typicalBodyLanguageQuirks = "Trägt zur Begrüßung oft ein Spielzeug oder einen Schuh im Maul, um Aufregung abzubauen. Wirkt durch seinen weichen Blick und die vorsichtige Maulhaltung meist sehr freundlich.",
-            typicalVocalizations = "Bellt selten ohne Anlass; gibt bei Freude manchmal leise Brumm- oder Fieplaute von sich.",
-            healthPredispositions = listOf("Hüftdysplasie (HD)", "Ellbogendysplasie (ED)", "Augenerkrankungen (PRA)"),
-            exerciseNeedsGerman = "Hoch: Täglich mindestens 1,5 bis 2 Stunden Bewegung; schwimmt und apportiert meist sehr gerne.",
-            groomingNeedsGerman = "Zwei- bis dreimal pro Woche bürsten, im Fellwechsel täglich.",
+            temperamentDescription = "Ausgeglichen, lernfreudig und sehr anpassungsfähig. Sucht engen Familienanschluss und arbeitet begeistert mit seinem Menschen zusammen.",
+            typicalBodyLanguageQuirks = "Trägt zur Begrüßung oft Spielzeug oder Pantoffeln im Maul, um Aufregung abzubauen. Zeigt bei Freude ein sanftes, weites Rutenwedeln.",
+            typicalVocalizations = "Bellt selten ohne triftigen Grund; gibt bei Freude leise Brumm- und Gurrlaute von sich.",
+            healthPredispositions = listOf("Hüftdysplasie (HD)", "Ellbogendysplasie (ED)", "Augenerkrankungen (PRA)", "Neigung zu Hot Spots"),
+            exerciseNeedsGerman = "Hoch: Mindestens 1,5 bis 2 Stunden Auslauf; schwimmt, apportiert und stöbert leidenschaftlich gern.",
+            groomingNeedsGerman = "Zwei- bis dreimal pro Woche bürsten, im Fellwechsel täglich gründlich Unterwolle entfernen.",
             wikipediaTitle = "Golden_Retriever",
             aliases = listOf("Goldie", "Golden")
         ),
@@ -100,17 +52,17 @@ object BreedDatabase {
             nameGerman = "Labrador Retriever",
             originCountry = "Kanada / Großbritannien",
             category = "FCI-Gruppe 8: Apportierhunde",
-            characterTraits = listOf("Aktiv", "Lebensfroh", "Sehr verfressen", "Geduldig", "Wasserliebend"),
+            characterTraits = listOf("Aktiv", "Lebensfroh", "Verfressen", "Geduldig", "Wasserliebend"),
             energyLevel = 4,
             sheddingLevel = 4,
-            temperamentDescription = "Zuverlässiger Familien- und Arbeitshund mit großem Appetit. Meist gut gelaunt, offen und sehr menschenbezogen.",
-            typicalBodyLanguageQuirks = "Wedelt bei Freude oft nicht nur mit der Rute, sondern mit dem ganzen Hinterkörper. Springt im Überschwang gelegentlich stürmisch an.",
-            typicalVocalizations = "Kurz und fordernd, wenn es um Futter oder Aufmerksamkeit geht.",
-            healthPredispositions = listOf("Neigung zu Übergewicht", "Gelenkprobleme (HD/ED)", "Belastungsbedingter Kollaps (EIC)"),
-            exerciseNeedsGerman = "Sehr hoch: Such- und Apportierspiele sowie Nasenarbeit helfen, Energie abzubauen und das Gewicht zu halten.",
-            groomingNeedsGerman = "Kurzes, pflegeleichtes Fell mit dichter Unterwolle – haart jedoch das ganze Jahr über.",
+            temperamentDescription = "Zuverlässiger, gut gelaunter Familienhund mit großem Appetit. Immer offen, gutmütig und sehr menschenbezogen.",
+            typicalBodyLanguageQuirks = "Wedelt mit dem ganzen Hinterkörper vor Freude. 'Otterrute' schlägt kräftig gegen Beine und Möbel.",
+            typicalVocalizations = "Kurzes, forderndes Bellen, wenn Futter oder Bälle im Spiel sind.",
+            healthPredispositions = listOf("Neigung zu Fettleibigkeit", "Gelenkprobleme (HD/ED)", "Belastungskollaps (EIC)"),
+            exerciseNeedsGerman = "Sehr hoch: Such- und Dummytraining sowie Schwimmen lasten ihn körperlich und geistig aus.",
+            groomingNeedsGerman = "Kurzes Fell mit dichter Unterwolle; haart ganzjährig, wöchentlich bürsten.",
             wikipediaTitle = "Labrador_Retriever",
-            aliases = listOf("Labbi", "Lab")
+            aliases = listOf("Labbi", "Lab", "Labrador")
         ),
         BreedInfo(
             id = "schaeferhund",
@@ -121,14 +73,50 @@ object BreedDatabase {
             characterTraits = listOf("Aufmerksam", "Wachsam", "Arbeitsfreudig", "Treu", "Belastbar"),
             energyLevel = 5,
             sheddingLevel = 5,
-            temperamentDescription = "Sehr intelligenter Gebrauchs- und Begleithund mit ausgeprägtem Schutztrieb und starker Bindung an seine Bezugsperson.",
-            typicalBodyLanguageQuirks = "Sehr ausdrucksstarke Ohrenhaltung; beobachtet die Umgebung aufmerksam. Bei Unterforderung zeigt er schneller Unruhe oder unentwegtes Bellen.",
-            typicalVocalizations = "Deutliches Meldebellen an der Haustür, stimmlich klar und ausdrucksstark.",
-            healthPredispositions = listOf("Hüft- und Ellbogendysplasie", "Degenerative Myelopathie (DM)", "Empfindliche Verdauung"),
-            exerciseNeedsGerman = "Sehr hoch: Braucht täglich körperliche und geistige Auslastung, etwa Fährtenarbeit oder Gehorsamstraining.",
-            groomingNeedsGerman = "Im Frühjahr und Herbst täglich die dichte Unterwolle ausbürsten.",
+            temperamentDescription = "Hochentwickelter Gebrauchs- und Familienhund mit ausgeprägtem Schutztrieb und starker Bindung an seine Bezugsperson.",
+            typicalBodyLanguageQuirks = "Sehr ausdrucksstarke Stehohren, die jede Schallquelle fixieren. Beobachtet aufmerksam und liegt oft strategisch im Raum.",
+            typicalVocalizations = "Kräftiges, klares Meldebellen an Tür und Gartenzaun.",
+            healthPredispositions = listOf("Hüft- und Ellbogendysplasie", "Degenerative Myelopathie (DM)", "Empfindlicher Magen"),
+            exerciseNeedsGerman = "Sehr hoch: Tägliches intensives Training, Gehorsamkeitsübungen und Fährtenarbeit erforderlich.",
+            groomingNeedsGerman = "Im Frühjahr und Herbst massive Unterwolle; regelmäßig mit Unterwollrechen ausbürsten.",
             wikipediaTitle = "Deutscher_Schäferhund",
-            aliases = listOf("DSH", "Schäferhund")
+            aliases = listOf("DSH", "Schäferhund", "German Shepherd")
+        ),
+        BreedInfo(
+            id = "chihuahua",
+            species = PetSpecies.DOG,
+            nameGerman = "Chihuahua",
+            originCountry = "Mexiko",
+            category = "FCI-Gruppe 9: Gesellschafts- und Begleithunde",
+            characterTraits = listOf("Mutig", "Anhänglich", "Aufmerksam", "Selbstbewusst", "Lebhaft"),
+            energyLevel = 3,
+            sheddingLevel = 2,
+            temperamentDescription = "Der kleinste Rassehund der Welt mit dem Ego eines Riesen. Unterschätzt sich nie und sucht engen Körperkontakt zu seiner Lieblingsperson.",
+            typicalBodyLanguageQuirks = "Typisches Zittern: Kann Kälte, aber vor allem hohe emotionale Erregung oder Spannung bedeuten. Richtet die großen Ohren wie Radarschüsseln auf.",
+            typicalVocalizations = "Helles, wachsames Bellen; warnt vor jedem ungewöhnlichen Geräusch.",
+            healthPredispositions = listOf("Patellaluxation (Kniescheibe)", "Zahnstein und Zahnengstand", "Trachealkollaps (Husten bei Halsband-Druck)"),
+            exerciseNeedsGerman = "Mäßig, aber überraschend ausdauernd: Spaziergänge, Schnüffelspiele und mentale Aufgaben liebt er.",
+            groomingNeedsGerman = "Kurzhaar pflegeleicht; Langhaar regelmäßig bürsten. Brustgeschirr statt Halsband verwenden!",
+            wikipediaTitle = "Chihuahua_(Hunderasse)",
+            aliases = listOf("Chi")
+        ),
+        BreedInfo(
+            id = "mops",
+            species = PetSpecies.DOG,
+            nameGerman = "Mops",
+            originCountry = "China / Großbritannien",
+            category = "FCI-Gruppe 9: Gesellschafts- und Begleithunde",
+            characterTraits = listOf("Fröhlich", "Charmant", "Anhänglich", "Friedlich", "Humorvoll"),
+            energyLevel = 2,
+            sheddingLevel = 4,
+            temperamentDescription = "Lebensfroher, friedfertiger Begleiter mit ausgeprägtem Familiensinn. 'Viel Hund auf wenig Raum' – liebt Nähe und gemeinsame Entspannung.",
+            typicalBodyLanguageQuirks = "Typische Kringelrute auf dem Rücken. Mimik durch Gesichtsspiegel oft missinterpretiert; neigt bei Hitze zu angestrengtem Hecheln.",
+            typicalVocalizations = "Grunz-, Schnauf- und Schnarchlaute bedingt durch die Brachyzephalie (kurze Schnauze).",
+            healthPredispositions = listOf("Brachyzephales Atemwegssyndrom (BOAS)", "Überhitzungsgefahr im Sommer", "Hornhautentzündungen der Augen"),
+            exerciseNeedsGerman = "Gemütlich: Mehrere ruhige Spaziergänge am Tag; bei über 23°C Hitze schonen und Schatten suchen.",
+            groomingNeedsGerman = "Haart stark; Nasenfalten täglich vorsichtig trocken und sauber wischen.",
+            wikipediaTitle = "Mops",
+            aliases = listOf("Pug")
         ),
         BreedInfo(
             id = "franz_bulldogge",
@@ -139,12 +127,12 @@ object BreedDatabase {
             characterTraits = listOf("Verspielt", "Anhänglich", "Charmant", "Dickköpfig", "Gemütlich"),
             energyLevel = 2,
             sheddingLevel = 2,
-            temperamentDescription = "Geselliger, menschenbezogener Begleithund mit eigener Meinung, der viel Nähe schätzt.",
-            typicalBodyLanguageQuirks = "Durch die kurze Rute und die flache Schnauze ist die Mimik für andere Hunde schwerer zu lesen. Die großen Stehohren sind fast immer nach vorn gerichtet.",
-            typicalVocalizations = "Typische Schnarch-, Grunz- und Schnaufgeräusche wegen der kurzen Schnauze.",
-            healthPredispositions = listOf("Atemwegsprobleme (BOAS)", "Bandscheibenprobleme", "Hautfalten-Entzündungen"),
-            exerciseNeedsGerman = "Mäßig: Lieber mehrere kurze, entspannte Runden. Bei Wärme unbedingt vor Überhitzung schützen.",
-            groomingNeedsGerman = "Gesichtsfalten regelmäßig vorsichtig reinigen und gut abtrocknen.",
+            temperamentDescription = "Geselliger, menschenbezogener Begleiter mit eigener Meinung, der enge Bindung sucht und gerne zum Lachen bringt.",
+            typicalBodyLanguageQuirks = "Fledermausohren immer aufgerichtet. Wegen kurzer Stummelrute ist die Ruten-Kommunikation mit Artgenossen eingeschränkt.",
+            typicalVocalizations = "Schnarch- und Grunzgeräusche; bellt selten, 'redet' aber manchmal melodisch.",
+            healthPredispositions = listOf("Atemnot (BOAS)", "Bandscheibenvorfälle (Keilwirbel)", "Hautfalten-Infektionen"),
+            exerciseNeedsGerman = "Mäßig: Entspannte Runden, im Sommer unbedingt vor Hitze schützen.",
+            groomingNeedsGerman = "Falten um Nase und Augen täglich trocken halten; weiches Kurzhaar gelegentlich striegeln.",
             wikipediaTitle = "Französische_Bulldogge",
             aliases = listOf("Frenchie", "Bully", "Bulldogge")
         ),
@@ -154,17 +142,34 @@ object BreedDatabase {
             nameGerman = "Dackel (Teckel)",
             originCountry = "Deutschland",
             category = "FCI-Gruppe 4: Dachshunde",
-            characterTraits = listOf("Mutig", "Eigenständig", "Jagdfreudig", "Treu", "Selbstbewusst"),
+            characterTraits = listOf("Mutig", "Eigenständig", "Jagdfreudig", "Treu", "Willensstark"),
             energyLevel = 3,
             sheddingLevel = 2,
-            temperamentDescription = "Kleiner Hund mit großem Selbstbewusstsein. Ursprünglich für die selbstständige Baujagd gezüchtet und entsprechend willensstark.",
-            typicalBodyLanguageQuirks = "Friert bei Wildspuren oft kurz ein, die Rute verlängert den Rücken. Wirkt in der Haltung gern aufrecht und stolz.",
-            typicalVocalizations = "Überraschend tiefe, kräftige Stimme beim Anschlagen und bei der Fährtenarbeit.",
-            healthPredispositions = listOf("Bandscheibenvorfälle (Dackellähme)", "Übergewicht", "Herzklappen-Probleme"),
-            exerciseNeedsGerman = "Mittel bis hoch: Schnüffelspaziergänge und Suchspiele sind ideal; viele Treppen möglichst vermeiden.",
-            groomingNeedsGerman = "Je nach Felltyp (Kurz-, Rau- oder Langhaar); Rauhaardackel sollten zwei- bis dreimal im Jahr getrimmt werden.",
+            temperamentDescription = "Kleiner Hund mit enormem Mut. Für die selbstständige Baujagd auf Dachs und Fuchs gezüchtet – hat daher immer einen eigenen Kopf.",
+            typicalBodyLanguageQuirks = "Friert bei Fährtenkontakt ein, Rute kerzengerade in Verlängerung der Wirbelsäule.",
+            typicalVocalizations = "Überraschend sonore, tiefe Stimme beim Anschlagen und Melden.",
+            healthPredispositions = listOf("Dackellähme (Bandscheibenvorfall wegen langer Wirbelsäule)", "Übergewicht vermeiden"),
+            exerciseNeedsGerman = "Mittel bis hoch: Liebt Fährten- und Schnüffelarbeit; Treppensteigen und hohe Sprünge vom Sofa meiden.",
+            groomingNeedsGerman = "Je nach Haartyp (Kurz-, Rau-, Langhaar). Rauhaardackel 2- bis 3-mal jährlich trimmen.",
             wikipediaTitle = "Dackel",
             aliases = listOf("Teckel", "Dachshund")
+        ),
+        BreedInfo(
+            id = "beagle",
+            species = PetSpecies.DOG,
+            nameGerman = "Beagle",
+            originCountry = "Großbritannien",
+            category = "FCI-Gruppe 6: Laufhunde",
+            characterTraits = listOf("Sanftmütig", "Fröhlich", "Stur", "Sehr verfressen", "Gesellig"),
+            energyLevel = 4,
+            sheddingLevel = 3,
+            temperamentDescription = "Ausgesprochen freundlicher Meutehund mit unerschöpflichem Finderwillen für Gerüche und Futter. Verträgt sich hervorragend mit anderen Hunden.",
+            typicalBodyLanguageQuirks = "Nase permanent am Boden 'angeklebt'; schaltet in der Fährte akustisch auf Durchzug.",
+            typicalVocalizations = "Das berühmte 'Beagle-Geläut' (tiefer, melodiöser Spurlaut beim Aufspüren von Wild).",
+            healthPredispositions = listOf("Neigung zu Fettleibigkeit", "Schlappohrenentzündungen", "Bandscheibenprobleme"),
+            exerciseNeedsGerman = "Sehr hoch: Lange Wanderungen, Fährtenspiele und Mantrailing lasten seinen Spürsinn optimal aus.",
+            groomingNeedsGerman = "Kurzes, wetterfestes Fell wöchentlich bürsten; Schlappohren regelmäßig auf Belüftung prüfen.",
+            wikipediaTitle = "Beagle_(Hunderasse)"
         ),
         BreedInfo(
             id = "australian_shepherd",
@@ -172,34 +177,17 @@ object BreedDatabase {
             nameGerman = "Australian Shepherd",
             originCountry = "USA",
             category = "FCI-Gruppe 1: Hütehunde",
-            characterTraits = listOf("Sehr klug", "Schnell", "Sensibel", "Hütetrieb", "Bewegungsfreudig"),
+            characterTraits = listOf("Hochintelligent", "Aktiv", "Sensibel", "Hütetrieb", "Arbeitsfreudig"),
             energyLevel = 5,
             sheddingLevel = 4,
-            temperamentDescription = "Arbeitshund mit viel Energie und klarem Kopf. Braucht eine ruhige, verlässliche Führung, sonst beginnt er schnell, Bewegung in der Umgebung zu kontrollieren.",
-            typicalBodyLanguageQuirks = "Typisches geducktes Anschleichen beim Hüten: senkt den Kopf tief ab und fixiert bewegliche Ziele aufmerksam.",
-            typicalVocalizations = "Neigt bei Stress oder fehlender Ruhe eher zum Bellen und Kommentieren.",
-            healthPredispositions = listOf("MDR1-Gendefekt (Medikamenten-Unverträglichkeit)", "HD/ED", "Augenerkrankungen (CEA)"),
-            exerciseNeedsGerman = "Sehr hoch: Braucht eine gute Mischung aus Denkaufgaben, Bewegung und bewusst eingeübten Ruhephasen.",
-            groomingNeedsGerman = "Wetterfestes Fell einmal pro Woche gründlich bürsten.",
+            temperamentDescription = "Arbeitshund par excellence mit enormer Auffassungsgabe. Braucht klare, ruhige Führung und gezielte Ruheübungen, um nicht zu überdrehen.",
+            typicalBodyLanguageQuirks = "Geducktes Fixieren und Einkreisen; versucht bei Unterforderung Autos, Fahrräder oder Kinder zu 'hüten'.",
+            typicalVocalizations = "Bellt bei Überregung schnell und hoch; kommentiert gern Vorgänge.",
+            healthPredispositions = listOf("MDR1-Gendefekt (Medikamenten-Unverträglichkeit)", "Hüftdysplasie", "Augenerkrankungen (CEA)"),
+            exerciseNeedsGerman = "Extrem hoch: Agility, Obedience, Dog Dance oder Nasenarbeit plus konsequente Ruhephasen.",
+            groomingNeedsGerman = "Dichtes Fell mit Unterwolle regelmäßig kämmen, besonders hinter den Ohren und Hosen.",
             wikipediaTitle = "Australian_Shepherd",
             aliases = listOf("Aussie")
-        ),
-        BreedInfo(
-            id = "jack_russell",
-            species = PetSpecies.DOG,
-            nameGerman = "Jack Russell Terrier",
-            originCountry = "Großbritannien / Australien",
-            category = "FCI-Gruppe 3: Terrier",
-            characterTraits = listOf("Furchtlos", "Lebhaft", "Beharrlich", "Schnell", "Aufgeweckt"),
-            energyLevel = 5,
-            sheddingLevel = 3,
-            temperamentDescription = "Sehr energiegeladener, mutiger Terrier mit großem Erkundungsdrang und viel Temperament.",
-            typicalBodyLanguageQuirks = "Springt vor Begeisterung gern federnd nach oben. Trägt die Rute meist aufrecht und wach.",
-            typicalVocalizations = "Helles, temperamentvolles Bellen, besonders bei Reizen oder beim Spielen.",
-            healthPredispositions = listOf("Kniescheibenluxation", "Taubheit bei stark weißem Fell", "Augenerkrankungen"),
-            exerciseNeedsGerman = "Sehr hoch: Such- und Denkspiele plus konsequente Pausen, damit er nicht überdreht.",
-            groomingNeedsGerman = "Glatthaar haart ganzjährig; Rauhaar sollte regelmäßig getrimmt werden.",
-            wikipediaTitle = "Jack_Russell_Terrier"
         ),
         BreedInfo(
             id = "border_collie",
@@ -207,36 +195,303 @@ object BreedDatabase {
             nameGerman = "Border Collie",
             originCountry = "Großbritannien",
             category = "FCI-Gruppe 1: Hütehunde",
-            characterTraits = listOf("Extrem lernfähig", "Sehr aufmerksam", "Sensibel", "Arbeitsfreudig"),
+            characterTraits = listOf("Extrem lernfähig", "Feinfühlig", "Fokussiert", "Arbeitsbesessen", "Schnell"),
             energyLevel = 5,
             sheddingLevel = 4,
-            temperamentDescription = "Gilt als eine der lernfähigsten Hunderassen. Verknüpft Abläufe blitzschnell – sowohl erwünschte als auch unerwünschte.",
-            typicalBodyLanguageQuirks = "Typischer, stark fixierender Blick im geduckten Anschleichgang beim Beobachten von Bewegung.",
-            typicalVocalizations = "Achtet fein auf Pfiffe und Tonfall; meldet Veränderungen in der Umgebung rasch.",
-            healthPredispositions = listOf("MDR1-Defekt", "Augenerkrankungen (CEA)", "Epilepsie"),
-            exerciseNeedsGerman = "Sehr hoch: Braucht anspruchsvolle geistige Beschäftigung und gezielt geübte Entspannungszeiten.",
-            groomingNeedsGerman = "Mehrmals pro Woche kämmen, besonders hinter den Ohren und an den Beinen.",
+            temperamentDescription = "Gilt als die intelligenteste Hunderasse der Welt. Verknüpft Signale in Sekunden und verlangt anspruchsvolle Aufgaben.",
+            typicalBodyLanguageQuirks = "Der 'Eye'-Blick: Duckt sich tief ab und bannt Objekte mit stechendem, ununterbrochenem Blick.",
+            typicalVocalizations = "Reagiert fein auf Pfiffe und Flüsterkommandos; meldet Veränderungen im Revier blitzschnell.",
+            healthPredispositions = listOf("MDR1-Defekt", "Epilepsie", "Border Collie Collapse (BCC)"),
+            exerciseNeedsGerman = "Extrem hoch: Braucht geistige Höchstleistungen, aber vor allem das Erlernen von Entspannung.",
+            groomingNeedsGerman = "Zweimal wöchentlich gründlich kämmen, im Fellwechsel täglich.",
             wikipediaTitle = "Border_Collie"
+        ),
+        BreedInfo(
+            id = "berner_sennenhund",
+            species = PetSpecies.DOG,
+            nameGerman = "Berner Sennenhund",
+            originCountry = "Schweiz",
+            category = "FCI-Gruppe 2: Schweizer Sennenhunde",
+            characterTraits = listOf("Gutmütig", "Treu", "Gelassen", "Wachsam", "Anhänglich"),
+            energyLevel = 2,
+            sheddingLevel = 5,
+            temperamentDescription = "Ein sanftmütiger Riese mit dreifarbigem Pelz. Ruht in sich selbst, liebt seine Familie innig und bleibt in Trubel gelassen.",
+            typicalBodyLanguageQuirks = "Lehnt sich gerne mit vollem Gewicht vertrauensvoll an die Beine seines Menschen ('Berner-Anlehnen').",
+            typicalVocalizations = "Tiefe, ruhige Stimme; bellt nur, wenn wirklicher Anlass zur Wachsamkeit besteht.",
+            healthPredispositions = listOf("Gelenkdysplasie (HD/ED)", "Histiozytäres Sarkom (Krebstumore)", "Hitzeempfindlichkeit"),
+            exerciseNeedsGerman = "Mäßig: Gemütliche Spaziergänge, liebt Schnee und Kälte; im Sommer kühl lagern.",
+            groomingNeedsGerman = "Langes, dickes Fell mehrmals wöchentlich bürsten, haart im Fellwechsel sehr stark.",
+            wikipediaTitle = "Berner_Sennenhund",
+            aliases = listOf("Berner")
+        ),
+        BreedInfo(
+            id = "boxer",
+            species = PetSpecies.DOG,
+            nameGerman = "Deutscher Boxer",
+            originCountry = "Deutschland",
+            category = "FCI-Gruppe 2: Molosser",
+            characterTraits = listOf("Verspielt", "Temperamentvoll", "Treu", "Nervenstark", "Freundlich"),
+            energyLevel = 4,
+            sheddingLevel = 2,
+            temperamentDescription = "Der ewige Clown unter den Gebrauchshunden: bleibt bis ins hohe Alter verspielt, mutig und extrem anhänglich.",
+            typicalBodyLanguageQuirks = "Nutzt die Vorderpfoten wie Boxhandschuhe beim Spiel; wackelt bei Begrüßung mit dem ganzen Körper.",
+            typicalVocalizations = "Typisches Schnauben und leises Brubbeln bei Freude.",
+            healthPredispositions = listOf("Herzerkrankungen (Aortenstenose)", "Magendrehung", "Tumoranfälligkeit", "Spondylose"),
+            exerciseNeedsGerman = "Hoch: Liebt sportliche Spiele, Toben und Fährten; nach Mahlzeiten zwingend Ruhe einhalten.",
+            groomingNeedsGerman = "Sehr pflegeleichtes kurzes Fell; Lefzen und Augenpartie gelegentlich säubern.",
+            wikipediaTitle = "Deutscher_Boxer"
+        ),
+        BreedInfo(
+            id = "rottweiler",
+            species = PetSpecies.DOG,
+            nameGerman = "Rottweiler",
+            originCountry = "Deutschland",
+            category = "FCI-Gruppe 2: Molosser",
+            characterTraits = listOf("Nervenstark", "Unerschrocken", "Anhänglich", "Gehorsam", "Friedlich"),
+            energyLevel = 4,
+            sheddingLevel = 3,
+            temperamentDescription = "Selbstbewusster, ausgeglichener Dienst- und Familienhund mit hoher Reizschwelle und bedingungsloser Loyalität.",
+            typicalBodyLanguageQuirks = "Gibt bei Zufriedenheit und Kraulen ein tiefes 'Rottweiler-Brummen' von sich, das nicht mit Knurren zu verwechseln ist.",
+            typicalVocalizations = "Sehr ruhige Melder; bellen nur gezielt und warnend.",
+            healthPredispositions = listOf("HD/ED", "Kreuzbandrisse", "Herzmuskelerkrankungen"),
+            exerciseNeedsGerman = "Hoch: Kraftvolle Spaziergänge, Suchspiele und klare, freundliche Führung.",
+            groomingNeedsGerman = "Pflegeleichtes Stockhaar, wöchentlich ausbürsten.",
+            wikipediaTitle = "Rottweiler",
+            aliases = listOf("Rotti")
+        ),
+        BreedInfo(
+            id = "dobermann",
+            species = PetSpecies.DOG,
+            nameGerman = "Dobermann",
+            originCountry = "Deutschland",
+            category = "FCI-Gruppe 2: Pinscher und Schnauzer",
+            characterTraits = listOf("Elegant", "Aufmerksam", "Feinfühlig", "Blitzschnell", "Treu"),
+            energyLevel = 5,
+            sheddingLevel = 2,
+            temperamentDescription = "Hocheleganter, sensibler Athlet mit starkem Beschützerinstinkt. Braucht viel Nähe und eine verlässliche Hand.",
+            typicalBodyLanguageQuirks = "Extrem stolze, aufrechte Haltung; reagiert auf kleinste Geräusche mit blitzschnellem Ausrichten.",
+            typicalVocalizations = "Prägnantes Meldebellen; fiept manchmal vor gespannter Erwartung.",
+            healthPredispositions = listOf("DCM (Dilatative Kardiomyopathie)", "Wobbler-Syndrom (Halswirbelsäule)", "Von-Willebrand-Krankheit"),
+            exerciseNeedsGerman = "Sehr hoch: Braucht tägliches ausgiebiges Laufen und Gehirntraining.",
+            groomingNeedsGerman = "Glattes, glänzendes Fell ohne Unterwolle; friert im Winter leicht, Mantel empfohlen.",
+            wikipediaTitle = "Dobermann"
+        ),
+        BreedInfo(
+            id = "yorkshire_terrier",
+            species = PetSpecies.DOG,
+            nameGerman = "Yorkshire Terrier",
+            originCountry = "Großbritannien",
+            category = "FCI-Gruppe 3: Zwergterrier",
+            characterTraits = listOf("Furchtlos", "Lebhaft", "Anhänglich", "Klug", "Wachsam"),
+            energyLevel = 3,
+            sheddingLevel = 1,
+            temperamentDescription = "Trotz zarter Größe ein waschechter Terrier: mutig, aufgeweckt und immer bereit, seine Familie anzukündigen.",
+            typicalBodyLanguageQuirks = "Trippelt federnd und trägt den Kopf hoch erhoben; zeigt großes Selbstvertrauen gegenüber großen Hunden.",
+            typicalVocalizations = "Helle, durchdringende Stimme beim Melden von Besuchern.",
+            healthPredispositions = listOf("Zahnsteinbildung", "Trachealkollaps", "Patellaluxation"),
+            exerciseNeedsGerman = "Mäßig bis mittel: Liebt Gassigehen und kleine Tricks; kein reiner Schoßhund!",
+            groomingNeedsGerman = "Haart kaum, aber langes feines Haar muss täglich gekämmt und regelmäßig gekürzt werden.",
+            wikipediaTitle = "Yorkshire-Terrier",
+            aliases = listOf("Yorkie")
+        ),
+        BreedInfo(
+            id = "malteser",
+            species = PetSpecies.DOG,
+            nameGerman = "Malteser",
+            originCountry = "Mittelmeerraum",
+            category = "FCI-Gruppe 9: Gesellschafts- und Begleithunde",
+            characterTraits = listOf("Sanft", "Verspielt", "Anhänglich", "Gelehrig", "Fröhlich"),
+            energyLevel = 3,
+            sheddingLevel = 1,
+            temperamentDescription = "Schneeweißer, friedlicher Begleithund mit charmantem Gemüt. Passt sich dem Alltag seiner Bezugsperson perfekt an.",
+            typicalBodyLanguageQuirks = "Suchte oft direkten Blickkontakt mit weichen Augen; hüpft vor Freude gerne auf zwei Beinen.",
+            typicalVocalizations = "Eher leise; meldet Fremdes kurz, beruhigt sich aber rasch wieder.",
+            healthPredispositions = listOf("Tränenkanal-Verstopfung (rötliche Tränenspuren)", "Patellaluxation", "Herzklappenfehler im Alter"),
+            exerciseNeedsGerman = "Mittel: Ausgedehnte Spaziergänge und Suchspiele machen ihm großen Spaß.",
+            groomingNeedsGerman = "Besitzt keine Unterwolle (haart fast nicht), braucht aber tägliches Kämmen gegen Verfilzungen.",
+            wikipediaTitle = "Malteser_(Hunderasse)"
+        ),
+        BreedInfo(
+            id = "havaneser",
+            species = PetSpecies.DOG,
+            nameGerman = "Havaneser",
+            originCountry = "Kuba / Mittelmeerraum",
+            category = "FCI-Gruppe 9: Gesellschafts- und Begleithunde",
+            characterTraits = listOf("Sonnig", "Verspielt", "Kinderlieb", "Aufgeschlossen", "Anpassungsfähig"),
+            energyLevel = 3,
+            sheddingLevel = 1,
+            temperamentDescription = "Ein sonniges Gemüt auf vier Pfoten: unkompliziert, fröhlich und für Familien mit Kindern wie geschaffen.",
+            typicalBodyLanguageQuirks = "Schwanz liegt locker über dem Rücken gerollt; läuft mit federndem Gang.",
+            typicalVocalizations = "Wenig bellfreudig; macht sich eher mit lustigen Lauten bemerkbar.",
+            healthPredispositions = listOf("Patellaluxation", "Augen-Katarakt"),
+            exerciseNeedsGerman = "Mittel: Tollt gerne im Garten und liebt Spaziergänge bei jedem Wetter.",
+            groomingNeedsGerman = "Wuscheliges, langes Fell regelmäßig bürsten; verliert kaum Haare in der Wohnung.",
+            wikipediaTitle = "Havaneser"
+        ),
+        BreedInfo(
+            id = "pudel",
+            species = PetSpecies.DOG,
+            nameGerman = "Pudel",
+            originCountry = "Frankreich / Deutschland",
+            category = "FCI-Gruppe 9: Gesellschafts- und Begleithunde",
+            characterTraits = listOf("Sehr intelligent", "Sportlich", "Feinfühlig", "Verspielt", "Lernfreudig"),
+            energyLevel = 4,
+            sheddingLevel = 1,
+            temperamentDescription = "Hochsensibler, sportlicher Hund mit phänomenaler Auffassungsgabe. Haart nicht und ist für Allergiker oft gut verträglich.",
+            typicalBodyLanguageQuirks = "Federnder, fast tänzerischer Schritt; reagiert feinstfühlig auf Stimmlage und Körperspannung.",
+            typicalVocalizations = "Aufmerksam, meldet Fremde zuverlässig an.",
+            healthPredispositions = listOf("Augenerkrankungen (PRA)", "Kniescheibenluxation", "Magendrehung (Großpudel)"),
+            exerciseNeedsGerman = "Hoch: Liebt Kopfarbeit, Agility, Apportieren und Nasenspiele.",
+            groomingNeedsGerman = "Haart nicht! Muss regelmäßig gebürstet und alle 6-8 Wochen geschoren werden.",
+            wikipediaTitle = "Pudel",
+            aliases = listOf("Königspudel", "Zwergpudel", "Großpudel", "Kleinpudel", "Miniature Poodle", "Standard Poodle", "Toy Poodle")
+        ),
+        BreedInfo(
+            id = "cockapoo",
+            species = PetSpecies.DOG,
+            nameGerman = "Cockapoo",
+            originCountry = "USA / Großbritannien",
+            category = "Designerdog (Cocker Spaniel x Pudel)",
+            characterTraits = listOf("Freundlich", "Aufmerksam", "Verspielt", "Anhänglich", "Lernfreudig"),
+            energyLevel = 3,
+            sheddingLevel = 2,
+            temperamentDescription = "Offener, fröhlicher Familienhund, der die Lernfreude des Pudels mit der Gemütlichkeit des Spaniels verbindet.",
+            typicalBodyLanguageQuirks = "Lange Schlappohren verdecken Ohrspannung; achte auf Augen und Rute.",
+            typicalVocalizations = "Meldet Besucher kurz, ansonsten gemäßigt gesprächig.",
+            healthPredispositions = listOf("Ohrenentzündungen", "Patellaluxation", "Augenprobleme"),
+            exerciseNeedsGerman = "Mittel bis hoch: Tägliche Runden und kleine Denksportaufgaben.",
+            groomingNeedsGerman = "Lockiges Fell regelmäßig kämmen und scheren; Ohren trocken halten.",
+            wikipediaTitle = "Cockapoo"
+        ),
+        BreedInfo(
+            id = "cocker_spaniel",
+            species = PetSpecies.DOG,
+            nameGerman = "Cocker Spaniel",
+            originCountry = "Großbritannien",
+            category = "FCI-Gruppe 8: Stöberhunde",
+            characterTraits = listOf("Fröhlich", "Anhänglich", "Sanftmütig", "Lebhaft", "Apportierfreudig"),
+            energyLevel = 4,
+            sheddingLevel = 3,
+            temperamentDescription = "Fröhlicher, bewegungsfreudiger Jagdhund mit unermüdlichem Rutenspiel ('cockernd') und großem Familiensinn.",
+            typicalBodyLanguageQuirks = "Fast pausenloses, tiefes Rutenschlagen bei Freude; lange Behänge dämpfen Ohrsignale.",
+            typicalVocalizations = "Stöberlaut beim Fährtenlesen; sanftes Winseln bei starker Zuneigung.",
+            healthPredispositions = listOf("Chronische Otitis externa (Schlappohren)", "Progressive Retinaatrophie (PRA)", "Kardiomyopathie"),
+            exerciseNeedsGerman = "Hoch: Tägliche ausgiebige Spaziergänge, Schnüffelspiele und Schwimmen.",
+            groomingNeedsGerman = "Seidiges Fell täglich kämmen und Ohren regelmäßig reinigen und belüften.",
+            wikipediaTitle = "English_Cocker_Spaniel",
+            aliases = listOf("English Cocker Spaniel", "Englischer Cocker Spaniel", "Cocker", "Spaniel")
+        ),
+        BreedInfo(
+            id = "jack_russell",
+            species = PetSpecies.DOG,
+            nameGerman = "Jack Russell Terrier",
+            originCountry = "Großbritannien / Australien",
+            category = "FCI-Gruppe 3: Niederläufige Terrier",
+            characterTraits = listOf("Furchtlos", "Lebhaft", "Beharrlich", "Schnell", "Aufgeweckt"),
+            energyLevel = 5,
+            sheddingLevel = 3,
+            temperamentDescription = "Bündel aus reiner Energie, Mut und Schläue. Braucht konsequente Erziehung und viel Bewegung.",
+            typicalBodyLanguageQuirks = "Springt senkrecht aus dem Stand wie ein Gummiball vor Freude; Rute steht kerzengerade.",
+            typicalVocalizations = "Helles, temperamentvolles Bellen bei Beutespielen oder Erregung.",
+            healthPredispositions = listOf("Patellaluxation", "Taubheit bei vorwiegend weißem Fell", "Ataxie"),
+            exerciseNeedsGerman = "Sehr hoch: Toben, Ballspiele, Suchaufgaben und strukturierte Ruhepausen.",
+            groomingNeedsGerman = "Glatthaar haart ganzjährig; Rauhaar regelmäßig mit Trimmmesser enthaaren.",
+            wikipediaTitle = "Jack_Russell_Terrier",
+            aliases = listOf("JRT")
+        ),
+        BreedInfo(
+            id = "shiba_inu",
+            species = PetSpecies.DOG,
+            nameGerman = "Shiba Inu",
+            originCountry = "Japan",
+            category = "FCI-Gruppe 5: Spitze und Hunde vom Urtyp",
+            characterTraits = listOf("Eigenständig", "Stolz", "Reinlich", "Treu", "Katzenhaft"),
+            energyLevel = 3,
+            sheddingLevel = 4,
+            temperamentDescription = "Alte japanische Rasse mit stolzem, fast katzenartigem Wesen. Sehr reinlich, reserviert gegenüber Fremden, aber tief loyal zur Familie.",
+            typicalBodyLanguageQuirks = "Aufrecht getragene Kringelrute; meidet schmutzigen Boden und Regenpfützen oft instinktiv.",
+            typicalVocalizations = "Der legendäre 'Shiba Scream' (hohes, markerschütterndes Schreien bei Protest oder Angst).",
+            healthPredispositions = listOf("Patellaluxation", "Allergien / Atopische Dermatitis", "Glaukom"),
+            exerciseNeedsGerman = "Mittel bis hoch: Selbstbestimmte Erkundungsrunden mit hohem Jagdtrieb.",
+            groomingNeedsGerman = "Sehr dichtes Plüschfell; im Fellwechsel fallen dicke Wollbüschel aus.",
+            wikipediaTitle = "Shiba_(Hunderasse)",
+            aliases = listOf("Shiba")
+        ),
+        BreedInfo(
+            id = "siberian_husky",
+            species = PetSpecies.DOG,
+            nameGerman = "Siberian Husky",
+            originCountry = "Sibirien / USA",
+            category = "FCI-Gruppe 5: Nordische Schlittenhunde",
+            characterTraits = listOf("Ausdauernd", "Freiheitsliebend", "Freundlich", "Rudeltier", "Jagdfreudig"),
+            energyLevel = 5,
+            sheddingLevel = 5,
+            temperamentDescription = "Geborener Schlittenhund mit unbändigem Vorwärtsdrang. Kennt keinen Schutztrieb, liebt Menschen und braucht ein aktives Rudel.",
+            typicalBodyLanguageQuirks = "Typisches Heulen im Chor; liegt im Winter gerne draußen im tiefsten Schnee.",
+            typicalVocalizations = "Heult melodisch wie ein Wolf, bellt hingegen fast nie.",
+            healthPredispositions = listOf("Zink-reaktive Dermatose", "Katarakt / PRA", "Hüftdysplasie"),
+            exerciseNeedsGerman = "Extrem hoch: Zugsport (Bikejöring, Schlitten) oder viele Kilometer tägliches Laufen.",
+            groomingNeedsGerman = "Im Frühjahr explosionsartiger Fellwechsel; erfordert tägliches Auskämmen.",
+            wikipediaTitle = "Siberian_Husky",
+            aliases = listOf("Husky")
+        ),
+        BreedInfo(
+            id = "dalmatiner",
+            species = PetSpecies.DOG,
+            nameGerman = "Dalmatiner",
+            originCountry = "Kroatien",
+            category = "FCI-Gruppe 6: Laufhunde",
+            characterTraits = listOf("Ausdauernd", "Lebhaft", "Sensibel", "Freundlich", "Elegant"),
+            energyLevel = 5,
+            sheddingLevel = 4,
+            temperamentDescription = "Ehemaliger Kutschenbegleithund mit eleganter Tupfenzeichnung und gewaltiger Kondition. Feinfühlig und anhänglich.",
+            typicalBodyLanguageQuirks = "Das 'Dalmatiner-Grinsen': Zieht bei Begrüßung die Lefzen hoch und zeigt alle Zähne als reine Unterwerfungs-Freude.",
+            typicalVocalizations = "Angenehm leise im Haus, meldet draußen selten.",
+            healthPredispositions = listOf("Harnsäure-Stoffwechselstörung (Neigung zu Blasensteinen/Uratsteinen)", "Angeborene Taubheit"),
+            exerciseNeedsGerman = "Extrem hoch: Begleitet mit Freude Jogger, Reiter und Fahrradfahrer.",
+            groomingNeedsGerman = "Kurze weiße Borstenhaare bohren sich in Polster; purinarme Ernährung einhalten!",
+            wikipediaTitle = "Dalmatiner"
+        ),
+        BreedInfo(
+            id = "rhodesian_ridgeback",
+            species = PetSpecies.DOG,
+            nameGerman = "Rhodesian Ridgeback",
+            originCountry = "Simbabwe / Südafrika",
+            category = "FCI-Gruppe 6: Laufhunde",
+            characterTraits = listOf("Würdevoll", "Mutig", "Sensibel", "Treu", "Distanzierter Beobachter"),
+            energyLevel = 4,
+            sheddingLevel = 3,
+            temperamentDescription = "Ursprünglich für die Löwenjagd gezüchteter, stolzer Athlet. Spätreif (erst mit 3 Jahren erwachsen), loyal und sanft im Haus.",
+            typicalBodyLanguageQuirks = "Der charakteristische 'Ridge' (Haarkamm auf dem Rücken entgegen der Wuchsrichtung); beobachtet Fremde zurückhaltend.",
+            typicalVocalizations = "Bellt fast nie grundlos; gilt als sehr stiller Wächter.",
+            healthPredispositions = listOf("Dermoid Sinus (Hautgang am Rücken)", "Schilddrüsenunterfunktion", "HD/ED"),
+            exerciseNeedsGerman = "Sehr hoch: Ausdauernde Sprints und lange Touren; verträgt keine Kälte und Regen.",
+            groomingNeedsGerman = "Kurzes, glänzendes Fell; regelmäßig striegeln.",
+            wikipediaTitle = "Rhodesian_Ridgeback",
+            aliases = listOf("Ridgeback")
         ),
         BreedInfo(
             id = "mischling_hund",
             species = PetSpecies.DOG,
             nameGerman = "Mischling (Hund)",
             originCountry = "Weltweit",
-            category = "Einzigartige Mischung",
-            characterTraits = listOf("Einzigartig", "Vielseitig", "Anpassungsfähig", "Individuell"),
+            category = "Individuelle Kreuzung",
+            characterTraits = listOf("Einzigartig", "Anpassungsfähig", "Individuell", "Robust", "Treuer Begleiter"),
             energyLevel = 3,
             sheddingLevel = 3,
-            temperamentDescription = "Vereint Merkmale verschiedener Rassen und ist dadurch besonders individuell.",
-            typicalBodyLanguageQuirks = "Die Körpersprache hängt von den beteiligten Rassen ab. Ohren-, Augen- und Rutenhaltung liefern die verlässlichsten Hinweise.",
-            typicalVocalizations = "Individuell je nach Temperament und Herkunft.",
-            healthPredispositions = listOf("Allgemeine Vorsorge: Zähne, Gewicht und Gelenke regelmäßig prüfen lassen"),
-            exerciseNeedsGerman = "Richtet sich nach Größe, Alter und Energie des jeweiligen Hundes.",
-            groomingNeedsGerman = "Abgestimmt auf die Fellstruktur (kurz, drahtig, wellig oder lang).",
-            wikipediaTitle = "Mischling"
+            temperamentDescription = "Kombiniert das Beste verschiedener Rassen und besticht durch unverwechselbare Persönlichkeit.",
+            typicalBodyLanguageQuirks = "Körpersprache spiegelt die dominanten Vorfahren wider; Ohren- und Rutenstellung genau beobachten.",
+            typicalVocalizations = "Individuell je nach Temperament und Genetik.",
+            healthPredispositions = listOf("Allgemeine Vorsorge: Zähne, Gelenke und Gewicht im Blick behalten"),
+            exerciseNeedsGerman = "Individuell abgestimmt auf Körperbau und Alter des Hundes.",
+            groomingNeedsGerman = "Abgestimmt auf die Fellstruktur (Draht-, Kurz- oder Langhaar).",
+            wikipediaTitle = "Mischling",
+            aliases = listOf("Mischlingshund", "Senfhund", "Promenadenmischung")
         ),
 
+        // ==========================================
         // KATZEN
+        // ==========================================
         BreedInfo(
             id = "europaeisch_kurzhaar",
             species = PetSpecies.CAT,
@@ -246,14 +501,14 @@ object BreedDatabase {
             characterTraits = listOf("Robust", "Neugierig", "Anhänglich", "Selbstständig", "Spielfreudig"),
             energyLevel = 3,
             sheddingLevel = 2,
-            temperamentDescription = "Die klassische europäische Hauskatze: widerstandsfähig, aufmerksam und ihren Menschen treu verbunden.",
-            typicalBodyLanguageQuirks = "Typisches Anschleichen mit wackelndem Hinterteil vor dem Sprung. Begrüßt vertraute Menschen gern mit steil aufgerichtetem Schwanz und leicht gebogener Spitze.",
-            typicalVocalizations = "Vielfältige Lautsprache – vom freundlichen Begrüßungs-Miau bis zum aufgeregten Schnattern am Fenster.",
-            healthPredispositions = listOf("Sehr robuste Rasse; im Alter auf Nieren und Zähne achten"),
-            exerciseNeedsGerman = "Freigänger bewegen sich selbstständig viel; Wohnungskatzen brauchen tägliche Spielrunden.",
-            groomingNeedsGerman = "Pflegeleicht; gelegentliches Bürsten unterstützt den Fellwechsel und stärkt die Bindung.",
+            temperamentDescription = "Die klassische europäische Hauskatze: widerstandsfähig, schlau und ihren Menschen treu verbunden.",
+            typicalBodyLanguageQuirks = "Begrüßt vertraute Menschen mit steil aufgerichtetem Schwanz und leicht gebogener Spitze ('Fragezeichen').",
+            typicalVocalizations = "Vielfältige Lautsprache – vom Gurren bis zum aufgeregten Schnattern am Fenster bei Vögeln.",
+            healthPredispositions = listOf("Sehr robuste Gesundheit; im Alter auf Nierenwerte und Zähne achten"),
+            exerciseNeedsGerman = "Freigänger bewegen sich viel; Wohnungskatzen brauchen tägliche Kletter- und Jagdspiele.",
+            groomingNeedsGerman = "Pflegeleicht; wöchentliches Bürsten stärkt die Bindung und mindert Haarballen.",
             wikipediaTitle = "Europäisch_Kurzhaar",
-            aliases = listOf("EKH", "Hauskatze")
+            aliases = listOf("EKH", "Hauskatze", "Europäische Hauskatze", "Domestic Shorthair")
         ),
         BreedInfo(
             id = "britisch_kurzhaar",
@@ -261,15 +516,15 @@ object BreedDatabase {
             nameGerman = "Britisch Kurzhaar",
             originCountry = "Großbritannien",
             category = "Kurzhaarkatze",
-            characterTraits = listOf("Ruhig", "Gelassen", "Unaufdringlich", "Familienfreundlich", "Ausgeglichen"),
+            characterTraits = listOf("Ruhig", "Gelassen", "Gemütlich", "Familienfreundlich", "Ausgeglichen"),
             energyLevel = 2,
             sheddingLevel = 3,
-            temperamentDescription = "Ruhige, entspannte Katze. Schätzt Gesellschaft sehr, liegt aber meist lieber neben ihren Menschen statt auf dem Arm.",
-            typicalBodyLanguageQuirks = "Liegt oft zusammengerollt mit unter dem Körper verstauten Pfoten. Bei Stress zieht sie sich meist still zurück, statt offensiv zu drohen.",
-            typicalVocalizations = "Eher leise, feine Stimme im Gegensatz zum kräftigen Körperbau.",
-            healthPredispositions = listOf("Herzwand-Verdickung (HCM)", "Nierenzysten (PKD)", "Übergewicht"),
-            exerciseNeedsGerman = "Eher ruhig; lässt sich gut mit Intelligenzspielzeug und Federangeln zu Bewegung anregen.",
-            groomingNeedsGerman = "Dichtes Fell mit viel Unterwolle; im Fellwechsel zweimal pro Woche bürsten.",
+            temperamentDescription = "Der 'Teddybär' unter den Katzen: rundliches Gesicht, plüschiges Fell und die Ruhe selbst. Schätzt Gesellschaft ohne aufdringlich zu sein.",
+            typicalBodyLanguageQuirks = "Liegt oft entspannt wie ein Brotlaib mit eingeklappten Pfoten da; zieht sich bei Trubel gelassen zurück.",
+            typicalVocalizations = "Erstaunlich zartes, leises Stimmchen im Vergleich zum kräftigen Körper.",
+            healthPredispositions = listOf("Hypertrophe Kardiomyopathie (HCM)", "Polyzystische Nierenerkrankung (PKD)", "Übergewicht"),
+            exerciseNeedsGerman = "Eher ruhig: Lässt sich mit Federangeln und Futterbällen gut zu Bewegung motivieren.",
+            groomingNeedsGerman = "Dichtes 'Crisp'-Fell mit viel Unterwolle; im Fellwechsel zweimal wöchentlich bürsten.",
             wikipediaTitle = "Britisch_Kurzhaar",
             aliases = listOf("BKH", "British Shorthair")
         ),
@@ -279,16 +534,17 @@ object BreedDatabase {
             nameGerman = "Maine Coon",
             originCountry = "USA",
             category = "Halblanghaarkatze",
-            characterTraits = listOf("Sanftmütig", "Gesellig", "Wasserliebend", "Gesprächig", "Groß"),
+            characterTraits = listOf("Sanftmütig", "Gesellig", "Wasserliebend", "Verspielt", "Riesig"),
             energyLevel = 3,
             sheddingLevel = 4,
-            temperamentDescription = "Eine der größten Hauskatzenrassen. Sehr menschenbezogen, apportiert manchmal sogar Spielzeug und begleitet ihre Menschen gern durch die Wohnung.",
-            typicalBodyLanguageQuirks = "Tippt oft mit der Pfote ins Wasser, bevor sie trinkt. Entspanntes Liegen auf dem Rücken zeigt großes Vertrauen.",
-            typicalVocalizations = "Bekannt für freundliche Triller- und Gurrlaute statt lautem Miauen.",
-            healthPredispositions = listOf("Herzwand-Verdickung (HCM)", "Hüftdysplasie", "Muskelschwäche (SMA)"),
-            exerciseNeedsGerman = "Braucht stabile, ausreichend große Kratz- und Klettermöglichkeiten.",
-            groomingNeedsGerman = "Regelmäßiges Kämmen verhindert Knötchen im dichten Halblanghaarfell.",
-            wikipediaTitle = "Maine-Coon-Katze"
+            temperamentDescription = "Die 'sanften Riesen' unter den Katzen: kann über 1 Meter lang werden, apportiert gerne Bällchen und begleitet Menschen auf Schritt und Tritt.",
+            typicalBodyLanguageQuirks = "Patscht vor dem Trinken mit der Pfote ins Wasser; schläft oft rücklings ausgestreckt.",
+            typicalVocalizations = "Berühmt für hohes, gurrendes Trillern ('Brrrup?') statt normalem Miauen.",
+            healthPredispositions = listOf("HCM (Herzwandverdickung)", "Hüftdysplasie", "Spinale Muskelatrophie (SMA)"),
+            exerciseNeedsGerman = "Hoch: Benötigt XXL-Kratzbäume und stabile Klettermöglichkeiten.",
+            groomingNeedsGerman = "Dichtes, wasserabweisendes Halblanghaarfell; zweimal wöchentlich kämmen.",
+            wikipediaTitle = "Maine-Coon-Katze",
+            aliases = listOf("Coonie", "Maine Coon")
         ),
         BreedInfo(
             id = "ragdoll",
@@ -296,15 +552,15 @@ object BreedDatabase {
             nameGerman = "Ragdoll",
             originCountry = "USA",
             category = "Halblanghaarkatze",
-            characterTraits = listOf("Sehr entspannt", "Anschmiegsam", "Sanft", "Vertrauensvoll", "Ruhig"),
+            characterTraits = listOf("Tiefenentspannt", "Sanft", "Anschmiegsam", "Vertrauensvoll", "Menschenbezogen"),
             energyLevel = 2,
             sheddingLevel = 3,
-            temperamentDescription = "Besonders sanfte und menschenbezogene Katze, die beim Hochheben oft völlig entspannt bleibt.",
-            typicalBodyLanguageQuirks = "Folgt ihren Bezugspersonen gern auf Schritt und Tritt. Da sie Gefahren manchmal wenig abwehrt, eignet sie sich eher für die Wohnung oder gesicherten Auslauf.",
-            typicalVocalizations = "Leise, weiche und ruhige Lautäußerungen.",
-            healthPredispositions = listOf("Herzwand-Verdickung (HCM)", "Nierenprobleme"),
-            exerciseNeedsGerman = "Mäßig: ideal für die Wohnungshaltung mit ruhigen Spiel- und Kuschelzeiten.",
-            groomingNeedsGerman = "Seidiges Fell mit wenig Unterwolle; verfilzt seltener als anderes Langhaarfell.",
+            temperamentDescription = "Ihren Namen verdankt sie der Eigenschaft, sich beim Hochheben wie eine Stoffpuppe ('Ragdoll') völlig schlaff und entspannt hängen zu lassen.",
+            typicalBodyLanguageQuirks = "Folgt Menschen wie ein Hündchen; schließt im Schlaf die Augen fast augenblicklich.",
+            typicalVocalizations = "Sehr sanftes, leises Stimmchen.",
+            healthPredispositions = listOf("HCM (Herzmuskel)", "Nierenerkrankungen"),
+            exerciseNeedsGerman = "Mäßig: Perfekt für reine Wohnungshaltung mit Kuscheleinheiten.",
+            groomingNeedsGerman = "Seidiges Fell ohne dichte Unterwolle, neigt kaum zu Knoten.",
             wikipediaTitle = "Ragdoll-Katze"
         ),
         BreedInfo(
@@ -312,17 +568,18 @@ object BreedDatabase {
             species = PetSpecies.CAT,
             nameGerman = "Bengalkatze",
             originCountry = "USA",
-            category = "Kurzhaarkatze (Hybridrasse)",
-            characterTraits = listOf("Lebhaft", "Kletterfreudig", "Neugierig", "Wasserliebend", "Mitteilsam"),
+            category = "Hybridrasse (Asiatische Leopardkatze x Hauskatze)",
+            characterTraits = listOf("Hochenergetisch", "Kletterbegeistert", "Neugierig", "Wasserliebend", "Mitteilsam"),
             energyLevel = 5,
             sheddingLevel = 1,
-            temperamentDescription = "Aktive, temperamentvolle Katze mit auffälligem Muster. Braucht viel Abwechslung, Klettermöglichkeiten und tägliche Beschäftigung.",
-            typicalBodyLanguageQuirks = "Springt mühelos auf hohe Schränke und Türen. Manche Tiere interessieren sich sogar für fließendes Wasser.",
-            typicalVocalizations = "Kräftige, gut hörbare Stimme, mit der sie klar Aufmerksamkeit einfordert.",
-            healthPredispositions = listOf("Augenerkrankungen (PRA)", "Blutarmut (PK-Mangel)", "Herzwand-Verdickung (HCM)"),
-            exerciseNeedsGerman = "Sehr hoch: hohe Kletterlandschaften und abwechslungsreiches Spiel gegen Langeweile.",
-            groomingNeedsGerman = "Sehr pflegeleichtes, fein glänzendes Kurzhaarfell.",
-            wikipediaTitle = "Bengal_(Katzenrasse)"
+            temperamentDescription = "Wildkatzen-Look mit leopardartiger Rosettenzeichnung: extrem intelligent, sprunggewaltig und ständig auf Achse.",
+            typicalBodyLanguageQuirks = "Klettert mühelos auf Türen und Schrankwände; springt oft freiwillig mit in die Dusche oder Badewanne.",
+            typicalVocalizations = "Sehr laute, fordernde Rufe und gurrende Kehllaute.",
+            healthPredispositions = listOf("Progressive Retinaatrophie (PRA-b)", "Pyruvatkinasemangel (PK-def)", "HCM"),
+            exerciseNeedsGerman = "Extrem hoch: Braucht Deckenkratzbäume, Laufräder und geistige Beschäftigung.",
+            groomingNeedsGerman = "Kurzes, seidiges Fell mit 'Glitter-Effekt', verliert kaum Haare.",
+            wikipediaTitle = "Bengal_(Katzenrasse)",
+            aliases = listOf("Bengale")
         ),
         BreedInfo(
             id = "siam",
@@ -330,16 +587,102 @@ object BreedDatabase {
             nameGerman = "Siamkatze",
             originCountry = "Thailand",
             category = "Orientalische Kurzhaarkatze",
-            characterTraits = listOf("Sehr gesprächig", "Aufgeschlossen", "Klug", "Sensibel", "Gesellig"),
+            characterTraits = listOf("Extrem gesprächig", "Klug", "Anhänglich", "Sensibel", "Kontaktfreudig"),
             energyLevel = 4,
             sheddingLevel = 1,
-            temperamentDescription = "Sehr anhängliche und soziale Katze, die engen Kontakt sucht und ungern lange allein bleibt.",
-            typicalBodyLanguageQuirks = "Geschmeidige, schlanke Haltung und sehr direkter Blickkontakt. Sucht oft Körperwärme unter Decken.",
-            typicalVocalizations = "Bekannt für ihre laute, markante Stimme – führt regelrechte Zwiegespräche mit ihren Menschen.",
-            healthPredispositions = listOf("Schielen", "Empfindliche Verdauung", "Stoffwechsel-Erkrankungen"),
-            exerciseNeedsGerman = "Hoch: liebt Fang- und Denkspiele und profitiert sehr von Katzengesellschaft.",
-            groomingNeedsGerman = "Kurzes Fell ohne viel Unterwolle, kaum Fellverlust.",
+            temperamentDescription = "Die 'Philosophin' unter den Katzen: führt ausführliche Zwiegespräche mit ihren Menschen und verlangt enge Zuwendung.",
+            typicalBodyLanguageQuirks = "Sehr schlanker, muskulöser Körper; schläft am liebsten direkt unter der Bettdecke.",
+            typicalVocalizations = "Unverwechselbare, laute, rauchige Stimme – kommentiert den gesamten Tagesablauf.",
+            healthPredispositions = listOf("Zahnfleischentzündungen", "Schielen (Strabismus)", "Gastrointestinale Empfindlichkeit"),
+            exerciseNeedsGerman = "Hoch: Braucht zwingend Artgenossen und viel Ansprache.",
+            groomingNeedsGerman = "Sehr kurzes Fell ohne Unterwolle, äußerst pflegeleicht.",
             wikipediaTitle = "Siamkatze"
+        ),
+        BreedInfo(
+            id = "perser",
+            species = PetSpecies.CAT,
+            nameGerman = "Perserkatze",
+            originCountry = "Iran / Großbritannien",
+            category = "Langhaarkatze",
+            characterTraits = listOf("Ruhig", "Gelassen", "Edel", "Freundlich", "Gemächlich"),
+            energyLevel = 1,
+            sheddingLevel = 5,
+            temperamentDescription = "Majestätische Schönheit mit ruhigem Wesen. Liebt Gemütlichkeit, schätzt geregelte Tagesabläufe und vermeidet Hektik.",
+            typicalBodyLanguageQuirks = "Bewegt sich bedächtig und elegant; springt selten auf hohe Schränke.",
+            typicalVocalizations = "Sehr selten und leise.",
+            healthPredispositions = listOf("PKD (Nierenzysten)", "Atemprobleme bei extrem kurzer Schnauze", "Verstopfte Tränennasengänge"),
+            exerciseNeedsGerman = "Gering: Entspannte Spieleinheiten auf dem Teppich.",
+            groomingNeedsGerman = "Sehr anspruchsvoll: Tägliches Kämmen des langen Pelzes Pflicht, sonst droht Filz.",
+            wikipediaTitle = "Perserkatze"
+        ),
+        BreedInfo(
+            id = "norwegische_waldkatze",
+            species = PetSpecies.CAT,
+            nameGerman = "Norwegische Waldkatze",
+            originCountry = "Norwegen",
+            category = "Halblanghaarkatze",
+            characterTraits = listOf("Klettertalent", "Sanft", "Gesellig", "Robust", "Verspielt"),
+            energyLevel = 4,
+            sheddingLevel = 4,
+            temperamentDescription = "Urwüchsige nordische Schönheit mit wasserabweisendem Doppelfell und 'Schneeschuhen' zwischen den Zehen. Klettert sogar kopfüber abwärts.",
+            typicalBodyLanguageQuirks = "Luchspinsel an den Ohren und buschiger Kragen; klettert meisterhaft an Baumstämmen.",
+            typicalVocalizations = "Leises Gurren und Zwitschern.",
+            healthPredispositions = listOf("GSD IV (Glykogenspeicherkrankheit)", "HCM", "Gelenkprobleme"),
+            exerciseNeedsGerman = "Hoch: Liebt gesicherten Balkon, Garten und Klettermöglichkeiten.",
+            groomingNeedsGerman = "Halblanghaariges Fell zweimal pro Woche kämmen, im Frühjahr intensiv enthaaren.",
+            wikipediaTitle = "Norwegische_Waldkatze"
+        ),
+        BreedInfo(
+            id = "russisch_blau",
+            species = PetSpecies.CAT,
+            nameGerman = "Russisch Blau",
+            originCountry = "Russland",
+            category = "Kurzhaarkatze",
+            characterTraits = listOf("Sanft", "Ruhig", "Intelligent", "Zurückhaltend", "Treu"),
+            energyLevel = 2,
+            sheddingLevel = 1,
+            temperamentDescription = "Silbrig schimmerndes blaues Fell und smaragdgrüne Augen. Extrem sanft, schätzt Ruhe und bindet sich tief an ihre Lieblingsmenschen.",
+            typicalBodyLanguageQuirks = "Tritt leise wie auf Samtpfoten; Fremden gegenüber vorsichtig und beobachtend.",
+            typicalVocalizations = "Sehr feines, zartes Miau.",
+            healthPredispositions = listOf("Sehr robuste Naturrasse mit wenigen rassetypischen Erbkrankheiten"),
+            exerciseNeedsGerman = "Mäßig: Mag Denkspiele, Apportieren kleiner Bälle und ruhige Routinen.",
+            groomingNeedsGerman = "Einzigartiges Doppelfell mit silbrigen Spitzen; haart kaum, wöchentlich bürsten.",
+            wikipediaTitle = "Russisch_Blau"
+        ),
+        BreedInfo(
+            id = "heilige_birma",
+            species = PetSpecies.CAT,
+            nameGerman = "Heilige Birma",
+            originCountry = "Frankreich / Myanmar",
+            category = "Halblanghaarkatze",
+            characterTraits = listOf("Sanftmütig", "Anhänglich", "Friedlich", "Gesellig", "Liebevoll"),
+            energyLevel = 2,
+            sheddingLevel = 3,
+            temperamentDescription = "Goldene Mitte zwischen Perser und Siam: wunderschöne Point-Zeichnung mit saphirblauen Augen und schneeweißen Pfoten ('Handschuhe').",
+            typicalBodyLanguageQuirks = "Sucht ständigen Augenkontakt und schmiegt den Kopf zärtlich an Kinn und Hände.",
+            typicalVocalizations = "Sanftes, wohlklingendes Gurren.",
+            healthPredispositions = listOf("HCM", "Neigung zu Nierensteinen"),
+            exerciseNeedsGerman = "Mäßig: Schätzt ein harmonisches, ruhiges Zuhause.",
+            groomingNeedsGerman = "Seidiges Fell ohne Unterwolle, neigt kaum zu Knoten; einmal wöchentlich bürsten.",
+            wikipediaTitle = "Heilige_Birma",
+            aliases = listOf("Birma")
+        ),
+        BreedInfo(
+            id = "sphynx",
+            species = PetSpecies.CAT,
+            nameGerman = "Sphynx-Katze",
+            originCountry = "Kanada",
+            category = "Haarlose Katze",
+            characterTraits = listOf("Extrem anhänglich", "Körperwärmebedürftig", "Verspielt", "Intelligent", "Extrovertiert"),
+            energyLevel = 4,
+            sheddingLevel = 1,
+            temperamentDescription = "Faszinierende 'Nacktkatze' mit samtweicher, warmer Haut. Sehr menschenbezogen – braucht viel Liebe und Schutz vor Kälte und Sonne.",
+            typicalBodyLanguageQuirks = "Kuschelt sich bevorzugt direkt unter Pullover, Decken oder an den Hals von Menschen.",
+            typicalVocalizations = "Meldet sich mit weichen Lauten und lautem, tiefem Schnurren.",
+            healthPredispositions = listOf("Hautpflege erforderlich (Talgbildung)", "Kälte- und Sonnenbrand-Empfindlichkeit", "HCM"),
+            exerciseNeedsGerman = "Mittel bis hoch: Aktive Wohnungskatze; niemals ungeschützt in die pralle Sonne lassen.",
+            groomingNeedsGerman = "Da Haare fehlen, sammelt sich Talg auf der Haut; regelmäßig mit feuchtem Tuch pflegen.",
+            wikipediaTitle = "Sphynx-Katze"
         ),
         BreedInfo(
             id = "mischling_katze",
@@ -347,42 +690,71 @@ object BreedDatabase {
             nameGerman = "Mischling (Katze)",
             originCountry = "Weltweit",
             category = "Individuelle Hauskatze",
-            characterTraits = listOf("Individuell", "Robust", "Neugierig", "Eigenständig"),
+            characterTraits = listOf("Individuell", "Robust", "Neugierig", "Eigenständig", "Schlau"),
             energyLevel = 3,
             sheddingLevel = 2,
-            temperamentDescription = "Jede Hauskatze bringt ihre ganz eigene Mischung aus Ruhe, Neugier und Anhänglichkeit mit.",
-            typicalBodyLanguageQuirks = "Ohren-, Schwanz- und Blickverhalten geben zusammen das klarste Bild ihrer aktuellen Stimmung.",
-            typicalVocalizations = "Sehr individuell.",
-            healthPredispositions = listOf("Regelmäßige Vorsorge bei Zähnen, Gewicht und Impfschutz"),
-            exerciseNeedsGerman = "Abhängig von Alter, Temperament und ob sie Freigang hat.",
-            groomingNeedsGerman = "Gelegentliches Bürsten, besonders im Fellwechsel.",
-            wikipediaTitle = "Hauskatze"
+            temperamentDescription = "Jede Hauskatze bringt ihre eigene bezaubernde Mischung aus Spieltrieb, Kuschelbedürfnis und Schläue mit.",
+            typicalBodyLanguageQuirks = "Körpersprache aus Ohren-, Schwanz- und Schnurrverhalten liefert das klarste Stimmungsbild.",
+            typicalVocalizations = "Vom stillen Beobachter bis zum temperamentvollen Plauderer alles möglich.",
+            healthPredispositions = listOf("Allgemeine Vorsorge: Regelmäßige Zahn-, Nieren- und Gewichtskontrolle"),
+            exerciseNeedsGerman = "Richtet sich nach Haltung (Freigang oder Wohnung) und Temperament.",
+            groomingNeedsGerman = "Wöchentliches Bürsten, im Fellwechsel öfter.",
+            wikipediaTitle = "Hauskatze",
+            aliases = listOf("Hauskatze", "Mischlingskatze", "Glückskatze", "Tigerkatze")
         )
     )
 
     fun searchBreeds(query: String, species: PetSpecies?): List<BreedInfo> {
-        val q = query.trim().lowercase()
+        val q = normalizeString(query)
+        if (q.isEmpty()) {
+            return if (species == null) breeds else breeds.filter { it.species == species }
+        }
+
         return breeds.filter { b ->
             val matchSpecies = species == null || b.species == species
-            val matchQuery = q.isEmpty() ||
-                b.nameGerman.lowercase().contains(q) ||
-                b.aliases.any { it.lowercase().contains(q) } ||
-                b.characterTraits.any { it.lowercase().contains(q) } ||
-                b.temperamentDescription.lowercase().contains(q)
+            val nameNorm = normalizeString(b.nameGerman)
+            val catNorm = normalizeString(b.category)
+            val aliasNorms = b.aliases.map { normalizeString(it) }
+            val traitsNorms = b.characterTraits.map { normalizeString(it) }
+
+            val matchQuery = nameNorm.contains(q) ||
+                q.contains(nameNorm) ||
+                catNorm.contains(q) ||
+                aliasNorms.any { it.contains(q) || q.contains(it) } ||
+                traitsNorms.any { it.contains(q) } ||
+                checkFuzzyOrPluralMatch(q, nameNorm)
+
             matchSpecies && matchQuery
         }
     }
 
     fun findBreedByName(name: String): BreedInfo? {
-        val q = name.trim().lowercase()
+        val q = normalizeString(name)
         if (q.isBlank()) return null
         return breeds.firstOrNull { b ->
-            b.nameGerman.lowercase() == q || b.aliases.any { it.lowercase() == q }
+            normalizeString(b.nameGerman) == q || b.aliases.any { normalizeString(it) == q }
         } ?: breeds.firstOrNull { b ->
-            q.length >= 2 && (
-                b.nameGerman.lowercase().contains(q) ||
-                    b.aliases.any { it.lowercase().contains(q) }
+            q.length >= 3 && (
+                normalizeString(b.nameGerman).contains(q) ||
+                    b.aliases.any { normalizeString(it).contains(q) }
                 )
         }
+    }
+
+    private fun normalizeString(text: String): String {
+        return text.lowercase(Locale.GERMANY)
+            .trim()
+            .replace("ä", "ae")
+            .replace("ö", "oe")
+            .replace("ü", "ue")
+            .replace("ß", "ss")
+            .replace(Regex("[^a-z0-9]"), "")
+    }
+
+    private fun checkFuzzyOrPluralMatch(queryNorm: String, targetNorm: String): Boolean {
+        if (queryNorm.length < 3) return false
+        val qStem = queryNorm.removeSuffix("n").removeSuffix("en").removeSuffix("s")
+        val tStem = targetNorm.removeSuffix("n").removeSuffix("en").removeSuffix("s")
+        return qStem.length >= 3 && (tStem.contains(qStem) || qStem.contains(tStem))
     }
 }

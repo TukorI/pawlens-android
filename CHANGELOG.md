@@ -8,15 +8,21 @@ Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) wer
 - **Verhaltensdeutung (`Deutung`)**:
   - **Dynamisches & anpassbares Titelbild**: Zeigt automatisch das lokale Foto des aktiven Tierprofils oder wechselt passend zwischen Hund & Katze, Hund und Katze – alternativ frei wählbar über feste Motive oder ein eigenes Foto per Android Photo Picker (`filesDir/hero_banner/hero_custom.jpg`, max. 1440 px JPEG, asynchron geladen via Coil Compose).
   - Strukturierte Einschätzung von Ohren, Rute, Augen, Maul und Körperhaltung sowie Alltagssituationen (Tabs: *Merkmale*, *Foto & Text*) inkl. lokalem Deutungsverlauf.
-- **Futter & Giftstoffe (`Futter`)**: Durchsuchbarer Giftstoff-Prüfer mit Ampelsystem (hochgiftig, Vorsicht, sicher), Vergiftungs-Kurzleitfaden und FEDIAF-orientierter Futter-/Rationsrechner (Tabs: *Gift-Prüfer*, *Futterrechner*).
+- **Futter & Giftstoffe (`Futter`)**:
+  - Durchsuchbarer Giftstoff-Prüfer mit Ampelsystem (hochgiftig, Vorsicht, sicher), Vergiftungs-Kurzleitfaden und FEDIAF-orientierter Futter-/Rationsrechner (Tabs: *Gift-Prüfer*, *Futterrechner*).
+  - **Universeller veterinärmedizinischer Futter-Prüfer**: Erkennt nun jeden beliebigen Freitext (z. B. Pizza, Fast Food, Kaugummi, Früchte) mit sofortiger toxikologischer Gefahreneinstufung ohne Sackgassen.
 - **Tierpass & Gesundheit (`Tierpass`)**:
+  - **Reiner Start ohne Dummy-Daten**: Automatische Test-Tiere (Luna & Milo) entfernt – sofort startklar für das eigene Haustier oder Tierpass-Scan.
   - Mehrere Tierprofile mit Alter, Rasse, Chipnummer und Tierarzt-Notfallkarte.
   - Optionales **lokales Tierfoto** per Android Photo Picker (privat unter `filesDir/pet_photos/pet_<id>.jpg`, max. 1024 px JPEG).
   - Dokumentation von Impfungen, Wurmkuren, Tierarztbesuchen und Gewichtsverlauf inkl. nativem Gewichtsdiagramm.
   - **Kalender-Auswahl (DatePicker)** für Impf- und Wurmkur-Termine statt manuellem Tippen (`TT.MM.JJJJ`) sowie **Erinnerungs-Countdown** (*Anstehende Termine*) direkt im Tierpass.
   - Lokale Erinnerungen über `HealthReminderReceiver`, druckbarer **PDF-Tierpass mit eingebettetem Tierfoto**, **JSON-Backup/Import** (inkl. Neuplanung importierter Erinnerungen und klarem Hinweis auf Text-/Termindaten).
   - **Schnellwechsel** direkt zwischen Scanner/Deutung und Tierpass.
-- **Wissen & Rassenlexikon (`Lexikon`)**: Lokale Artikel zu Beschwichtigungssignalen, Katzensprache und Rassenprofilen inkl. Abkürzungs-Suche (*BKH*, *EKH*, *DSH*, *Aussie*, *Frenchie*) (Tabs: *Signale*, *Ratgeber*).
+- **Wissen & Rassenlexikon (`Lexikon`)**:
+  - Ausbau auf über **40 beliebte Hunde- und Katzenrassen** (u. a. Chihuahua, Mops, Cocker Spaniel, Pudel, Berner Sennenhund, BKH, EKH, Perser, Norweger, Sphynx) mit Verhaltensbesonderheiten und Lautäußerungen.
+  - **20 fundierte tierethologische Fachartikel** und nahtlos integrierter Verhaltensberater mit Schnelltipps.
+  - Lokale Artikel zu Beschwichtigungssignalen, Katzensprache und Rassenprofilen inkl. Abkürzungs-Suche (*BKH*, *EKH*, *DSH*, *Aussie*, *Frenchie*) (Tabs: *Signale*, *Ratgeber*).
 - **Optionale Wissenssuche & Bilderkennung (`Privat`)**:
   - Standardmäßig deaktivierte Opt-in-Suche über **Wikipedia (DE)** und **DuckDuckGo**.
   - Manuelle **Design-Auswahl** (*System / Hell / Dunkel*).

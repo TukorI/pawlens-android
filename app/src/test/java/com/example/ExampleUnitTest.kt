@@ -302,4 +302,26 @@ class ExampleUnitTest {
         assertEquals("Überfällig (3 T.)", overdue.label)
         assertEquals(true, overdue.isOverdue)
     }
+
+    @Test
+    fun testUniversalFoodSafetyEvaluatorAndExpandedBreeds() {
+        val pizza = ToxicFoodDatabase.evaluateFoodQuery("Pizza", PetSpecies.DOG)
+        assertEquals(ToxicityLevel.CAUTION, pizza.level)
+        assertTrue(pizza.symptoms.contains("Fast Food") || pizza.symptoms.contains("Fett") || pizza.symptoms.contains("Salz"))
+
+        val xylit = ToxicFoodDatabase.evaluateFoodQuery("Xylit Kaugummi", PetSpecies.DOG)
+        assertEquals(ToxicityLevel.TOXIC, xylit.level)
+
+        val strawberries = ToxicFoodDatabase.evaluateFoodQuery("Erdbeeren", PetSpecies.DOG)
+        assertEquals(ToxicityLevel.SAFE, strawberries.level)
+
+        val chihuahua = com.example.data.breed.BreedDatabase.searchBreeds("Chihuahua", null)
+        assertTrue(chihuahua.isNotEmpty())
+        assertEquals("Chihuahua", chihuahua.first().nameGerman)
+
+        val berner = com.example.data.breed.BreedDatabase.findBreedByName("Berner Sennenhund")
+        assertNotNull(berner)
+
+        assertTrue(com.example.data.encyclopedia.PetEncyclopedia.articles.size >= 15)
+    }
 }

@@ -66,7 +66,12 @@ class FoodNutritionViewModel : ViewModel() {
     }
 
     fun getFilteredFoodItems(): List<ToxicFoodItem> {
-        return ToxicFoodDatabase.search(_searchQuery.value, _speciesFilter.value)
+        val query = _searchQuery.value.trim()
+        val directHits = ToxicFoodDatabase.search(query, _speciesFilter.value)
+        if (directHits.isEmpty() && query.isNotEmpty()) {
+            return listOf(ToxicFoodDatabase.evaluateFoodQuery(query, _speciesFilter.value))
+        }
+        return directHits
     }
 
     fun getNutritionCalculation(): ToxicFoodDatabase.CalorieRequirement {
