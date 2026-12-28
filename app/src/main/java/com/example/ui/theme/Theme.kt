@@ -8,7 +8,65 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+
+@Immutable
+data class PawSemanticColors(
+    val statusDangerContainer: Color,
+    val statusOnDangerContainer: Color,
+    val statusDangerBar: Color,
+    val statusWarningContainer: Color,
+    val statusOnWarningContainer: Color,
+    val statusWarningBar: Color,
+    val statusSafeContainer: Color,
+    val statusOnSafeContainer: Color,
+    val statusSafeBar: Color,
+    val supportCardBg: Color,
+    val supportTitle: Color,
+    val supportBody: Color,
+    val supportMeta: Color,
+    val supportAccent: Color,
+    val supportOnAccent: Color
+)
+
+private val LightPawSemanticColors = PawSemanticColors(
+    statusDangerContainer = PawStatusDangerContainerLight,
+    statusOnDangerContainer = PawStatusOnDangerContainerLight,
+    statusDangerBar = PawStatusDangerBarLight,
+    statusWarningContainer = PawStatusWarningContainerLight,
+    statusOnWarningContainer = PawStatusOnWarningContainerLight,
+    statusWarningBar = PawStatusWarningBarLight,
+    statusSafeContainer = PawStatusSafeContainerLight,
+    statusOnSafeContainer = PawStatusOnSafeContainerLight,
+    statusSafeBar = PawStatusSafeBarLight,
+    supportCardBg = PawSupportCardBgLight,
+    supportTitle = PawSupportTitleLight,
+    supportBody = PawSupportBodyLight,
+    supportMeta = PawSupportMetaLight,
+    supportAccent = PawSupportAccentYellow,
+    supportOnAccent = PawSupportOnAccentDarkBrown
+)
+
+private val DarkPawSemanticColors = PawSemanticColors(
+    statusDangerContainer = PawStatusDangerContainerDark,
+    statusOnDangerContainer = PawStatusOnDangerContainerDark,
+    statusDangerBar = PawStatusDangerBarDark,
+    statusWarningContainer = PawStatusWarningContainerDark,
+    statusOnWarningContainer = PawStatusOnWarningContainerDark,
+    statusWarningBar = PawStatusWarningBarDark,
+    statusSafeContainer = PawStatusSafeContainerDark,
+    statusOnSafeContainer = PawStatusOnSafeContainerDark,
+    statusSafeBar = PawStatusSafeBarDark,
+    supportCardBg = PawAmberContainerDark.copy(alpha = 0.45f),
+    supportTitle = PawOnSurfaceDark,
+    supportBody = PawOnSurfaceVariantDark,
+    supportMeta = PawOnSurfaceVariantDark,
+    supportAccent = PawSupportAccentYellow,
+    supportOnAccent = PawSupportOnAccentDarkBrown
+)
 
 private val DarkColorScheme = darkColorScheme(
     primary = PawAmberPrimaryDark,
@@ -52,10 +110,13 @@ private val LightColorScheme = lightColorScheme(
     onSurfaceVariant = PawOnSurfaceVariantLight
 )
 
+val LocalPawLensDarkTheme = staticCompositionLocalOf { false }
+val LocalPawSemanticColors = staticCompositionLocalOf { LightPawSemanticColors }
+
 @Composable
 fun PawLensTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -66,10 +127,16 @@ fun PawLensTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    val semanticColors = if (darkTheme) DarkPawSemanticColors else LightPawSemanticColors
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalPawLensDarkTheme provides darkTheme,
+        LocalPawSemanticColors provides semanticColors
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

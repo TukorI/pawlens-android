@@ -22,7 +22,10 @@ class PetRepository(
 
     suspend fun updateProfile(profile: PetProfileEntity) = petDao.updateProfile(profile)
 
-    suspend fun deleteProfile(profile: PetProfileEntity) = petDao.deleteProfile(profile)
+    suspend fun deleteProfile(profile: PetProfileEntity) {
+        healthDao.deleteEntriesForPet(profile.id)
+        petDao.deleteProfile(profile)
+    }
 
     suspend fun saveScan(scan: BehaviorScanEntity): Long = scanDao.insertScan(scan)
 
@@ -32,7 +35,15 @@ class PetRepository(
 
     suspend fun saveHealthEntry(entry: HealthEntryEntity): Long = healthDao.insertEntry(entry)
 
+    suspend fun updateHealthEntry(entry: HealthEntryEntity) = healthDao.updateEntry(entry)
+
     suspend fun deleteHealthEntry(entry: HealthEntryEntity) = healthDao.deleteEntry(entry)
+
+    suspend fun getAllProfilesOnce(): List<PetProfileEntity> = petDao.getAllProfilesOnce()
+
+    suspend fun getAllEntriesOnce(): List<HealthEntryEntity> = healthDao.getAllEntriesOnce()
+
+    suspend fun getAllScansOnce(): List<BehaviorScanEntity> = scanDao.getAllScansOnce()
 
     suspend fun clearAllPersonalData() {
         healthDao.clearEntries()

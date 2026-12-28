@@ -1,0 +1,131 @@
+package com.example.data.ai
+
+import com.example.data.breed.BreedDatabase
+import com.example.data.breed.BreedInfo
+import com.example.model.PetSpecies
+
+/**
+ * Maps common English class labels from Stanford Dogs (120 classes),
+ * Oxford-IIIT Pet (37 classes), and ImageNet to German BreedDatabase entries.
+ */
+object BreedLabelMapper {
+
+    private val aliasToBreedId: Map<String, String> = mapOf(
+        "cockapoo" to "cockapoo",
+        "cocker spaniel" to "cocker_spaniel",
+        "english cocker spaniel" to "cocker_spaniel",
+        "cocker" to "cocker_spaniel",
+        "poodle" to "pudel",
+        "toy poodle" to "pudel",
+        "miniature poodle" to "pudel",
+        "standard poodle" to "pudel",
+        "pudel" to "pudel",
+        "golden retriever" to "golden_retriever",
+        "labrador retriever" to "labrador_retriever",
+        "labrador" to "labrador_retriever",
+        "german shepherd" to "schaeferhund",
+        "german shepherd dog" to "schaeferhund",
+        "dsh" to "schaeferhund",
+        "french bulldog" to "franz_bulldogge",
+        "frenchie" to "franz_bulldogge",
+        "beagle" to "beagle",
+        "border collie" to "border_collie",
+        "australian shepherd" to "australian_shepherd",
+        "aussie" to "australian_shepherd",
+        "dachshund" to "dackel",
+        "teckel" to "dackel",
+        "dackel" to "dackel",
+        "rottweiler" to "rottweiler",
+        "siberian husky" to "husky",
+        "husky" to "husky",
+        "pug" to "mops",
+        "mops" to "mops",
+        "yorkshire terrier" to "yorkshire_terrier",
+        "jack russell terrier" to "jack_russell",
+        "jack russell" to "jack_russell",
+        "shih tzu" to "shih_tzu",
+        "chihuahua" to "chihuahua",
+        "boxer" to "boxer",
+        "bernese mountain dog" to "berner_sennenhund",
+        "maine coon" to "maine_coon",
+        "british shorthair" to "britisch_kurzhaar",
+        "bkh" to "britisch_kurzhaar",
+        "european shorthair" to "europaeisch_kurzhaar",
+        "domestic shorthair" to "europaeisch_kurzhaar",
+        "europaeisch kurzhaar" to "europaeisch_kurzhaar",
+        "ekh" to "europaeisch_kurzhaar",
+        "ragdoll" to "ragdoll",
+        "siamese" to "siam",
+        "persian" to "perser",
+        "bengal" to "bengal",
+        "sphynx" to "sphynx",
+        "scottish fold" to "scottish_fold",
+        "russian blue" to "russisch_blau",
+        "norwegian forest" to "norwegische_waldkatze",
+        "birman" to "heilige_birma",
+        "abyssinian" to "abessinier"
+    )
+
+    fun normalizeRawLabel(rawLabel: String): String {
+        val withoutSynset = rawLabel.trim()
+            .replace(Regex("^n\\d+[-_\\s]*", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^\\d+\\s+"), "")
+        return withoutSynset
+            .replace('_', ' ')
+            .replace('-', ' ')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .lowercase()
+    }
+
+    fun matchBreed(rawLabel: String): BreedInfo? {
+        val normalized = normalizeRawLabel(rawLabel)
+        if (normalized.isBlank()) return null
+
+        val directId = aliasToBreedId[normalized]
+        if (directId != null) {
+            BreedDatabase.breeds.firstOrNull { it.id == directId }?.let { return it }
+        }
+
+        val partialAlias = aliasToBreedId.entries
+            .sortedByDescending { it.key.length }
+            .firstOrNull { normalized.contains(it.key) }
+            ?.value
+        if (partialAlias != null) {
+            BreedDatabase.breeds.firstOrNull { it.id == partialAlias }?.let { return it }
+        }
+
+        return BreedDatabase.findBreedByName(normalized)
+    }
+
+    fun looksLikeDog(rawLabel: String): Boolean {
+        val norm = normalizeRawLabel(rawLabel)
+        val matched = matchBreed(norm)
+        if (matched != null) return matched.species == PetSpecies.DOG
+        return listOf(
+            "dog", "hound", "retriever", "terrier", "spaniel", "poodle",
+            "shepherd", "collie", "bulldog", "husky", "mastiff", "schnauzer",
+            "pointer", "setter", "spitz", "corgi", "chihuahua", "beagle",
+            "pug", "rottweiler", "boxer", "dachshund", "samoyed", "malinois", "doodle"
+        ).any { norm.contains(it) }
+    }
+
+    fun looksLikeCat(rawLabel: String): Boolean {
+        val norm = normalizeRawLabel(rawLabel)
+        val matched = matchBreed(norm)
+        if (matched != null) return matched.species == PetSpecies.CAT
+        return listOf(
+            "cat", "kitten", "tabby", "siamese", "persian", "ragdoll",
+            "bengal", "maine coon", "shorthair", "birman", "sphynx", "abyssinian", "mau"
+        ).any { norm.contains(it) }
+    }
+
+    fun displayNameForLabel(rawLabel: String): String {
+        val matched = matchBreed(rawLabel)
+        if (matched != null) return matched.nameGerman
+        val normalized = normalizeRawLabel(rawLabel)
+        return normalized.split(' ').joinToString(" ") { part ->
+            part.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        }
+    }
+}

@@ -1,0 +1,1 @@
+Erste F-Droid-kompatible Veröffentlichung mit Verhaltensdeutung, Gift-Prüfer, Rationsrechner, Tierpass (inkl. Tierfoto, Kalender-Erinnerungen, Gewichtsdiagramm, PDF-Export, JSON-Backup), Rassenlexikon und optionaler Opt-in-Suche/Bilderkennung.

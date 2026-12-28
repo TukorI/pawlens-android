@@ -1,67 +1,77 @@
-# 🐾 PawLens – Open-Source Alltags-Begleiter & Verhaltens-Dolmetscher
+# 🐾 PawLens – Offene Alltags-App & Verhaltensdeutung für Hund und Katze
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://android.com)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue.svg)](https://developer.android.com/jetpack/compose)
 [![Material 3](https://img.shields.io/badge/Design-Material%203-orange.svg)](https://m3.material.io)
-[![Privacy](https://img.shields.io/badge/Privacy-Offline%20First-success.svg)](#datenschutz--philosophie)
+[![Privacy](https://img.shields.io/badge/Privacy-Offline%20First-success.svg)](#datenschutz--open-source)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![F-Droid](https://img.shields.io/badge/F--Droid-Ready%20(see%20FDROID.md)-1976D2.svg)](FDROID.md)
 [![Buy Me A Coffee](https://img.shields.io/badge/Support-Buy%20Me%20A%20Coffee-yellow.svg)](https://buymeacoffee.com/tukori)
 
-**PawLens** ist eine werbefreie, datenschutzfreundliche und offline-first Android-App für Hunde- und Katzenhalter. Sie vereint einen wissenschaftlich fundierten Verhaltens- und Mimik-Dolmetscher, eine detaillierte interne Rassen-Datenbank, einen lebensrettenden Giftstoff-Prüfer sowie einen privaten Offline-Gesundheitspass in einer modernen Material Design 3 Oberfläche.
+**PawLens** ist eine werbefreie, datenschutzfreundliche Android-App für Hunde- und Katzenhalter. Sie vereint eine verständliche Verhaltensdeutung, ein lokales Rassenlexikon, einen Giftstoff-Prüfer und einen privaten Gesundheitspass in einer modernen Material-Design-3-Oberfläche.
 
 ---
 
-## 🌟 Hauptfunktionen (Features)
+## 🌟 Hauptfunktionen
 
-### 1. 🔍 Verhaltens- & Mimik-Dolmetscher
-- **Körpersprache-Analyse**: Präzise Auswertung von Ohrenstellung, Rute, Augen/Blick, Maul/Zähnen und Körperhaltung.
-- **Wissenschaftliche Ethologie**: Basiert auf Beschwichtigungssignalen (Calming Signals nach Dr. Turid Rugaas) und der Feline Body Language Matrix.
-- **Rassespezifische Besonderheiten**: Erkennt z.B. das 'Submissive Carrying' des Golden Retrievers, die brachyzephalen Besonderheiten der Französischen Bulldogge oder das typische 'Trillern' der Maine Coon.
-- **Stress-Barometer & Handlungsanweisungen**: Sofortige klare Tipps ("Was du tun solltest" vs. "Was du unbedingt vermeiden solltest").
+### 1. 🔍 Verhaltensdeutung
+- **Dynamisches & anpassbares Titelbild**: Zeigt automatisch das Foto deines gewählten Tierprofils oder wechselt passend zwischen Hund und Katze – alternativ kannst du jederzeit ein festes Tiermotiv (Hund & Katze, Hund, Katze) oder ein eigenes Foto per Android Photo Picker auswählen.
+- **Körpersprache einordnen**: Strukturierte Einschätzung von Ohren, Rute, Augen, Maul und Körperhaltung sowie Alltagssituationen (*Merkmale* und *Foto & Text*).
+- **Fundierte Grundlagen**: Orientiert an den Beschwichtigungssignalen nach Turid Rugaas und gängiger Katzensprache.
+- **Rassespezifische Hinweise**: Berücksichtigt Besonderheiten aus dem manuell gewählten Profil oder der Rassenliste – etwa beim Golden Retriever, Cockapoo, Pudel, Cocker Spaniel, bei der Französischen Bulldogge oder der Maine Coon.
+- **Klare Empfehlungen & Verlauf**: Zeigt Stresspegel, „Empfohlene Reaktionen“, „Unbedingt vermeiden“ und speichert Deutungen auf Wunsch im lokalen Verlauf.
 
-### 2. 🐕 Interne Rassen-Datenbank (Dogs & Cats)
-- Tiefe Profile populärer Hunde- und Katzenrassen mit Charakterzügen, Energielevel, Fellpflege, rassetypischer Körpersprache und gesundheitlichen Prädispositionen.
-- Schnellauswahl des eigenen Tieres direkt auf der Startseite zur automatischen Personalisierung.
+### 2. 🐕 Wissen & Lokales Rassenlexikon (Hund & Katze)
+- **Signale & Ratgeber**: Lokale Artikel zu Beschwichtigungssignalen, Katzensprache und Alltagssituationen.
+- **Rassenprofile**: Beliebte Hunde- und Katzenrassen mit Wesen, Bewegungsbedarf, Fellpflege, Körpersprache und typischen Gesundheitsthemen – auch direkt als Schnellauswahl auf der Startseite nutzbar.
 
-### 3. 🍫 Giftstoff- & Snack-Prüfer (Sofort-Check)
-- Durchsuchbare Toxizitäts-Datenbank (Xylit/Birkenzucker, Schokolade/Theobromin, Weintrauben/Rosinen, Lilien für Katzen, Macadamia-Nüsse, etc.).
-- Ampelsystem: Rot (Hochgiftig / Notfall), Gelb (Gefahr / Unverträglich), Grün (Gesunder Snack & Schonkost-Tipps).
-- Notfall-Leitfaden bei Vergiftungsverdacht.
+### 3. 🍫 Futter- & Giftstoff-Prüfer
+- Durchsuchbare Übersicht (Xylit/Birkenzucker, Schokolade/Theobromin, Weintrauben/Rosinen, Lilien für Katzen, Macadamia-Nüsse und mehr).
+- Ampelsystem: Rot (Hochgiftig / Notfall), Gelb (Gefahr / Unverträglich), Grün (Sicherer Snack).
+- Kurzleitfaden bei Vergiftungsverdacht.
 
-### 4. ⚖️ FEDIAF Futter- & Kalorienrechner
-- Berechnung des Ruheenergiebedarfs (RER = 70 × kg^0,75) nach tierärztlichen Standards.
-- Ermittelt die exakte Tagesration für Nass- und Trockenfutter je nach Aktivität, Alter und Kastrationsstatus.
+### 4. ⚖️ Futter- & Rationsrechner
+- Berechnung des Ruheenergiebedarfs (RER = 70 × kg^0,75) nach FEDIAF-Orientierungswerten.
+- Schätzt die tägliche Menge für Nass- und Trockenfutter nach Aktivität und Lebensphase.
 
-### 5. 💉 Tier-Pass & Gesundheits-Journal (Offline Room DB)
-- Mehrere Haustier-Profile mit Alter, Rasse und Chipnummer.
-- Dokumentation von Impfungen, Wurmkuren, Tierarztbesuchen und Gewichtsverlauf.
-- Alle Daten bleiben zu 100% lokal auf dem Gerät gespeichert.
+### 5. 💉 Tierpass & Gesundheitsverlauf (lokal mit Room)
+- Mehrere Tierprofile mit lokalem Tierfoto (Android Photo Picker), Alter, Rasse und Chipnummer.
+- Dokumentation von Impfungen, Wurmkuren, Tierarztbesuchen und Gewichtsverlauf (inkl. nativem Gewichtsdiagramm und **Erinnerungs-Countdown** für anstehende oder überfällige Termine).
+- Lokale Erinnerungen per Kalender-Auswahl (**DatePicker**), Tierarzt-Notfallkarte, druckbarer **PDF-Tierpass mit eingebettetem Tierfoto**, **JSON-Backup/Import** (Text- & Termindaten) sowie Schnellwechsel direkt zwischen Scanner und Tierpass.
+- Alle Einträge bleiben ausschließlich auf dem Gerät.
 
-### 6. 🌐 Freie Wissens-Anbindung (Ohne Google-Tracking)
-- Integrierte Online-Recherche über freie, offene APIs von **DuckDuckGo** und **Wikipedia**.
-- Ermöglicht das Nachschlagen von Krankheiten, Rassen und Symptomen ohne Werbe-IDs und ohne Datenabfluss.
-
----
-
-## 🔒 Datenschutz & Open Source
-
-- **Null Werbemüll**: Keine Anzeigen, keine In-App-Käufe, kein Abonnement.
-- **Offline First**: Funktioniert uneingeschränkt ohne Internetverbindung im Wald, Urlaub oder Funkloch.
-- **Keine Tracking-Cookies**: Völlig privater Betrieb.
-- **Lokale Bildklassifizierung**: Das mitgelieferte EfficientNet Lite0-Modell läuft vollständig auf dem Gerät.
-- **Optionale Wissenssuche**: Die Live-Suche nutzt bei Internetzugang Wikipedia oder DuckDuckGo. Eine Auswahl von Rasse, Live-Frage oder Wissenssuche kann deshalb externe Netzwerkverkehr erzeugen.
+### 6. 🌐 Freie Wissenssuche (ohne Google)
+- Optionale Online-Suche über die freien APIs von **DuckDuckGo** und **Wikipedia** (standardmäßig unter „Privat“ deaktiviert).
+- **Wichtig zum Foto-Status**: Wikipedia und DuckDuckGo sind reine Textdienste und können keine Fotos auswerten.
 
 ---
 
-## 🛠 Tech Stack
+## 🔒 Datenschutz & Fotoerkennung
 
-- **Programmiersprache**: 100% Kotlin
-- **UI Framework**: Jetpack Compose (Material You / M3)
-- **Architektur**: Clean MVVM (Model-View-ViewModel) mit Kotlin Coroutines & Flow
-- **Lokale Datenbank**: Room SQLite Persistence Library
-- **Netzwerk**: OkHttp für datenschutzfreundliche Wikipedia & DuckDuckGo Open APIs
-- **Lokale Bildanalyse**: TensorFlow Lite / Lite Task Vision
-- **Kompilierung**: Android SDK 37 (Java 11 / Kotlin DSL)
+- **Keine Werbung**: Keine Anzeigen, keine In-App-Käufe, kein Abo.
+- **Lokal zuerst**: Alle Kernfunktionen laufen ohne Internetverbindung.
+- **Keine Tracking-Cookies**: Keine Nutzerprofile, kein automatisches Android-Cloud-Backup.
+- **Opt-in-Live-Suche**: Anfragen an Wikipedia oder DuckDuckGo werden erst nach Aktivierung unter *Privat* gesendet; erst dann entsteht externer Netzwerkverkehr.
+- **Fotoerkennung ohne Google (zwei Wege eingebaut)**:
+  1. **Lokales `.tflite`-Rassenmodell (100 % offline)**: Standardmäßig ist noch keine `.tflite`-Datei im Repository gebündelt (um Lizenz und APK-Größe sauber zu halten). Unter *Privat → Lokales .tflite-Rassenmodell* kannst du ein eigenes Bildklassifikations-Modell mit TFLite-Metadaten (z. B. trainiert auf *Stanford Dogs* oder *Oxford-IIIT Pet*) direkt importieren. Die App prüft Header und Kompatibilität lokal und übersetzt bekannte englische Rasse-Labels ins Deutsche.
+  2. **Optionale offene Bilderkennung (Opt-in, standardmäßig aus)**: Unter *Privat → Optionale offene Bilderkennung* kannst du auf Wunsch **Ollama** (selbst gehostet, z. B. Qwen2.5-VL oder LLaVA), **OpenRouter**, **Mistral Pixtral**, **Hugging Face** oder einen eigenen OpenAI-kompatiblen Endpunkt verbinden. Eigene API-Schlüssel werden verschlüsselt im **Android Keystore (AES-GCM)** gespeichert und niemals im Quellcode hinterlegt. Fotos werden vor dem Versand lokal auf maximal 1024 px verkleinert.
+- **F-Droid & Nachweise**: Siehe [FDROID.md](FDROID.md) (Compliance-Checkliste, Berechtigungen, Netzwerk-Endpunkte, `fdroiddata`-Vorlage), [ASSETS.md](ASSETS.md) (Grafik-/Lizenzherkunft) und [CHANGELOG.md](CHANGELOG.md) (Versionshistorie). Store-Metadaten liegen unter `fastlane/metadata/android/`.
+- **Navigation & Design**: Die App nutzt 5 Bereiche (*Deutung*, *Futter*, *Tierpass*, *Lexikon*, *Privat*) und unterstützt frei wählbare Designs (**System / Hell / Dunkel**) sowie lokal gebündelte Schriftarten (*Fraunces* & *Plus Jakarta Sans*, SIL OFL 1.1) ohne Werbung oder Tracking.
+- **Lokale Speicherung & Sicherheit**: Tierfotos (`filesDir/pet_photos/pet_<id>.jpg`, max. 1024 px JPEG) und optionale eigene Titelbilder (`filesDir/hero_banner/hero_custom.jpg`, max. 1440 px JPEG) landen ausschließlich im privaten App-Speicher und werden bei *Alle Daten löschen* samt Live-Suche- und Design-Einstellung zurückgesetzt; `allowBackup` ist deaktiviert (`backup_rules.xml`, `data_extraction_rules.xml`); unverschlüsseltes HTTP ist über `network_security_config.xml` global gesperrt (Ausnahmen nur für `localhost`, `127.0.0.1` und `10.0.2.2`).
+
+---
+
+## 🛠 Technik
+
+- **Sprache**: 100 % Kotlin
+- **Oberfläche**: Jetpack Compose (Material 3, `dynamicColor = false`, lokal gebündelte Schriften *Fraunces* & *Plus Jakarta Sans*)
+- **Bildladung**: Coil Compose für asynchrones Laden lokaler Tier- und Titelbilder
+- **Architektur**: MVVM mit Kotlin Coroutines, Flow und `ViewModelProvider.Factory`
+- **Lokale Datenbank**: Room SQLite
+- **Netzwerk**: OkHttp für optionale Wikipedia- & DuckDuckGo-APIs sowie optionale Bilddienste
+- **Vorbereitete Bildanalyse**: TensorFlow Lite Task Vision (`0.4.4`, aktuell ohne mitgeliefertes Modell)
+- **Plattform**: Android `minSdk 24` / `compileSdk 37` / `targetSdk 37` (Java 11 / Kotlin DSL)
+- **CI**: GitHub Actions (`.github/workflows/android-ci.yml`) führt bei Pushes auf `main` und PRs `testDebugUnitTest` sowie `assembleDebug` aus und lädt `pawlens-debug-apk` als Artefakt hoch (kein automatisches Release-Signing).
 
 ---
 
@@ -78,6 +88,8 @@ cd pawlens-android
 # Lokale Tests ausführen
 ./gradlew testDebugUnitTest
 ```
+
+Weitere Dokumentation: [CHANGELOG.md](CHANGELOG.md) · [FDROID.md](FDROID.md) · [ASSETS.md](ASSETS.md)
 
 ---
 

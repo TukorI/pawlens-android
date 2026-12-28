@@ -5,7 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -25,8 +27,10 @@ class OpenSearchService {
         .build()
 
     suspend fun searchWikipedia(pageTitleOrQuery: String): OpenSearchResult? = withContext(Dispatchers.IO) {
+        val cleaned = sanitizeQuery(pageTitleOrQuery)
+        if (cleaned.isEmpty()) return@withContext null
         try {
-            val encoded = URLEncoder.encode(pageTitleOrQuery.replace(" ", "_"), "UTF-8")
+            val encoded = URLEncoder.encode(cleaned.replace(" ", "_"), "UTF-8").replace("+", "%20")
             val url = "https://de.wikipedia.org/api/rest_v1/page/summary/$encoded"
             val request = Request.Builder()
                 .url(url)
@@ -35,10 +39,10 @@ class OpenSearchService {
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
-                val body = response.body?.string() ?: return@withContext null
+                val body = readResponseBounded(response, MAX_RESPONSE_BYTES) ?: return@withContext null
                 val json = JSONObject(body)
 
-                val title = json.optString("title", pageTitleOrQuery)
+                val title = json.optString("title", cleaned)
                 val extract = json.optString("extract", "")
                 val pageUrl = json.optJSONObject("content_urls")
                     ?.optJSONObject("desktop")
@@ -57,14 +61,16 @@ class OpenSearchService {
                 } else null
             }
         } catch (e: Exception) {
-            Log.w("OpenSearchService", "Wikipedia request failed: ${e.message}")
+            Log.w("OpenSearchService", "Wikipedia request failed: ${e.javaClass.simpleName}")
             null
         }
     }
 
     suspend fun searchDuckDuckGo(query: String): OpenSearchResult? = withContext(Dispatchers.IO) {
+        val cleaned = sanitizeQuery(query)
+        if (cleaned.isEmpty()) return@withContext null
         try {
-            val encoded = URLEncoder.encode(query, "UTF-8")
+            val encoded = URLEncoder.encode(cleaned, "UTF-8")
             val url = "https://api.duckduckgo.com/?q=$encoded&format=json&no_html=1&skip_disambig=1"
             val request = Request.Builder()
                 .url(url)
@@ -73,10 +79,10 @@ class OpenSearchService {
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
-                val body = response.body?.string() ?: return@withContext null
+                val body = readResponseBounded(response, MAX_RESPONSE_BYTES) ?: return@withContext null
                 val json = JSONObject(body)
 
-                val heading = json.optString("Heading", query)
+                val heading = json.optString("Heading", cleaned)
                 val abstractText = json.optString("AbstractText", "")
                 val sourceUrl = json.optString("AbstractURL", "")
 
@@ -90,7 +96,7 @@ class OpenSearchService {
                 } else null
             }
         } catch (e: Exception) {
-            Log.w("OpenSearchService", "DuckDuckGo request failed: ${e.message}")
+            Log.w("OpenSearchService", "DuckDuckGo request failed: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -98,5 +104,38 @@ class OpenSearchService {
     suspend fun searchLiveInfo(query: String): OpenSearchResult? {
         // Try Wikipedia first (clean structured German encyclopedia), fallback to DuckDuckGo Instant Answer
         return searchWikipedia(query) ?: searchDuckDuckGo(query)
+    }
+
+    companion object {
+        private const val MAX_RESPONSE_BYTES = 512 * 1024
+        private const val MAX_QUERY_CHARS = 120
+
+        internal fun sanitizeQuery(raw: String): String {
+            return raw
+                .replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
+                .replace("..", "")
+                .replace("/", " ")
+                .replace("\\", " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(MAX_QUERY_CHARS)
+        }
+
+        private fun readResponseBounded(response: Response, maxBytes: Int): String? {
+            val stream = response.body?.byteStream() ?: return null
+            return stream.use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    total += read
+                    if (total > maxBytes) return@use null
+                    out.write(buffer, 0, read)
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
+        }
     }
 }

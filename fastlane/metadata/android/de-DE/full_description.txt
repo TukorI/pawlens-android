@@ -1,0 +1,17 @@
+PawLens ist eine werbefreie, offline nutzbare Open-Source-App (Apache 2.0) für Hunde- und Katzenhalter.
+
+Funktionen:
+• Verhaltensdeutung: Strukturierte Einordnung von Ohren, Rute, Augen, Maul und Körperhaltung sowie typischer Alltagssituationen – inklusive dynamischem Titelbild (eigenes Tierfoto, Hund/Katze oder eigenes Galeriefoto).
+• Tierpass & Gesundheit: Mehrere Tierprofile mit lokalem Foto, Chipnummer, Notfallkontakt, Gewichtsdiagramm, Erinnerungen per Kalender-Auswahl (DatePicker) sowie JSON-Backup und PDF-Tierpass-Export.
+• Futter- & Giftstoff-Prüfer: Durchsuchbare Übersicht mit Ampelbewertung (giftig, Vorsicht, sicher) inklusive Alltagsgefahren.
+• Rationsrechner: Schätzt den täglichen Energie- und Futterbedarf für Hunde und Katzen.
+• Wissen & Rassenlexikon: Lokale Artikel zur Körpersprache und Rassenprofile.
+
+Datenschutz:
+• 100 % offline nutzbar – alle Daten bleiben lokal auf dem Gerät.
+• Keine Werbung, kein Tracking, keine Google Play Services, kein Firebase.
+• Keine breiten Galerie- oder Speicherrechte (nutzt Android Photo Picker und SAF).
+• Optionale Online-Wissenssuche (Wikipedia / DuckDuckGo) ist standardmäßig deaktiviert (Opt-in).
+• Optionale Fotoerkennung: Unterstützt den lokalen Import eigener .tflite-Modelle (offline) oder per Opt-in einen selbst gehosteten bzw. eigenen offenen Bilddienst (z. B. Ollama, OpenRouter, Mistral Pixtral, Hugging Face).
+
+Hinweis: Die App dient der Information und ersetzt keine tierärztliche Diagnose oder Behandlung.

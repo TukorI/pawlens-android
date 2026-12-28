@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,36 +13,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MedicalServices
-import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,35 +45,83 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.PetPhotoStore
 import com.example.ui.viewmodel.PetProfileViewModel
 import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
 @Composable
 fun ProfileHealthScreen(
     viewModel: PetProfileViewModel,
+    onOpenScannerWithPet: (PetProfileEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val petPhotoStore = remember(context) { PetPhotoStore(context) }
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val selectedPet by viewModel.selectedPet.collectAsStateWithLifecycle()
     val healthEntries by viewModel.petHealthEntries.collectAsStateWithLifecycle()
+    val vetContact by viewModel.vetContact.collectAsStateWithLifecycle()
+    val operationMessage by viewModel.operationMessage.collectAsStateWithLifecycle()
+    val operationIsError by viewModel.operationIsError.collectAsStateWithLifecycle()
+    val photoVersion by viewModel.photoVersion.collectAsStateWithLifecycle()
 
     var showAddPetDialog by remember { mutableStateOf(false) }
+    var petToEdit by remember { mutableStateOf<PetProfileEntity?>(null) }
     var showAddEntryDialog by remember { mutableStateOf(false) }
+    var entryToEdit by remember { mutableStateOf<HealthEntryEntity?>(null) }
+    var petToDelete by remember { mutableStateOf<PetProfileEntity?>(null) }
+    val entryDateFmt = remember { SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY) }
 
-    // Auto-select first pet if none selected
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { /* Graceful no-op if denied; entry is still saved locally. */ }
+
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportPetPassportPdf(uri)
+        }
+    }
+
+    val petPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val pet = selectedPet
+        if (uri != null && pet != null) {
+            viewModel.savePetPhoto(pet.id, uri)
+        }
+    }
+
     LaunchedEffect(profiles) {
         if (selectedPet == null && profiles.isNotEmpty()) {
             viewModel.selectPet(profiles.first())
+        } else if (selectedPet != null && profiles.none { it.id == selectedPet?.id } && profiles.isNotEmpty()) {
+            viewModel.selectPet(profiles.first())
+        }
+    }
+
+    fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
@@ -87,6 +129,7 @@ fun ProfileHealthScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("profile_health_screen"),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (selectedPet != null) {
                 FloatingActionButton(
@@ -95,7 +138,7 @@ fun ProfileHealthScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.testTag("add_health_entry_fab")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Eintrag hinzufügen")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.profile_add_entry_cd))
                 }
             }
         }
@@ -104,29 +147,30 @@ fun ProfileHealthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 88.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Screen Header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Tier-Pass & Gesundheit",
+                            text = stringResource(R.string.nav_profile),
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Impfungen, Tierarzt-Termine & Gewichtsverlauf",
+                            text = stringResource(R.string.profile_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-
+                    Spacer(modifier = Modifier.width(12.dp))
                     Button(
                         onClick = { showAddPetDialog = true },
                         shape = RoundedCornerShape(10.dp),
@@ -134,47 +178,98 @@ fun ProfileHealthScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Neues Tier")
+                        Text(stringResource(R.string.action_new), maxLines = 1)
                     }
                 }
             }
 
+            if (operationMessage != null) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (operationIsError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = operationMessage.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (operationIsError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { viewModel.clearOperationMessage() }) {
+                                Text(stringResource(R.string.action_ok))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Emergency Vet Contact Card
+            item {
+                VetEmergencyCard(
+                    vetContact = vetContact,
+                    onSave = { viewModel.saveVetContact(it) }
+                )
+            }
+
             // Pet Profile Selector Row
             item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(profiles, key = { it.id }) { pet ->
-                        val isSelected = pet.id == selectedPet?.id
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .clickable { viewModel.selectPet(pet) }
-                                .clip(RoundedCornerShape(14.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                if (profiles.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = stringResource(R.string.profile_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(profiles, key = { it.id }) { pet ->
+                            val isSelected = pet.id == selectedPet?.id
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { viewModel.selectPet(pet) }
                             ) {
-                                Text(
-                                    text = if (pet.species == "DOG") "🐕" else "🐈",
-                                    fontSize = 20.sp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = pet.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    PetAvatar(
+                                        petId = pet.id,
+                                        species = pet.species,
+                                        photoVersion = photoVersion,
+                                        size = 34.dp
                                     )
-                                    Text(
-                                        text = pet.breed.ifBlank { if (pet.species == "DOG") "Hund" else "Katze" },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = pet.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = pet.breed.ifBlank { if (pet.species == "DOG") "Hund" else "Katze" },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -185,122 +280,56 @@ fun ProfileHealthScreen(
             // Selected Pet Detail Card
             item {
                 selectedPet?.let { pet ->
-                    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-                    val age = (currentYear - pet.birthYear).coerceAtLeast(0)
-
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(50.dp)
-                                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = if (pet.species == "DOG") "🐕" else "🐈",
-                                            fontSize = 26.sp
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column {
-                                        Text(
-                                            text = pet.name,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "${pet.breed} • $age Jahre alt",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                IconButton(onClick = { viewModel.deleteProfile(pet) }) {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = "Profil löschen",
-                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text("Gewicht", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                                        Text("${pet.weightKg} kg", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text("Geburtsjahr", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                                        Text("${pet.birthYear}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text("Chip-Nr.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                                        Text(pet.chipNumber.ifBlank { "Keine" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-
-                            if (pet.notes.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "Notizen: ${pet.notes}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                    PetProfileDetailCard(
+                        pet = pet,
+                        photoVersion = photoVersion,
+                        petPhotoStore = petPhotoStore,
+                        onPickPhoto = {
+                            petPhotoLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onRemovePhoto = { viewModel.removePetPhoto(pet.id) },
+                        onEditProfile = { petToEdit = pet },
+                        onDeleteProfile = { petToDelete = pet },
+                        onOpenScanner = { onOpenScannerWithPet(pet) },
+                        onExportPdf = {
+                            val safeFileName = pet.name
+                                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                .ifBlank { "Tier" }
+                            pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
                         }
-                    }
+                    )
+                }
+            }
+
+            // Upcoming reminders countdown
+            if (selectedPet != null) {
+                item {
+                    UpcomingRemindersCard(
+                        entries = healthEntries,
+                        onEntryClick = { entryToEdit = it }
+                    )
+                }
+            }
+
+            // Weight progression chart
+            selectedPet?.let { pet ->
+                item {
+                    WeightChartCard(
+                        entries = healthEntries,
+                        currentWeightKg = pet.weightKg
+                    )
                 }
             }
 
             // Health Entries List Header
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Gesundheits-Historie (${healthEntries.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(
+                    text = "Gesundheitseinträge (${healthEntries.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             if (healthEntries.isEmpty()) {
@@ -312,7 +341,7 @@ fun ProfileHealthScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Noch keine Einträge für dieses Tier.\nTippe unten auf '+' um eine Impfung, Wurmkur oder ein Gewicht zu erfassen.",
+                            text = stringResource(R.string.profile_entries_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -320,288 +349,77 @@ fun ProfileHealthScreen(
                 }
             } else {
                 items(healthEntries, key = { it.id }) { entry ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                val (icon, tint) = when (entry.category) {
-                                    "IMPFUNG" -> Icons.Default.Vaccines to MaterialTheme.colorScheme.primary
-                                    "GEWICHT" -> Icons.Default.MonitorWeight to MaterialTheme.colorScheme.secondary
-                                    else -> Icons.Default.MedicalServices to MaterialTheme.colorScheme.tertiary
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .background(tint.copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(entry.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                    if (entry.weightValue != null) {
-                                        Text("Gemessen: ${entry.weightValue} kg", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    if (entry.notes.isNotBlank()) {
-                                        Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if (entry.nextDueDate != null) {
-                                        Text(
-                                            "Fällig: " + SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY).format(Date(entry.nextDueDate)),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                    Text(
-                                        SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY).format(Date(entry.timestamp)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
-                                    )
-                                }
-                            }
-
-                            IconButton(onClick = { viewModel.deleteHealthEntry(entry) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
+                    HealthEntryItemCard(
+                        entry = entry,
+                        dateFmt = entryDateFmt,
+                        onEdit = { entryToEdit = entry },
+                        onDelete = { viewModel.deleteHealthEntry(entry) }
+                    )
                 }
             }
         }
     }
 
-    // Dialog: Add New Pet
-    if (showAddPetDialog) {
-        var name by remember { mutableStateOf("") }
-        var species by remember { mutableStateOf("DOG") }
-        var breed by remember { mutableStateOf("") }
-        var birthYear by remember { mutableStateOf("2023") }
-        var weight by remember { mutableStateOf("10.0") }
-        var notes by remember { mutableStateOf("") }
-        var chipNumber by remember { mutableStateOf("") }
-
-        AlertDialog(
-            onDismissRequest = { showAddPetDialog = false },
-            title = { Text("Neues Haustier anlegen", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Name des Tieres*") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = species == "DOG",
-                            onClick = { species = "DOG" },
-                            label = { Text("🐕 Hund") }
-                        )
-                        FilterChip(
-                            selected = species == "CAT",
-                            onClick = { species = "CAT" },
-                            label = { Text("🐈 Katze") }
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = breed,
-                        onValueChange = { breed = it },
-                        label = { Text("Rasse") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    val petSpeciesEnum = if (species == "DOG") com.example.model.PetSpecies.DOG else com.example.model.PetSpecies.CAT
-                    val popularBreeds = com.example.data.breed.BreedDatabase.breeds.filter { it.species == petSpeciesEnum }.take(4)
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(popularBreeds) { b ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.clickable { breed = b.nameGerman }
-                            ) {
-                                Text(
-                                    text = b.nameGerman,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = birthYear,
-                            onValueChange = { birthYear = it },
-                            label = { Text("Geburtsjahr") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = weight,
-                            onValueChange = { weight = it },
-                            label = { Text("Gewicht (kg)") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        label = { Text("Besonderheiten / Notizen") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = chipNumber,
-                        onValueChange = { chipNumber = it },
-                        label = { Text("Chipnummer") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+    // Add or Edit Pet Profile Dialog
+    if (showAddPetDialog || petToEdit != null) {
+        PetProfileEditorDialog(
+            initial = petToEdit,
+            onDismiss = {
+                showAddPetDialog = false
+                petToEdit = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (name.isNotBlank()) {
-                            viewModel.saveProfile(
-                                PetProfileEntity(
-                                    name = name.trim(),
-                                    species = species,
-                                    breed = breed.trim(),
-                                    birthYear = birthYear.toIntOrNull() ?: 2023,
-                                    weightKg = weight.toDoubleOrNull() ?: 10.0,
-                                    notes = notes.trim(),
-                                    chipNumber = chipNumber.trim()
-                                )
-                            )
-                            showAddPetDialog = false
-                        }
-                    }
-                ) {
-                    Text("Speichern")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddPetDialog = false }) {
-                    Text("Abbrechen")
-                }
+            onSave = { saved ->
+                viewModel.saveProfile(saved)
+                showAddPetDialog = false
+                petToEdit = null
             }
         )
     }
 
-    // Dialog: Add Health Entry
-    if (showAddEntryDialog && selectedPet != null) {
-        var category by remember { mutableStateOf("IMPFUNG") }
-        var title by remember { mutableStateOf("") }
-        var weightVal by remember { mutableStateOf("") }
-        var notes by remember { mutableStateOf("") }
-        var dueDateText by remember { mutableStateOf("") }
-
-        AlertDialog(
-            onDismissRequest = { showAddEntryDialog = false },
-            title = { Text("Gesundheits-Eintrag für ${selectedPet?.name}", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(
-                            selected = category == "IMPFUNG",
-                            onClick = { category = "IMPFUNG" },
-                            label = { Text("Impfung") }
-                        )
-                        FilterChip(
-                            selected = category == "GEWICHT",
-                            onClick = { category = "GEWICHT" },
-                            label = { Text("Gewicht") }
-                        )
-                        FilterChip(
-                            selected = category == "TIERARZT",
-                            onClick = { category = "TIERARZT" },
-                            label = { Text("Tierarzt") }
-                        )
-                        FilterChip(
-                            selected = category == "WURMKUR",
-                            onClick = { category = "WURMKUR" },
-                            label = { Text("Wurmkur") }
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Titel (z.B. Tollwut-Impfung, Jahres-Check)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (category == "GEWICHT") {
-                        OutlinedTextField(
-                            value = weightVal,
-                            onValueChange = { weightVal = it },
-                            label = { Text("Gewicht in kg") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        label = { Text("Notizen / Befund") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = dueDateText,
-                        onValueChange = { dueDateText = it },
-                        label = { Text("Nächster Termin/Jahr (dd.MM.yyyy)") },
-                        placeholder = { Text("31.12.2027") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+    // Add or Edit Health Entry Dialog
+    val currentPet = selectedPet
+    if ((showAddEntryDialog || entryToEdit != null) && currentPet != null) {
+        HealthEntryEditorDialog(
+            petName = currentPet.name,
+            petId = currentPet.id,
+            initial = entryToEdit,
+            onDismiss = {
+                showAddEntryDialog = false
+                entryToEdit = null
             },
+            onSave = { saved ->
+                if (saved.nextDueDate != null) {
+                    requestNotificationPermissionIfNeeded()
+                }
+                if (saved.id == 0L) {
+                    viewModel.addHealthEntry(saved)
+                } else {
+                    viewModel.updateHealthEntry(saved)
+                }
+                showAddEntryDialog = false
+                entryToEdit = null
+            }
+        )
+    }
+
+    petToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { petToDelete = null },
+            title = { Text("Profil „${target.name}“ löschen?") },
+            text = { Text(stringResource(R.string.profile_delete_confirm_body)) },
             confirmButton = {
-                Button(
+                TextButton(
                     onClick = {
-                        val petId = selectedPet?.id ?: return@Button
-                        if (title.isNotBlank() || category == "GEWICHT") {
-                            val w = weightVal.toDoubleOrNull()
-                            val dueDate = dueDateText.takeIf { it.isNotBlank() }?.let {
-                                runCatching {
-                                    SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).parse(it)?.time
-                                }.getOrNull()
-                            }
-                            viewModel.addHealthEntry(
-                                HealthEntryEntity(
-                                    petId = petId,
-                                    category = category,
-                                    title = if (title.isBlank() && category == "GEWICHT") "Gewichts-Messung" else title.trim(),
-                                    weightValue = w,
-                                    notes = notes.trim(),
-                                    nextDueDate = dueDate
-                                )
-                            )
-                            showAddEntryDialog = false
-                        }
+                        viewModel.deleteProfile(target)
+                        petToDelete = null
                     }
                 ) {
-                    Text("Hinzufügen")
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddEntryDialog = false }) {
-                    Text("Abbrechen")
+                TextButton(onClick = { petToDelete = null }) {
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )

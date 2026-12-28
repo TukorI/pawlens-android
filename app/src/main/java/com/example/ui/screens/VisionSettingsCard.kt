@@ -1,0 +1,590 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.example.data.ai.LocalModelManager
+import com.example.data.ai.LocalModelSource
+import com.example.data.ai.VisionConfig
+import com.example.data.ai.VisionProvider
+import com.example.data.ai.VisionSettingsStore
+import com.example.data.network.OpenVisionService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun LocalModelSettingsCard(
+    resetVersion: Int = 0,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val modelManager = remember(context) { LocalModelManager(context) }
+
+    var activeModel by remember { mutableStateOf(modelManager.getActiveModel()) }
+    var isImporting by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(resetVersion) {
+        if (resetVersion > 0) {
+            activeModel = modelManager.getActiveModel()
+            statusMessage = null
+            isError = false
+        }
+    }
+
+    val modelPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                isImporting = true
+                statusMessage = null
+                val result = withContext(Dispatchers.IO) {
+                    modelManager.importModel(uri)
+                }
+                result.onSuccess { info ->
+                    activeModel = info
+                    isError = false
+                    statusMessage = "Modell „${info.displayName}“ erfolgreich importiert und geprüft."
+                }.onFailure { err ->
+                    isError = true
+                    statusMessage = err.message ?: "Das Modell konnte nicht importiert werden."
+                }
+                isImporting = false
+            }
+        }
+    }
+
+    ElevatedCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("local_model_settings_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Memory,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Lokales .tflite-Rassenmodell",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "100 % offline und privat auf dem Gerät",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = when (val model = activeModel) {
+                        null -> "Kein lokales Modell installiert. Kompatibel sind Bildklassifikations-Modelle im .tflite-Format mit eingebetteten Metadaten (z. B. trainiert auf Stanford Dogs oder Oxford-IIIT Pet)."
+                        else -> {
+                            val origin = if (model.source == LocalModelSource.BUNDLED_ASSET) "integriert" else "importiert"
+                            "Aktiv ($origin): ${model.displayName}"
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+
+            if (statusMessage != null) {
+                Text(
+                    text = statusMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                    enabled = !isImporting,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("import_tflite_button")
+                ) {
+                    if (isImporting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Prüfe …", maxLines = 1)
+                    } else {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(".tflite importieren", maxLines = 1)
+                    }
+                }
+
+                if (activeModel?.source == LocalModelSource.USER_IMPORTED) {
+                    OutlinedButton(
+                        onClick = {
+                            modelManager.removeImportedModel()
+                            activeModel = modelManager.getActiveModel()
+                            isError = false
+                            statusMessage = "Importiertes Modell entfernt."
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Entfernen", maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RemoteVisionSettingsCard(
+    resetVersion: Int = 0,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settingsStore = remember(context) { VisionSettingsStore(context) }
+    val visionService = remember { OpenVisionService() }
+
+    val initialConfig = remember { settingsStore.loadConfig() }
+    var remoteEnabled by remember { mutableStateOf(initialConfig.remoteEnabled) }
+    var selectedProvider by remember {
+        mutableStateOf(if (initialConfig.provider == VisionProvider.NONE) VisionProvider.OLLAMA else initialConfig.provider)
+    }
+    var endpointUrl by remember {
+        mutableStateOf(
+            if (initialConfig.provider == VisionProvider.NONE) {
+                selectedProvider.defaultEndpoint
+            } else {
+                initialConfig.endpointUrl.ifBlank { selectedProvider.defaultEndpoint }
+            }
+        )
+    }
+    var modelName by remember {
+        mutableStateOf(
+            if (initialConfig.provider == VisionProvider.NONE) {
+                selectedProvider.defaultModel
+            } else {
+                initialConfig.modelName.ifBlank { selectedProvider.defaultModel }
+            }
+        )
+    }
+    var allowLocalHttp by remember { mutableStateOf(initialConfig.allowLocalHttp) }
+    var apiKeyInput by remember { mutableStateOf("") }
+    var storedKeyProvider by remember { mutableStateOf(initialConfig.storedKeyProvider) }
+    var showApiKey by remember { mutableStateOf(false) }
+
+    var isTesting by remember { mutableStateOf(false) }
+    var feedbackText by remember { mutableStateOf<String?>(null) }
+    var feedbackIsError by remember { mutableStateOf(false) }
+
+    val hasKeyForSelected = storedKeyProvider == selectedProvider
+
+    LaunchedEffect(resetVersion) {
+        if (resetVersion > 0) {
+            val fresh = settingsStore.loadConfig()
+            remoteEnabled = fresh.remoteEnabled
+            selectedProvider = if (fresh.provider == VisionProvider.NONE) VisionProvider.OLLAMA else fresh.provider
+            endpointUrl = fresh.endpointUrl.ifBlank { selectedProvider.defaultEndpoint }
+            modelName = fresh.modelName.ifBlank { selectedProvider.defaultModel }
+            allowLocalHttp = fresh.allowLocalHttp
+            apiKeyInput = ""
+            storedKeyProvider = fresh.storedKeyProvider
+            feedbackText = null
+            feedbackIsError = false
+        }
+    }
+
+    val configurableProviders = remember {
+        VisionProvider.entries.filter { it != VisionProvider.NONE }
+    }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("remote_vision_settings_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Cloud,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Optionale offene Bilderkennung",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Ollama, OpenRouter, Mistral Pixtral oder Hugging Face",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Switch(
+                    checked = remoteEnabled,
+                    onCheckedChange = { enabled ->
+                        remoteEnabled = enabled
+                        if (!enabled) {
+                            settingsStore.saveConfig(
+                                remoteEnabled = false,
+                                provider = selectedProvider,
+                                endpointUrl = endpointUrl,
+                                modelName = modelName,
+                                allowLocalHttp = allowLocalHttp,
+                                newApiKey = null
+                            )
+                            feedbackIsError = false
+                            feedbackText = "Externe Bilderkennung deaktiviert – Fotos bleiben rein lokal."
+                        } else {
+                            val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp)
+                            val keyReady = !selectedProvider.requiresApiKey || hasKeyForSelected || apiKeyInput.isNotBlank()
+                            if (check.normalizedUrl != null && modelName.isNotBlank() && keyReady) {
+                                val savedOk = settingsStore.saveConfig(
+                                    remoteEnabled = true,
+                                    provider = selectedProvider,
+                                    endpointUrl = check.normalizedUrl,
+                                    modelName = modelName,
+                                    allowLocalHttp = allowLocalHttp,
+                                    newApiKey = apiKeyInput.takeIf { it.isNotBlank() }
+                                )
+                                endpointUrl = check.normalizedUrl
+                                if (savedOk && apiKeyInput.isNotBlank()) {
+                                    storedKeyProvider = selectedProvider
+                                    apiKeyInput = ""
+                                }
+                                if (!savedOk) {
+                                    feedbackIsError = true
+                                    feedbackText = "Der API-Schlüssel konnte nicht im Android Keystore verschlüsselt werden."
+                                } else {
+                                    feedbackIsError = false
+                                    feedbackText = "Aktiviert für ${selectedProvider.labelDe}."
+                                }
+                            } else {
+                                feedbackIsError = false
+                                feedbackText = "Bitte Anbieter, URL und ggf. API-Schlüssel prüfen und auf „Speichern“ tippen."
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("remote_vision_switch")
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Nur auf deinen Wunsch aktiv: Ein gewähltes Foto wird verkleinert (max. 1024 px) und direkt an den hier eingestellten Dienst gesendet – nicht an Google oder den Entwickler.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+
+            if (remoteEnabled) {
+                Text(
+                    text = "Anbieter wählen:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(configurableProviders) { provider ->
+                        FilterChip(
+                            selected = selectedProvider == provider,
+                            onClick = {
+                                if (selectedProvider != provider) {
+                                    selectedProvider = provider
+                                    endpointUrl = provider.defaultEndpoint
+                                    modelName = provider.defaultModel
+                                    apiKeyInput = ""
+                                    feedbackIsError = false
+                                    feedbackText = if (storedKeyProvider != null && storedKeyProvider != provider) {
+                                        "Hinweis: Der gespeicherte Schlüssel gehört zu ${storedKeyProvider?.labelDe} und wird nicht an ${provider.labelDe} gesendet."
+                                    } else {
+                                        null
+                                    }
+                                }
+                            },
+                            label = { Text(provider.labelDe) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = selectedProvider.helperHintDe,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = endpointUrl,
+                    onValueChange = { endpointUrl = it },
+                    label = { Text("Server-URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                )
+
+                OutlinedTextField(
+                    value = modelName,
+                    onValueChange = { modelName = it },
+                    label = { Text("Modellname") },
+                    placeholder = { Text(selectedProvider.defaultModel.ifBlank { "z. B. qwen2.5vl" }) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                )
+
+                if (selectedProvider.supportsLocalHttp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Lokales HTTP erlauben",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Nur für localhost, 127.0.0.1 oder 10.0.2.2 (z. B. per adb reverse).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = allowLocalHttp,
+                            onCheckedChange = { allowLocalHttp = it }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = apiKeyInput,
+                    onValueChange = { apiKeyInput = it },
+                    label = {
+                        Text(
+                            when {
+                                hasKeyForSelected -> "Neuer API-Schlüssel (für ${selectedProvider.labelDe} gespeichert)"
+                                selectedProvider.requiresApiKey -> "Eigener API-Schlüssel (erforderlich)"
+                                else -> "API-Schlüssel (optional)"
+                            }
+                        )
+                    },
+                    singleLine = true,
+                    visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
+                    trailingIcon = {
+                        IconButton(onClick = { showApiKey = !showApiKey }) {
+                            Icon(
+                                imageVector = if (showApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showApiKey) "Schlüssel verbergen" else "Schlüssel anzeigen"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                )
+
+                if (feedbackText != null) {
+                    Text(
+                        text = feedbackText.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (feedbackIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp)
+                            if (check.normalizedUrl == null) {
+                                feedbackIsError = true
+                                feedbackText = check.errorGerman ?: "Ungültige URL."
+                                return@Button
+                            }
+                            if (selectedProvider.requiresApiKey && apiKeyInput.isBlank() && !hasKeyForSelected) {
+                                feedbackIsError = true
+                                feedbackText = "Bitte einen API-Schlüssel für ${selectedProvider.labelDe} eingeben."
+                                return@Button
+                            }
+                            val savedOk = settingsStore.saveConfig(
+                                remoteEnabled = true,
+                                provider = selectedProvider,
+                                endpointUrl = check.normalizedUrl,
+                                modelName = modelName,
+                                allowLocalHttp = allowLocalHttp,
+                                newApiKey = apiKeyInput.takeIf { it.isNotBlank() }
+                            )
+                            endpointUrl = check.normalizedUrl
+                            if (!savedOk) {
+                                feedbackIsError = true
+                                feedbackText = "Der API-Schlüssel konnte nicht im Android Keystore verschlüsselt werden."
+                                return@Button
+                            }
+                            if (apiKeyInput.isNotBlank()) {
+                                storedKeyProvider = selectedProvider
+                                apiKeyInput = ""
+                            }
+                            feedbackIsError = false
+                            feedbackText = if (hasKeyForSelected || storedKeyProvider == selectedProvider) {
+                                "Einstellungen gespeichert (Schlüssel verschlüsselt im Android Keystore)."
+                            } else {
+                                "Einstellungen gespeichert."
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("save_vision_settings_button")
+                    ) {
+                        Text("Speichern", maxLines = 1)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                isTesting = true
+                                feedbackText = null
+                                val keyToUse = apiKeyInput.ifBlank { settingsStore.loadApiKeyFor(selectedProvider) }
+                                val cfg = VisionConfig(
+                                    remoteEnabled = true,
+                                    provider = selectedProvider,
+                                    endpointUrl = endpointUrl,
+                                    modelName = modelName,
+                                    allowLocalHttp = allowLocalHttp,
+                                    hasApiKey = keyToUse.isNotBlank(),
+                                    storedKeyProvider = if (keyToUse.isNotBlank()) selectedProvider else null
+                                )
+                                val testRes = visionService.testConnection(cfg, keyToUse)
+                                testRes.onSuccess { msg ->
+                                    feedbackIsError = false
+                                    feedbackText = msg
+                                }.onFailure { err ->
+                                    feedbackIsError = true
+                                    feedbackText = err.message ?: "Verbindungstest fehlgeschlagen."
+                                }
+                                isTesting = false
+                            }
+                        },
+                        enabled = !isTesting,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("test_vision_connection_button")
+                    ) {
+                        if (isTesting) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        Text("Verbindung prüfen", maxLines = 1)
+                    }
+                }
+
+                if (storedKeyProvider != null) {
+                    OutlinedButton(
+                        onClick = {
+                            settingsStore.clearApiKey()
+                            storedKeyProvider = null
+                            apiKeyInput = ""
+                            feedbackIsError = false
+                            feedbackText = "Gespeicherter API-Schlüssel wurde gelöscht."
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Schlüssel löschen (${storedKeyProvider?.labelDe})")
+                    }
+                }
+            }
+        }
+    }
+}

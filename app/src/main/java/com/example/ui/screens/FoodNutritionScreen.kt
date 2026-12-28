@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,13 +50,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
 import com.example.model.ToxicityLevel
+import com.example.ui.theme.LocalPawSemanticColors
 import com.example.ui.viewmodel.FoodNutritionViewModel
 
 @Composable
@@ -76,17 +81,17 @@ fun FoodNutritionScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("food_nutrition_screen"),
-        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp)
+        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp)
     ) {
         // Top Header
         item {
             Text(
-                text = "Giftstoff-Prüfer & Ernährung",
+                text = stringResource(R.string.food_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Sofort-Check: Was dürfen Hunde und Katzen fressen und wie viel?",
+                text = stringResource(R.string.food_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -101,13 +106,29 @@ fun FoodNutritionScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Gift- & Snack-Prüfer", fontWeight = FontWeight.SemiBold) },
+                    text = {
+                        Text(
+                            stringResource(R.string.food_tab_checker),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     icon = { Icon(Icons.Default.Fastfood, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Portions-Rechner", fontWeight = FontWeight.SemiBold) },
+                    text = {
+                        Text(
+                            stringResource(R.string.food_tab_calculator),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     icon = { Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
             }
@@ -120,7 +141,7 @@ fun FoodNutritionScreen(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Row(
@@ -130,29 +151,29 @@ fun FoodNutritionScreen(
                         Icon(
                             Icons.Default.Emergency,
                             contentDescription = null,
-                            tint = Color(0xFFC62828),
+                            tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(28.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Akuter Vergiftungs-Verdacht?",
+                                text = stringResource(R.string.food_emergency_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFC62828)
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Text(
-                                text = "Tier niemals eigenmächtig zum Erbrechen bringen! Verpackung/Reste sichern und sofort den Tierarzt anrufen.",
+                                text = stringResource(R.string.food_emergency_body),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF424242)
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Hinweis: Die Werte sind eine allgemeine Orientierung. Krankheitszustände, Gewichtszunahme/-verlust, Trächtigkeit, Kastration und das konkrete Futterkcal-Werk erfordern eine individuelle tierärztliche Anpassung.",
+                        text = stringResource(R.string.food_disclaimer),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
                     )
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -170,35 +191,36 @@ fun FoodNutritionScreen(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Löschen")
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
                             }
                         }
                     },
-                    placeholder = { Text("Zutat suchen (z.B. Schokolade, Xylit, Karotte)") },
+                    placeholder = { Text(stringResource(R.string.food_search_hint)) },
                     shape = RoundedCornerShape(14.dp),
                     singleLine = true
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     FilterChip(
                         selected = speciesFilter == null,
                         onClick = { viewModel.setSpeciesFilter(null) },
-                        label = { Text("Alle Tiere") }
+                        label = { Text(stringResource(R.string.filter_all), maxLines = 1) }
                     )
                     FilterChip(
                         selected = speciesFilter == PetSpecies.DOG,
                         onClick = { viewModel.setSpeciesFilter(PetSpecies.DOG) },
-                        label = { Text("🐕 Hund") }
+                        label = { Text(stringResource(R.string.species_dog_chip), maxLines = 1) }
                     )
                     FilterChip(
                         selected = speciesFilter == PetSpecies.CAT,
                         onClick = { viewModel.setSpeciesFilter(PetSpecies.CAT) },
-                        label = { Text("🐈 Katze") }
+                        label = { Text(stringResource(R.string.species_cat_chip), maxLines = 1) }
                     )
                 }
 
@@ -238,12 +260,12 @@ fun FoodNutritionScreen(
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Text(
-                                text = "FEDIAF Bedarfsrechner",
+                                text = stringResource(R.string.food_calc_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Wissenschaftliche Formel basierend auf dem Ruheenergiebedarf (RER = 70 × kg^0,75)",
+                                text = stringResource(R.string.food_calc_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -258,13 +280,13 @@ fun FoodNutritionScreen(
                                 FilterChip(
                                     selected = calcSpecies == PetSpecies.DOG,
                                     onClick = { viewModel.setCalcSpecies(PetSpecies.DOG) },
-                                    label = { Text("🐕 Hund") },
+                                    label = { Text(stringResource(R.string.species_dog_chip)) },
                                     modifier = Modifier.weight(1f)
                                 )
                                 FilterChip(
                                     selected = calcSpecies == PetSpecies.CAT,
                                     onClick = { viewModel.setCalcSpecies(PetSpecies.CAT) },
-                                    label = { Text("🐈 Katze") },
+                                    label = { Text(stringResource(R.string.species_cat_chip)) },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -278,12 +300,12 @@ fun FoodNutritionScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Gewicht deines Tieres:",
+                                    text = stringResource(R.string.food_calc_weight_label),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "${String.format(java.util.Locale.US, "%.1f", calcWeightKg)} kg",
+                                    text = "${String.format(java.util.Locale.GERMANY, "%.1f", calcWeightKg)} kg",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -291,22 +313,27 @@ fun FoodNutritionScreen(
                             }
 
                             Slider(
-                                value = calcWeightKg.toFloat(),
-                                onValueChange = { viewModel.setCalcWeight(it.toDouble()) },
+                                value = calcWeightKg.toFloat().coerceIn(1f, maxWeight),
+                                onValueChange = { raw ->
+                                    val snapped = kotlin.math.round(raw * 2.0) / 2.0
+                                    viewModel.setCalcWeight(snapped.coerceIn(1.0, maxWeight.toDouble()))
+                                },
                                 valueRange = 1f..maxWeight,
-                                steps = 50,
                                 modifier = Modifier.fillMaxWidth()
                             )
 
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Text(
-                                text = "Lebensphase:",
+                                text = stringResource(R.string.food_calc_lifestage),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 val stages = listOf(
                                     "Wachstum" to 1.2,
                                     "Erwachsen" to 1.0,
@@ -316,7 +343,7 @@ fun FoodNutritionScreen(
                                     FilterChip(
                                         selected = kotlin.math.abs(lifeStageFactor - factor) < 0.05,
                                         onClick = { viewModel.setLifeStageFactor(factor) },
-                                        label = { Text(label) }
+                                        label = { Text(label, maxLines = 1) }
                                     )
                                 }
                             }
@@ -325,7 +352,7 @@ fun FoodNutritionScreen(
 
                             // Activity factor
                             Text(
-                                text = "Aktivität & Lebensphase:",
+                                text = stringResource(R.string.food_calc_activity),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -382,7 +409,7 @@ fun FoodNutritionScreen(
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Text(
-                                text = "Empfohlene Tagesration:",
+                                text = stringResource(R.string.food_calc_result_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -412,18 +439,21 @@ fun FoodNutritionScreen(
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text(
-                                            text = "🥩 Nassfutter",
+                                            text = stringResource(R.string.food_wet_title),
                                             fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "~${result.wetFoodGrams} g / Tag",
+                                            text = "~${result.wetFoodGrams} g",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1
                                         )
                                         Text(
-                                            text = "bei ~90 kcal/100g",
+                                            text = stringResource(R.string.food_wet_unit),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -437,18 +467,21 @@ fun FoodNutritionScreen(
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text(
-                                            text = "🥣 Trockenfutter",
+                                            text = stringResource(R.string.food_dry_title),
                                             fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "~${result.dryFoodGrams} g / Tag",
+                                            text = "~${result.dryFoodGrams} g",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.secondary
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            maxLines = 1
                                         )
                                         Text(
-                                            text = "bei ~360 kcal/100g",
+                                            text = stringResource(R.string.food_dry_unit),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -467,16 +500,17 @@ fun FoodNutritionScreen(
 private fun FoodCard(item: ToxicFoodItem) {
     var expanded by remember { mutableStateOf(false) }
 
+    val semanticColors = LocalPawSemanticColors.current
     val levelBg = when (item.level) {
-        ToxicityLevel.TOXIC -> Color(0xFFFFEBEE)
-        ToxicityLevel.CAUTION -> Color(0xFFFFF3E0)
-        ToxicityLevel.SAFE -> Color(0xFFE8F5E9)
+        ToxicityLevel.TOXIC -> semanticColors.statusDangerContainer
+        ToxicityLevel.CAUTION -> semanticColors.statusWarningContainer
+        ToxicityLevel.SAFE -> semanticColors.statusSafeContainer
     }
 
     val levelColor = when (item.level) {
-        ToxicityLevel.TOXIC -> Color(0xFFC62828)
-        ToxicityLevel.CAUTION -> Color(0xFFE65100)
-        ToxicityLevel.SAFE -> Color(0xFF2E7D32)
+        ToxicityLevel.TOXIC -> semanticColors.statusOnDangerContainer
+        ToxicityLevel.CAUTION -> semanticColors.statusOnWarningContainer
+        ToxicityLevel.SAFE -> semanticColors.statusOnSafeContainer
     }
 
     Card(

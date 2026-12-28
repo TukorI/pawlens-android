@@ -48,17 +48,21 @@ class FoodNutritionViewModel : ViewModel() {
     }
 
     fun setCalcWeight(weight: Double) {
-        if (weight > 0) {
-            _calcWeightKg.value = weight
+        if (weight.isFinite() && weight > 0.0) {
+            _calcWeightKg.value = weight.coerceIn(0.5, 100.0)
         }
     }
 
     fun setCalcActivity(factor: Double) {
-        _calcActivityFactor.value = factor
+        if (factor.isFinite()) {
+            _calcActivityFactor.value = factor.coerceIn(1.0, 2.4)
+        }
     }
 
     fun setLifeStageFactor(factor: Double) {
-        _lifeStageFactor.value = factor.coerceIn(0.8, 1.2)
+        if (factor.isFinite()) {
+            _lifeStageFactor.value = factor.coerceIn(0.8, 1.2)
+        }
     }
 
     fun getFilteredFoodItems(): List<ToxicFoodItem> {

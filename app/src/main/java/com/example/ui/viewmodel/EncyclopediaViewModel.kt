@@ -12,6 +12,7 @@ import com.example.data.network.OpenSearchResult
 import com.example.data.network.OpenSearchService
 import com.example.data.privacy.PrivacyPreferences
 import com.example.model.PetSpecies
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,11 +53,17 @@ class EncyclopediaViewModel(
     private val _isSearchingLive = MutableStateFlow(false)
     val isSearchingLive: StateFlow<Boolean> = _isSearchingLive.asStateFlow()
 
+    private val _liveSearchNoResult = MutableStateFlow(false)
+    val liveSearchNoResult: StateFlow<Boolean> = _liveSearchNoResult.asStateFlow()
+
+    private val _isLiveSearchEnabled = MutableStateFlow(privacyPreferences.liveSearchEnabled)
+    val isLiveSearchEnabled: StateFlow<Boolean> = _isLiveSearchEnabled.asStateFlow()
+
     private val _qaMessages = MutableStateFlow<List<QaMessage>>(
         listOf(
             QaMessage(
                 sender = "AI",
-                text = "Hallo! Ich bin dein PawLens Tier-Ratgeber mit freier Wissens-Anbindung (DuckDuckGo & Wikipedia). Du kannst mich alles über Rassen, Verhaltensweisen, Gesundheit oder Ernährung fragen."
+                text = "Hallo! Ich beantworte Fragen zu Hunden und Katzen – offline aus der App und auf Wunsch zusätzlich über Wikipedia und DuckDuckGo."
             )
         )
     )
@@ -64,6 +71,20 @@ class EncyclopediaViewModel(
 
     private val _isAnswering = MutableStateFlow(false)
     val isAnswering: StateFlow<Boolean> = _isAnswering.asStateFlow()
+
+    private var liveSearchJob: Job? = null
+
+    fun refreshPrivacySettings() {
+        val enabled = privacyPreferences.liveSearchEnabled
+        _isLiveSearchEnabled.value = enabled
+        if (!enabled) {
+            liveSearchJob?.cancel()
+            liveSearchJob = null
+            _liveSearchResult.value = null
+            _liveSearchNoResult.value = false
+            _isSearchingLive.value = false
+        }
+    }
 
     fun setSearchQuery(q: String) {
         _searchQuery.value = q
@@ -82,9 +103,14 @@ class EncyclopediaViewModel(
     }
 
     fun selectBreed(breed: BreedInfo?) {
+        liveSearchJob?.cancel()
+        liveSearchJob = null
+        _isSearchingLive.value = false
         _selectedBreed.value = breed
-        if (breed != null) {
-            // Automatically fetch live Wikipedia summary if connected
+        _liveSearchResult.value = null
+        _liveSearchNoResult.value = false
+        refreshPrivacySettings()
+        if (breed != null && _isLiveSearchEnabled.value) {
             performLiveSearch(breed.wikipediaTitle)
         }
     }
@@ -99,16 +125,20 @@ class EncyclopediaViewModel(
 
     fun performLiveSearch(query: String) {
         if (query.isBlank()) return
-        if (!privacyPreferences.liveSearchEnabled) {
+        refreshPrivacySettings()
+        if (!_isLiveSearchEnabled.value) {
             _liveSearchResult.value = null
             _isSearchingLive.value = false
             return
         }
-        viewModelScope.launch {
+        liveSearchJob?.cancel()
+        liveSearchJob = viewModelScope.launch {
             _isSearchingLive.value = true
+            _liveSearchNoResult.value = false
             try {
                 val res = openSearchService.searchLiveInfo(query)
                 _liveSearchResult.value = res
+                _liveSearchNoResult.value = res == null
             } finally {
                 _isSearchingLive.value = false
             }
@@ -117,13 +147,14 @@ class EncyclopediaViewModel(
 
     fun askQuestion(query: String) {
         if (query.isBlank()) return
+        refreshPrivacySettings()
         val userMsg = QaMessage(sender = "USER", text = query)
         _qaMessages.value = _qaMessages.value + userMsg
 
         viewModelScope.launch {
             _isAnswering.value = true
             try {
-                val liveResult = if (privacyPreferences.liveSearchEnabled) {
+                val liveResult = if (_isLiveSearchEnabled.value) {
                     openSearchService.searchDuckDuckGo(query) ?: openSearchService.searchWikipedia(query)
                 } else {
                     null
@@ -135,7 +166,7 @@ class EncyclopediaViewModel(
                 )
 
                 val combinedText = if (liveResult != null && liveResult.summaryGerman.isNotBlank()) {
-                    "$localAnswer\n\n🌐 Freies Webwissen (${liveResult.sourceName}):\n\"${liveResult.summaryGerman}\""
+                    "$localAnswer\n\nFreies Webwissen (${liveResult.sourceName}):\n„${liveResult.summaryGerman}“"
                 } else {
                     localAnswer
                 }

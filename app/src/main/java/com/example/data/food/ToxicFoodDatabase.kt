@@ -42,7 +42,7 @@ object ToxicFoodDatabase {
             level = ToxicityLevel.TOXIC,
             toxicAgent = "Lilien-Toxine (wasserlöslich)",
             symptoms = "Speicheln, Erbrechen, Fressunlust, irreversible Nierenzerstörung innerhalb von 36 Stunden.",
-            emergencyAdvice = "HÖCHSTE NOTSTUFE FÜR KATZEN: Selbst das Ablecken von Blütenstaub vom Fell oder Trinken aus der Blumenurne führt oft zum Tod. Katze sofort in die Tierklinik bringen!"
+            emergencyAdvice = "HÖCHSTE NOTSTUFE FÜR KATZEN: Selbst das Ablecken von Blütenstaub vom Fell oder Trinken aus der Blumenvase führt oft zum Tod. Katze sofort in die Tierklinik bringen!"
         ),
         ToxicFoodItem(
             id = "zwiebeln",
@@ -97,6 +97,60 @@ object ToxicFoodDatabase {
             toxicAgent = "Aujeszky-Virus (Pseudowut)",
             symptoms = "Tobsucht, extremer Juckreiz, Lähmungen. Für Hunde und Katzen verläuft die Infektion ausnahmslos tödlich innerhalb von 48h.",
             emergencyAdvice = "Niemals rohes Schweine- oder Wildschweinfleisch füttern! Gekocht ist es unbedenklich."
+        ),
+        ToxicFoodItem(
+            id = "ibuprofen_paracetamol",
+            nameGerman = "Ibuprofen & Paracetamol (Medikamente)",
+            appliesTo = null,
+            level = ToxicityLevel.TOXIC,
+            toxicAgent = "Human-Schmerzmittel (NSAR / Paracetamol)",
+            symptoms = "Erbrechen, Magengeschwüre, Nierenversagen, schwere Leberschäden; bei Katzen zerstört Paracetamol die roten Blutkörperchen bereits in kleinsten Mengen.",
+            emergencyAdvice = "NOTFALL: Niemals menschliche Schmerzmittel verabreichen! Bei versehentlicher Aufnahme sofort Packung sichern und Tierklinik anrufen."
+        ),
+        ToxicFoodItem(
+            id = "koffein",
+            nameGerman = "Kaffee, Tee & Energy Drinks",
+            appliesTo = null,
+            level = ToxicityLevel.TOXIC,
+            toxicAgent = "Koffein & Theophyllin",
+            symptoms = "Unruhe, starkes Hecheln, Herzrasen, Zittern, Krampfanfälle, Herzrhythmusstörungen.",
+            emergencyAdvice = "Schon geringe Mengen Kaffeesatz oder Energy Drinks können gefährlich sein. Umgehend Tierarzt kontaktieren."
+        ),
+        ToxicFoodItem(
+            id = "zimmerpflanzen_araceae",
+            nameGerman = "Monstera, Dieffenbachia & Philodendron",
+            appliesTo = null,
+            level = ToxicityLevel.TOXIC,
+            toxicAgent = "Unlösliche Calciumoxalat-Kristalle",
+            symptoms = "Starkes Brennen und Schwellung im Maul, Speicheln, Schluckbeschwerden, Erbrechen, Atemnot bei starker Schwellung.",
+            emergencyAdvice = "Giftige Zimmerpflanzen außerhalb der Reichweite aufstellen. Bei Symptomen sofort Tierarzt anrufen."
+        ),
+        ToxicFoodItem(
+            id = "weihnachtsstern",
+            nameGerman = "Weihnachtsstern (Poinsettia)",
+            appliesTo = null,
+            level = ToxicityLevel.CAUTION,
+            toxicAgent = "Reizender Milchsaft (Diterpenester)",
+            symptoms = "Schleimhautreizung, Speicheln, Erbrechen, selten Durchfall.",
+            emergencyAdvice = "Meist milder als oft befürchtet, aber besonders für Katzen und kleine Hunde unangenehm – Kontakt vermeiden und bei Beschwerden Tierarzt fragen."
+        ),
+        ToxicFoodItem(
+            id = "kartoffeln_roh",
+            nameGerman = "Rohe Kartoffeln & grüne Tomaten",
+            appliesTo = null,
+            level = ToxicityLevel.TOXIC,
+            toxicAgent = "Solanin (Nachtschattengift)",
+            symptoms = "Erbrechen, Durchfall, Apathie, Koordinationsstörungen, verlangsamter Puls.",
+            emergencyAdvice = "Grüne Stellen, Triebe, Schalen und rohes Kochwasser meiden. Gut gekochte Kartoffeln ohne Salz sind hingegen meist verträglich."
+        ),
+        ToxicFoodItem(
+            id = "steinobstkerne",
+            nameGerman = "Kirsch-, Pfirsich- & Pflaumenkerne",
+            appliesTo = null,
+            level = ToxicityLevel.TOXIC,
+            toxicAgent = "Amygdalin (Blausäure) & Darmverschlussgefahr",
+            symptoms = "Zerkaute Kerne setzen Blausäure frei (Atemnot, Krämpfe); verschluckte Kerne können einen Darmverschluss auslösen.",
+            emergencyAdvice = "Kerne immer restlos entfernen. Bei Verschlucken größerer Kerne Tierarzt konsultieren."
         ),
         ToxicFoodItem(
             id = "milch",

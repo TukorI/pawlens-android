@@ -1,3 +1,181 @@
 <resources>
     <string name="app_name">PawLens</string>
+    <string name="nav_scanner">Deutung</string>
+    <string name="nav_food">Futter</string>
+    <string name="nav_profile">Tierpass</string>
+    <string name="nav_encyclopedia">Lexikon</string>
+    <string name="nav_settings">Privat</string>
+
+    <string name="reminder_channel_name">PawLens Erinnerungen</string>
+    <string name="reminder_channel_desc">Lokale Erinnerungen für Impfungen, Wurmkuren und Tierarzttermine</string>
+    <string name="reminder_notification_title">Erinnerung für %1$s</string>
+    <string name="reminder_notification_text">%1$s ist bald fällig.</string>
+    <string name="reminder_default_pet">Dein Tier</string>
+    <string name="reminder_default_title">Gesundheitstermin</string>
+
+    <string name="support_url">https://buymeacoffee.com/tukori</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_saved">Gespeichert!</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="action_ok">OK</string>
+    <string name="action_add">Hinzufügen</string>
+    <string name="action_apply">Übernehmen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_remove">Entfernen</string>
+    <string name="action_search">Suchen</string>
+    <string name="action_clear">Löschen</string>
+    <string name="action_send">Senden</string>
+    <string name="action_new">Neu</string>
+    <string name="action_export">Exportieren</string>
+    <string name="action_import">Importieren</string>
+
+    <string name="error_no_browser">Es konnte kein Browser zum Öffnen des Links gefunden werden.</string>
+    <string name="error_no_dialer">Es konnte keine Telefon-App zum Anrufen gefunden werden.</string>
+
+    <!-- Species & Common Labels -->
+    <string name="species_dog_chip">🐕 Hund</string>
+    <string name="species_cat_chip">🐈 Katze</string>
+    <string name="species_dogs_chip">🐕 Hunde</string>
+    <string name="species_cats_chip">🐈 Katzen</string>
+    <string name="filter_all">Alle</string>
+    <string name="pet_avatar_cd">Tierfoto</string>
+
+    <!-- Scanner Screen & Hero Banner -->
+    <string name="scanner_title">Verhaltensdeutung</string>
+    <string name="scanner_subtitle">Ordne Mimik, Stress und Stimmung deines Tieres ruhig und nachvollziehbar ein.</string>
+    <string name="scanner_profile_optional_label">Profil wählen (optional):</string>
+    <string name="scanner_to_tierpass">Zum Tierpass</string>
+    <string name="scanner_no_profile">Ohne Profil</string>
+    <string name="scanner_pick_breed">Rasse wählen</string>
+    <string name="scanner_tab_features">Merkmale</string>
+    <string name="scanner_tab_photo">Foto &amp; Text</string>
+    <string name="scanner_analyzing">Wird analysiert…</string>
+    <string name="scanner_analyze_behavior">Verhalten einschätzen</string>
+    <string name="scanner_local_device_note">Lokal auf deinem Gerät</string>
+    <string name="scanner_recommended_actions">Empfohlene Reaktionen:</string>
+    <string name="scanner_avoid_actions">Unbedingt vermeiden:</string>
+    <string name="scanner_breed_picker_title">Rasse auswählen</string>
+    <string name="scanner_breed_picker_subtitle">Wähle die Rasse deines Tieres für passende Hinweise zu seiner Körpersprache.</string>
+    <string name="scanner_breed_picker_hint">Rasse suchen (z. B. Cockapoo, Pudel, BKH …)</string>
+    <string name="scanner_photo_pick_title">Foto lokal auswählen</string>
+    <string name="scanner_photo_pick_subtitle">Ohne Galerie-Zugriff – nur das gewählte Foto wird geöffnet.</string>
+    <string name="scanner_photo_pick_btn">Foto auswählen</string>
+    <string name="scanner_photo_change_btn">Anderes Foto</string>
+    <string name="scanner_typical_situations">Oder wähle eine typische Situation:</string>
+    <string name="scanner_describe_situation">Beschreibe die Situation</string>
+    <string name="scanner_describe_placeholder">z. B. Hund duckt sich, zieht die Rute ein und gähnt</string>
+    <string name="scanner_history_title">Gespeicherte Einschätzungen</string>
+    <string name="scanner_history_empty">Noch keine Einträge gespeichert.\nStarte eine Einschätzung und tippe auf „Speichern“.</string>
+
+    <string name="hero_change_cd">Titelbild ändern</string>
+    <string name="hero_history_cd">Verlauf öffnen</string>
+    <string name="hero_picker_title">Titelbild wählen</string>
+    <string name="hero_picker_subtitle">Wähle ein dynamisches Motiv, ein Foto von Hund oder Katze oder dein eigenes Tierfoto.</string>
+    <string name="hero_dismiss_cd">Hinweis schließen</string>
+    <string name="hero_selected_cd">Ausgewählt</string>
+    <string name="hero_mode_dynamic_title">Dynamisch (Empfohlen)</string>
+    <string name="hero_mode_dynamic_desc">Zeigt automatisch das Tierfoto deines gewählten Profils oder wechselt passend zwischen Hund &amp; Katze.</string>
+    <string name="hero_section_presets">Feste Tiermotive</string>
+    <string name="hero_preset_dog_cat">Hund &amp; Katze</string>
+    <string name="hero_preset_dog">Hund</string>
+    <string name="hero_preset_cat">Katze</string>
+    <string name="hero_section_own_photo">Eigenes Foto (bleibt lokal auf dem Gerät)</string>
+    <string name="hero_custom_title">Eigenes Titelbild</string>
+    <string name="hero_custom_active">Aktiv ausgewählt</string>
+    <string name="hero_custom_tap">Tippen zum Aktivieren</string>
+    <string name="hero_custom_delete_cd">Eigenes Titelbild entfernen</string>
+    <string name="hero_pick_other">Anderes eigenes Foto wählen</string>
+    <string name="hero_pick_gallery">Eigenes Foto aus Galerie wählen</string>
+
+    <!-- Food & Nutrition Screen -->
+    <string name="food_title">Ernährung &amp; Giftstoffe</string>
+    <string name="food_subtitle">Schnell prüfen, was Hunde und Katzen fressen dürfen und wie viel sie brauchen.</string>
+    <string name="food_tab_checker">Gift-Prüfer</string>
+    <string name="food_tab_calculator">Futterrechner</string>
+    <string name="food_emergency_title">Verdacht auf Vergiftung?</string>
+    <string name="food_emergency_body">Das Tier niemals selbst zum Erbrechen bringen. Verpackung oder Reste sichern und sofort eine Tierarztpraxis anrufen.</string>
+    <string name="food_disclaimer">Hinweis: Alle Angaben dienen nur der Orientierung und ersetzen keine tierärztliche Beratung.</string>
+    <string name="food_search_hint">Zutat suchen (z.B. Schokolade, Xylit, Karotte)</string>
+    <string name="food_calc_title">Tagesbedarf berechnen</string>
+    <string name="food_calc_subtitle">Orientiert an der FEDIAF-Formel (Ruhebedarf = 70 × kg^0,75). Bei Krankheit oder Übergewicht bitte tierärztlich anpassen.</string>
+    <string name="food_calc_weight_label">Gewicht deines Tieres:</string>
+    <string name="food_calc_lifestage">Lebensphase:</string>
+    <string name="food_calc_activity">Aktivitätsniveau:</string>
+    <string name="food_calc_result_title">Empfohlene Tagesration:</string>
+    <string name="food_wet_title">🥩 Nassfutter</string>
+    <string name="food_wet_unit">pro Tag (~90 kcal/100g)</string>
+    <string name="food_dry_title">🥣 Trockenfutter</string>
+    <string name="food_dry_unit">pro Tag (~360 kcal/100g)</string>
+
+    <!-- Profile & Health Screen -->
+    <string name="profile_subtitle">Impfungen, Erinnerungen und Gewicht</string>
+    <string name="profile_empty_hint">Noch kein Tierprofil angelegt. Tippe oben auf „Neu“, um deinen ersten Tierpass zu erstellen.</string>
+    <string name="profile_add_entry_cd">Eintrag hinzufügen</string>
+    <string name="profile_change_photo_cd">Tierfoto ändern</string>
+    <string name="profile_edit_cd">Profil bearbeiten</string>
+    <string name="profile_delete_cd">Profil löschen</string>
+    <string name="profile_weight_label">Gewicht</string>
+    <string name="profile_birth_year_label">Geburtsjahr</string>
+    <string name="profile_chip_label">Chip-Nr.</string>
+    <string name="profile_chip_empty">Keine hinterlegt</string>
+    <string name="profile_open_in_scanner">Im Scanner nutzen</string>
+    <string name="profile_photo_change">Foto ändern</string>
+    <string name="profile_photo_pick">Foto wählen</string>
+    <string name="profile_photo_remove">Foto entfernen</string>
+    <string name="profile_export_pdf">Als PDF-Tierpass speichern</string>
+    <string name="profile_entries_empty">Noch keine Einträge für dieses Tier.\nTippe unten auf „+“, um eine Impfung, Wurmkur oder ein Gewicht zu erfassen.</string>
+    <string name="profile_delete_confirm_body">Das Tierprofil und alle zugehörigen Gesundheitseinträge werden unwiderruflich gelöscht.</string>
+    <string name="profile_upcoming_reminders">Anstehende Termine</string>
+    <string name="vet_card_title">Tierarzt &amp; Notfallkontakt</string>
+    <string name="vet_card_empty">Hinterlege hier Praxisname und Notfallnummer, damit sie im Ernstfall sofort griffbereit sind.</string>
+    <string name="vet_dialog_title">Tierarztkontakt bearbeiten</string>
+
+    <!-- Encyclopedia Screen -->
+    <string name="encyclopedia_title">Wissen &amp; Rassen</string>
+    <string name="encyclopedia_subtitle">Körpersprache, Rassenlexikon und optionale freie Online-Suche</string>
+    <string name="encyclopedia_tab_signals">Signale</string>
+    <string name="encyclopedia_tab_breeds">Rassen</string>
+    <string name="encyclopedia_tab_guide">Ratgeber</string>
+    <string name="encyclopedia_back_overview">Zurück zur Übersicht</string>
+    <string name="encyclopedia_back_breeds">Zurück zu allen Rassen</string>
+    <string name="encyclopedia_search_articles_hint">Artikel suchen (z.B. Schnurren, Gähnen...)</string>
+    <string name="encyclopedia_search_breeds_hint">Rasse suchen (z.B. Retriever, Schäferhund, BKH...)</string>
+    <string name="encyclopedia_wiki_title">Freie Online-Recherche (Wikipedia)</string>
+    <string name="encyclopedia_wiki_disabled">Die Online-Suche ist aus Datenschutzgründen deaktiviert. Du kannst sie im Bereich „Privat“ bei Bedarf einschalten.</string>
+    <string name="encyclopedia_wiki_fetch">Wikipedia-Auszug abrufen</string>
+    <string name="encyclopedia_live_search_title">Freie Online-Suche (Wikipedia &amp; DuckDuckGo)</string>
+    <string name="encyclopedia_live_search_subtitle">Schlage Begriffe oder Krankheiten frei und ohne Google nach.</string>
+    <string name="encyclopedia_live_search_disabled_notice">Hinweis: Die Live-Suche ist derzeit deaktiviert. Schalte sie unter „Privat“ ein, um Wikipedia und DuckDuckGo abzufragen.</string>
+    <string name="encyclopedia_live_search_placeholder">Begriff (z. B. Giardien, Zeckenschutz)</string>
+    <string name="encyclopedia_live_search_loading">Lade freies Wissen…</string>
+    <string name="encyclopedia_live_search_no_result">Kein passender Eintrag gefunden oder keine Verbindung.</string>
+    <string name="encyclopedia_qa_title">Frage an den Ratgeber</string>
+    <string name="encyclopedia_qa_loading">PawLens durchsucht lokales &amp; freies Webwissen…</string>
+    <string name="encyclopedia_qa_placeholder">Frage eingeben…</string>
+
+    <!-- Settings & Privacy Screen -->
+    <string name="settings_title">Datenschutz &amp; Support</string>
+    <string name="settings_subtitle">Werbefrei, lokal gespeichert und ohne Tracking</string>
+    <string name="settings_support_title">Unterstütze dieses Projekt</string>
+    <string name="settings_support_meta">Entwickelt von tukori • 100% Werbefrei &amp; Open Source</string>
+    <string name="settings_support_body">PawLens ist unabhängig, trackt keine Nutzer und verzichtet komplett auf Werbung. Wenn dir die App gefällt, kannst du die Weiterentwicklung mit einem virtuellen Kaffee unterstützen!</string>
+    <string name="settings_support_button">Buy Me a Coffee (tukori)</string>
+    <string name="settings_privacy_title">Datenschutz-Garantie</string>
+    <string name="settings_privacy_subtitle">Ohne Werbung und ohne Tracking</string>
+    <string name="settings_open_search_title">Freie Wissenssuche &amp; Foto-Status</string>
+    <string name="settings_open_search_body">Im Bereich „Lexikon“ kannst du Informationen über DuckDuckGo und die deutsche Wikipedia abrufen – frei und unabhängig von Google. Diese Dienste verarbeiten jedoch nur Text. Für Fotos kannst du direkt hier unten ein lokales .tflite-Modell importieren oder optional einen offenen Bilddienst aktivieren.</string>
+    <string name="settings_live_search_title">Live-Wissenssuche</string>
+    <string name="settings_live_search_desc">Erlaubt Wikipedia- und DuckDuckGo-Anfragen. Standardmäßig deaktiviert.</string>
+    <string name="settings_theme_title">Erscheinungsbild</string>
+    <string name="settings_theme_desc">Wähle zwischen automatischem Systemdesign, hellem Modus oder dunklem Modus.</string>
+    <string name="settings_backup_title">Lokales Backup (JSON)</string>
+    <string name="settings_backup_desc">Da Cloud-Backups deaktiviert sind, kannst du Profile, Gesundheitseinträge, Tierarztkontakt und gespeicherte Verhaltensscans lokal sichern und beim Gerätewechsel wieder einlesen. Hinweis: Die JSON-Datei enthält bewusst nur Text- und Termin-Daten – lokale Tierfotos, Titelbilder und API-Schlüssel bleiben privat auf dem Gerät.</string>
+    <string name="settings_delete_title">Lokale Daten löschen</string>
+    <string name="settings_delete_desc">Entfernt alle Tierprofile, Gesundheitsdaten und Verhaltensscans unwiderruflich von diesem Gerät.</string>
+    <string name="settings_delete_button">Alle Daten löschen</string>
+    <string name="settings_delete_dialog_title">Alle lokalen Daten löschen?</string>
+    <string name="settings_delete_dialog_body">Tierprofile, Gesundheitseinträge, ausgewählte Fotos und gespeicherte Einschätzungen werden endgültig entfernt.</string>
+    <string name="settings_delete_confirm">Endgültig löschen</string>
 </resources>

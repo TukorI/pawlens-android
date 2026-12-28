@@ -1,26 +1,46 @@
 package com.example.ui.viewmodel
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.LocalModelManager
+import com.example.data.ai.VisionSettingsStore
+import com.example.data.backup.DataBackupManager
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppThemeMode
+import com.example.data.privacy.HeroBannerStore
+import com.example.data.privacy.PetPhotoStore
+import com.example.data.privacy.PrivacyPreferences
+import com.example.data.privacy.ThemePreferenceStore
+import com.example.data.privacy.VetContact
+import com.example.data.privacy.VetContactStore
+import com.example.data.reminders.HealthReminderScheduler
 import com.example.data.repository.PetRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetProfileViewModel(
     private val petRepository: PetRepository,
     private val context: Context
 ) : ViewModel() {
+
+    private val vetStore = VetContactStore(context)
+    private val petPhotoStore = PetPhotoStore(context)
+    private val themeStore = ThemePreferenceStore(context)
+    private val backupManager = DataBackupManager(context, petRepository)
 
     val profiles: StateFlow<List<PetProfileEntity>> = petRepository.allProfiles
         .stateIn(
@@ -46,8 +66,77 @@ class PetProfileViewModel(
             initialValue = emptyList()
         )
 
+    private val _vetContact = MutableStateFlow(vetStore.load())
+    val vetContact: StateFlow<VetContact> = _vetContact.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(themeStore.themeMode)
+    val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
+
+    private val _dataResetCount = MutableStateFlow(0)
+    val dataResetCount: StateFlow<Int> = _dataResetCount.asStateFlow()
+
+    fun setThemeMode(mode: AppThemeMode) {
+        themeStore.themeMode = mode
+        _themeMode.value = mode
+    }
+
+    private val _photoVersion = MutableStateFlow(0)
+    val photoVersion: StateFlow<Int> = _photoVersion.asStateFlow()
+
+    private val _operationMessage = MutableStateFlow<String?>(null)
+    val operationMessage: StateFlow<String?> = _operationMessage.asStateFlow()
+
+    private val _operationIsError = MutableStateFlow(false)
+    val operationIsError: StateFlow<Boolean> = _operationIsError.asStateFlow()
+
+    private val _backupMessage = MutableStateFlow<String?>(null)
+    val backupMessage: StateFlow<String?> = _backupMessage.asStateFlow()
+
+    private val _backupIsError = MutableStateFlow(false)
+    val backupIsError: StateFlow<Boolean> = _backupIsError.asStateFlow()
+
+    fun clearOperationMessage() {
+        _operationMessage.value = null
+    }
+
+    fun clearBackupMessage() {
+        _backupMessage.value = null
+    }
+
     fun selectPet(pet: PetProfileEntity) {
         _selectedPet.value = pet
+    }
+
+    fun saveVetContact(contact: VetContact) {
+        vetStore.save(contact)
+        _vetContact.value = vetStore.load()
+        _operationIsError.value = false
+        _operationMessage.value = "Tierarztkontakt gespeichert."
+    }
+
+    fun savePetPhoto(petId: Long, sourceUri: Uri) {
+        viewModelScope.launch {
+            val result = petPhotoStore.savePhoto(petId, sourceUri)
+            result.onSuccess {
+                _photoVersion.value += 1
+                _operationIsError.value = false
+                _operationMessage.value = "Tierfoto lokal gespeichert."
+            }.onFailure { err ->
+                _operationIsError.value = true
+                _operationMessage.value = err.message ?: "Das Tierfoto konnte nicht gespeichert werden."
+            }
+        }
+    }
+
+    fun removePetPhoto(petId: Long) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                petPhotoStore.deletePhoto(petId)
+            }
+            _photoVersion.value += 1
+            _operationIsError.value = false
+            _operationMessage.value = "Tierfoto entfernt."
+        }
     }
 
     fun saveProfile(profile: PetProfileEntity) {
@@ -64,7 +153,13 @@ class PetProfileViewModel(
 
     fun deleteProfile(profile: PetProfileEntity) {
         viewModelScope.launch {
+            val petEntries = petRepository.getHealthEntries(profile.id).first()
+            petEntries.forEach { HealthReminderScheduler.cancelReminder(context, it.id) }
+            withContext(Dispatchers.IO) {
+                petPhotoStore.deletePhoto(profile.id)
+            }
             petRepository.deleteProfile(profile)
+            _photoVersion.value += 1
             if (_selectedPet.value?.id == profile.id) {
                 _selectedPet.value = null
             }
@@ -73,21 +168,109 @@ class PetProfileViewModel(
 
     fun addHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
-            petRepository.saveHealthEntry(entry)
+            val newId = petRepository.saveHealthEntry(entry)
+            val petName = _selectedPet.value?.name ?: "Dein Tier"
+            if (entry.nextDueDate != null) {
+                HealthReminderScheduler.scheduleReminder(
+                    context = context,
+                    entryId = newId,
+                    petName = petName,
+                    title = entry.title,
+                    dueDateMillis = entry.nextDueDate
+                )
+            }
+        }
+    }
+
+    fun updateHealthEntry(entry: HealthEntryEntity) {
+        viewModelScope.launch {
+            petRepository.updateHealthEntry(entry)
+            HealthReminderScheduler.cancelReminder(context, entry.id)
+            val petName = _selectedPet.value?.name ?: "Dein Tier"
+            if (entry.nextDueDate != null) {
+                HealthReminderScheduler.scheduleReminder(
+                    context = context,
+                    entryId = entry.id,
+                    petName = petName,
+                    title = entry.title,
+                    dueDateMillis = entry.nextDueDate
+                )
+            }
         }
     }
 
     fun deleteHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
+            HealthReminderScheduler.cancelReminder(context, entry.id)
             petRepository.deleteHealthEntry(entry)
+        }
+    }
+
+    fun exportJsonBackup(targetUri: Uri) {
+        viewModelScope.launch {
+            val result = backupManager.exportJsonBackup(targetUri)
+            result.onSuccess { summary ->
+                _backupIsError.value = false
+                _backupMessage.value = "Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans)."
+            }.onFailure { err ->
+                _backupIsError.value = true
+                _backupMessage.value = err.message ?: "Backup konnte nicht exportiert werden."
+            }
+        }
+    }
+
+    fun importJsonBackup(sourceUri: Uri) {
+        viewModelScope.launch {
+            val result = backupManager.importJsonBackup(sourceUri)
+            result.onSuccess { summary ->
+                _vetContact.value = vetStore.load()
+                _backupIsError.value = false
+                _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans)."
+            }.onFailure { err ->
+                _backupIsError.value = true
+                _backupMessage.value = err.message ?: "Backup konnte nicht importiert werden."
+            }
+        }
+    }
+
+    fun exportPetPassportPdf(targetUri: Uri) {
+        val pet = _selectedPet.value ?: return
+        viewModelScope.launch {
+            val freshEntries = petRepository.getHealthEntries(pet.id).first()
+            val result = backupManager.exportPetPassportPdf(targetUri, pet, freshEntries)
+            result.onSuccess {
+                _operationIsError.value = false
+                _operationMessage.value = "PDF-Tierpass für „${pet.name}“ gespeichert."
+            }.onFailure { err ->
+                _operationIsError.value = true
+                _operationMessage.value = err.message ?: "PDF konnte nicht erstellt werden."
+            }
         }
     }
 
     fun clearAllPersonalData() {
         viewModelScope.launch {
+            val allEntries = petRepository.getAllEntriesOnce()
+            allEntries.forEach { HealthReminderScheduler.cancelReminder(context, it.id) }
             petRepository.clearAllPersonalData()
-            context.filesDir.resolve("photo_scans").deleteRecursively()
+            withContext(Dispatchers.IO) {
+                context.filesDir.resolve("photo_scans").deleteRecursively()
+                petPhotoStore.clearAll()
+                HeroBannerStore(context).clearAll()
+                LocalModelManager(context).removeImportedModel()
+                VisionSettingsStore(context).clearAll()
+                PrivacyPreferences(context).liveSearchEnabled = false
+                themeStore.clear()
+                vetStore.clear()
+            }
+            _vetContact.value = VetContact()
+            _themeMode.value = AppThemeMode.SYSTEM
             _selectedPet.value = null
+            _photoVersion.value += 1
+            _operationMessage.value = null
+            _backupIsError.value = false
+            _backupMessage.value = "Alle lokalen Daten wurden gelöscht."
+            _dataResetCount.value += 1
         }
     }
 }

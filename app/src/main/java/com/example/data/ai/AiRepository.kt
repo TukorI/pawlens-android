@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.example.data.network.OpenVisionService
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.BodyPosture
 import com.example.model.EarPosture
@@ -18,6 +19,23 @@ import org.tensorflow.lite.support.image.TensorImage
 import org.tensorflow.lite.task.vision.classifier.ImageClassifier
 import java.io.IOException
 
+data class VisionStatus(
+    val isLocalModelReady: Boolean = false,
+    val localModelName: String? = null,
+    val isRemoteVisionReady: Boolean = false,
+    val remoteProviderLabel: String? = null
+) {
+    val hasAnyVisionEngine: Boolean
+        get() = isLocalModelReady || isRemoteVisionReady
+
+    val shortBadgeDe: String
+        get() = when {
+            isRemoteVisionReady -> "Externe Bilderkennung aktiv: ${remoteProviderLabel.orEmpty()}"
+            isLocalModelReady -> "Lokales Bildmodell aktiv: ${localModelName.orEmpty()}"
+            else -> "Kein Bildmodell aktiv"
+        }
+}
+
 interface AiRepository {
     suspend fun analyzePetBehavior(observation: PostureObservation): BehaviorAnalysisResult
     suspend fun analyzePhoto(
@@ -26,34 +44,67 @@ interface AiRepository {
         imageUri: Uri? = null
     ): BehaviorAnalysisResult
     suspend fun askPetAdvice(species: PetSpecies, query: String): String
+    fun isLocalVisionModelAvailable(): Boolean = false
+    fun getVisionStatus(): VisionStatus = VisionStatus()
     fun close()
 }
 
 class LocalEthologyAiRepository(
-    private val context: Context? = null
+    private val context: Context? = null,
+    private val openVisionService: OpenVisionService = OpenVisionService()
 ) : AiRepository {
+
+    companion object {
+        const val LOCAL_MODEL_ASSET_NAME = "efficientnet_lite0_fp32.tflite"
+        const val LOCAL_MODEL_ASSET_PATH = "models/$LOCAL_MODEL_ASSET_NAME"
+    }
 
     private data class ImageLabel(
         val label: String,
         val score: Float
     )
 
+    private val localModelManager: LocalModelManager? = context?.let { LocalModelManager(it) }
+    private val visionSettingsStore: VisionSettingsStore? = context?.let { VisionSettingsStore(it) }
     private var imageClassifier: ImageClassifier? = null
+    private var loadedModelKey: String? = null
 
-    private fun getImageClassifier(appContext: Context): ImageClassifier {
-        return imageClassifier ?: ImageClassifier.createFromFileAndOptions(
-            appContext,
-            "models/efficientnet_lite0_fp32.tflite",
-            ImageClassifier.ImageClassifierOptions.builder()
-                .setMaxResults(5)
-                .setScoreThreshold(0.05f)
-                .build()
-        ).also { imageClassifier = it }
+    override fun isLocalVisionModelAvailable(): Boolean {
+        return localModelManager?.isAnyLocalModelAvailable() == true
+    }
+
+    override fun getVisionStatus(): VisionStatus {
+        val localInfo = localModelManager?.getActiveModel()
+        val remoteConfig = visionSettingsStore?.loadConfig()
+        val remoteReady = remoteConfig?.isReadyForRemoteAnalysis == true
+        return VisionStatus(
+            isLocalModelReady = localInfo != null,
+            localModelName = localInfo?.displayName,
+            isRemoteVisionReady = remoteReady,
+            remoteProviderLabel = if (remoteReady) remoteConfig?.provider?.labelDe else null
+        )
+    }
+
+    private fun getOrCreateClassifier(): Pair<LocalModelInfo, ImageClassifier>? {
+        val manager = localModelManager ?: return null
+        val activeInfo = manager.getActiveModel() ?: return null
+        val cacheKey = "${activeInfo.source}:${activeInfo.modelPathOrAsset}:${activeInfo.displayName}"
+        val current = imageClassifier
+        if (current != null && loadedModelKey == cacheKey) {
+            return activeInfo to current
+        }
+        imageClassifier?.close()
+        imageClassifier = null
+        val created = manager.createClassifier(maxResults = 3, scoreThreshold = 0.08f) ?: return null
+        loadedModelKey = cacheKey
+        imageClassifier = created.second
+        return created
     }
 
     override fun close() {
         imageClassifier?.close()
         imageClassifier = null
+        loadedModelKey = null
     }
 
     override suspend fun analyzePetBehavior(observation: PostureObservation): BehaviorAnalysisResult {
@@ -67,39 +118,55 @@ class LocalEthologyAiRepository(
             baseResult.copy(
                 breedName = breedInfo.nameGerman,
                 breedQuirks = breedInfo.typicalBodyLanguageQuirks,
-                summaryGerman = "${baseResult.summaryGerman}\n\n🔍 Rasse-Besonderheit (${breedInfo.nameGerman}): ${breedInfo.typicalBodyLanguageQuirks}"
+                summaryGerman = "${baseResult.summaryGerman}\n\nRasse-Besonderheit (${breedInfo.nameGerman}, aus deiner Auswahl): ${breedInfo.typicalBodyLanguageQuirks}"
             )
         } else {
             baseResult
         }
     }
 
-    private suspend fun classifyImage(uri: Uri): ImageLabel? = withContext(Dispatchers.IO) {
+    private suspend fun classifyImageTopMatches(uri: Uri): Pair<LocalModelInfo, List<ImageLabel>>? = withContext(Dispatchers.IO) {
         val appContext = context ?: return@withContext null
+        if (!isLocalVisionModelAvailable()) return@withContext null
 
         try {
-            val decodedBitmap = appContext.contentResolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+            var sampleSize = 1
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            while (maxDim / sampleSize > 1024) {
+                sampleSize *= 2
+            }
+            val decodedBitmap: Bitmap = appContext.contentResolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
             } ?: return@withContext null
-            val bitmap: Bitmap = decodedBitmap
 
             try {
-                val classifier = getImageClassifier(appContext)
-                val category = classifier
-                    .classify(TensorImage.fromBitmap(bitmap))
+                val pair = getOrCreateClassifier() ?: return@withContext null
+                val categories = pair.second
+                    .classify(TensorImage.fromBitmap(decodedBitmap))
                     .firstOrNull()
                     ?.categories
-                    ?.maxByOrNull { it.score }
-
-                category?.let {
-                    ImageLabel(label = it.label, score = it.score)
+                    ?.sortedByDescending { it.score }
+                    .orEmpty()
+                val externalLabels = localModelManager?.readImportedLabels().orEmpty()
+                val mapped = categories.map { cat ->
+                    val resolvedLabel = cat.label.trim().ifBlank {
+                        externalLabels.getOrNull(cat.index) ?: "Klasse ${cat.index}"
+                    }
+                    ImageLabel(label = resolvedLabel, score = cat.score)
                 }
+                pair.first to mapped
             } finally {
-                bitmap.recycle()
+                decodedBitmap.recycle()
             }
         } catch (_: IOException) {
             null
         } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: IllegalStateException) {
             null
         }
     }
@@ -109,114 +176,213 @@ class LocalEthologyAiRepository(
         imageDescription: String,
         imageUri: Uri?
     ): BehaviorAnalysisResult {
-        val imageLabel = imageUri?.let { classifyImage(it) }
-        val safeLabel = imageLabel?.label?.trim().orEmpty()
-        val labelLooksLikeDog = safeLabel.isNotBlank() && (
-            safeLabel.contains("dog", ignoreCase = true) ||
-                safeLabel.contains("hound", ignoreCase = true) ||
-                safeLabel.contains("retriever", ignoreCase = true) ||
-                safeLabel.contains("terrier", ignoreCase = true) ||
-                safeLabel.contains("spaniel", ignoreCase = true)
-            )
-        val labelLooksLikeCat = safeLabel.isNotBlank() && (
-                safeLabel.contains("cat", ignoreCase = true) ||
-                safeLabel.contains("kitten", ignoreCase = true) ||
-                safeLabel.contains("tabby", ignoreCase = true) ||
-                safeLabel.contains("siamese", ignoreCase = true)
-            )
-        val labelLooksLikeSelectedPet =
-            (species == PetSpecies.DOG && labelLooksLikeDog) ||
-                (species == PetSpecies.CAT && labelLooksLikeCat)
+        val appContext = context
+        val remoteConfig = visionSettingsStore?.loadConfig()
 
-        if (imageUri != null && imageLabel == null) {
+        // 1) Opt-in external open Vision provider (Ollama, OpenRouter, Mistral Pixtral, Hugging Face, Custom)
+        if (imageUri != null && appContext != null && remoteConfig?.isReadyForRemoteAnalysis == true) {
+            val apiKey = visionSettingsStore.loadApiKeyFor(remoteConfig.provider)
+            val remoteOutcome = openVisionService.analyzePetImage(
+                context = appContext,
+                config = remoteConfig,
+                apiKey = apiKey,
+                species = species,
+                imageDescription = imageDescription,
+                imageUri = imageUri
+            )
+            return remoteOutcome.getOrElse { err ->
+                BehaviorAnalysisResult(
+                    emotionTitle = "Externe Bildanalyse fehlgeschlagen",
+                    emotionCategory = "UNKLAR",
+                    confidencePercent = 0,
+                    stressLevel = 0,
+                    summaryGerman = err.message ?: "Die Anfrage an ${remoteConfig.provider.labelDe} konnte nicht abgeschlossen werden.",
+                    detailedMeaning = "Prüfe unter „Privat“ die Server-URL, den Modellnamen, deinen API-Schlüssel und die Internet- bzw. Netzwerkverbindung.",
+                    whatToDo = listOf(
+                        "Unter „Privat → Fotoerkennung“ auf „Verbindung prüfen“ tippen.",
+                        "Alternativ ein lokales .tflite-Modell nutzen oder die Körpermerkmale manuell einschätzen."
+                    ),
+                    whatToAvoid = listOf(
+                        "Aus einer fehlgeschlagenen Anfrage keine Rasse oder Stimmung ableiten."
+                    ),
+                    expertBioInsight = "Provider: ${remoteConfig.provider.labelDe} (von dir aktiviert, ohne Google).",
+                    isOfflineEngine = false
+                )
+            }
+        }
+
+        // 2) No local model and no remote provider configured
+        if (imageUri != null && !isLocalVisionModelAvailable()) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Fotoauswertung nicht verfügbar",
+                emotionTitle = "Kein Bildmodell eingerichtet",
                 emotionCategory = "UNKLAR",
                 confidencePercent = 0,
                 stressLevel = 0,
-                summaryGerman = "Das ausgewählte Foto konnte lokal nicht gelesen oder ausgewertet werden.",
-                detailedMeaning = "Es wurde keine Verhaltensdiagnose erstellt. Dies kann an einem nicht unterstützten Bildformat, einer widerrufenen Freigabe oder einem nicht geladenen Modell liegen.",
+                summaryGerman = "Dein Foto wurde nur lokal geöffnet – es wurde keine Rasse und kein Verhalten automatisch aus dem Bild erkannt.",
+                detailedMeaning = "Du kannst unter „Privat“ entweder ein lokales .tflite-Rassenmodell importieren (z. B. Stanford Dogs oder Oxford-IIIT Pet) oder optional einen eigenen Bilddienst wie Ollama, OpenRouter, Mistral Pixtral oder Hugging Face aktivieren.",
+                whatToDo = listOf(
+                    "Öffne „Privat → Fotoerkennung“, um ein .tflite-Modell oder einen freien Bilddienst einzurichten.",
+                    "Alternativ nutze den Tab „Merkmale“ für eine sofortige Einschätzung ohne Internet.",
+                    "Wähle die Rasse deines Tieres bei Bedarf manuell aus der Rassenliste."
+                ),
+                whatToAvoid = listOf(
+                    "Aus einem Foto allein keine sichere Verhaltens- oder Rasseaussage ableiten.",
+                    "Dein Tier nicht unnötig weiter fotografieren oder bedrängen."
+                ),
+                expertBioInsight = "Wikipedia und DuckDuckGo sind reine Textdienste und können keine hochgeladenen Fotos auswerten.",
+                isOfflineEngine = true
+            )
+        }
+
+        // 3) Local .tflite model inference (bundled or imported)
+        val localResult = imageUri?.let { classifyImageTopMatches(it) }
+        if (imageUri != null && localResult == null) {
+            return BehaviorAnalysisResult(
+                emotionTitle = "Foto konnte nicht ausgewertet werden",
+                emotionCategory = "UNKLAR",
+                confidencePercent = 0,
+                stressLevel = 0,
+                summaryGerman = "Das ausgewählte Bild konnte mit dem lokalen Modell nicht gelesen oder klassifiziert werden.",
+                detailedMeaning = "Es wurde keine Verhaltens- oder Rasseneinschätzung erstellt. Mögliche Ursachen sind ein nicht unterstütztes Bildformat oder ein inkompatibles .tflite-Modell.",
                 whatToDo = listOf(
                     "Ein anderes JPEG- oder PNG-Foto auswählen.",
-                    "Die Beobachtung in den Haltungsfeldern manuell ergänzen.",
-                    "Bei akuten Beschwerden einen Tierarzt kontaktieren."
+                    "Im Bereich „Privat“ prüfen, ob das importierte .tflite-Modell gültig ist.",
+                    "Die Beobachtung im Tab „Merkmale“ manuell eintragen."
                 ),
                 whatToAvoid = listOf(
-                    "Keine Diagnose aus einer fehlgeschlagenen Fotoauswertung ableiten.",
-                    "Das Tier nicht erneut unnötig fotografieren oder bedrängen."
+                    "Keine Einschätzung aus einer fehlgeschlagenen Bildprüfung ableiten.",
+                    "Das Tier nicht durch wiederholtes Fotografieren unter Druck setzen."
                 ),
-                expertBioInsight = "Eine fehlgeschlagene Bildanalyse liefert keinen ethologischen Befund.",
+                expertBioInsight = "Eine fehlgeschlagene Bildprüfung liefert keinen verlässlichen Hinweis auf Stimmung oder Rasse.",
                 isOfflineEngine = true
             )
         }
 
-        if (imageLabel != null && labelLooksLikeSelectedPet) {
-            val petKind = if (species == PetSpecies.CAT) "Katzenmotiv" else "Hundemotiv"
+        if (localResult != null) {
+            val (modelInfo, matches) = localResult
+            val topMatch = matches.firstOrNull()
+            if (topMatch == null) {
+                return BehaviorAnalysisResult(
+                    emotionTitle = "Kein eindeutiger Treffer im Modell",
+                    emotionCategory = "UNKLAR",
+                    confidencePercent = 0,
+                    stressLevel = 0,
+                    summaryGerman = "Das lokale Modell (${modelInfo.displayName}) hat kein passendes Tiermerkmal mit ausreichender Sicherheit erkannt.",
+                    detailedMeaning = "Sorge für gutes Licht, einen ruhigen Hintergrund und eine klare Aufnahme von Kopf oder Körper.",
+                    whatToDo = listOf(
+                        "Ein schärferes, gut beleuchtetes Foto wählen.",
+                        "Die Körpermerkmale im ersten Tab manuell eintragen."
+                    ),
+                    whatToAvoid = listOf(
+                        "Bei unsicherem Modellergebnis keine Rasse unterstellen."
+                    ),
+                    expertBioInsight = "Lokales Modell: ${modelInfo.displayName}",
+                    isOfflineEngine = true
+                )
+            }
+
+            val topPercent = (topMatch.score * 100).toInt().coerceIn(1, 99)
+            val matchedBreed = BreedLabelMapper.matchBreed(topMatch.label)
+            val topDisplayName = BreedLabelMapper.displayNameForLabel(topMatch.label)
+            val formattedAlternatives = matches.take(3).joinToString(" • ") {
+                "${BreedLabelMapper.displayNameForLabel(it.label)} (${(it.score * 100).toInt()} %)"
+            }
+            val isMixedHint = topPercent < 70 || matches.size >= 2 && (topMatch.score - matches[1].score) < 0.2f
+
+            val summaryText = buildString {
+                append("Mögliche Einordnung laut lokalem Modell (${modelInfo.displayName}): $topDisplayName ($topPercent %).")
+                if (isMixedHint) {
+                    append("\nHinweis: Da die Wahrscheinlichkeit nicht eindeutig hoch ist, könnte es sich auch um einen Mischling (z. B. Cockapoo oder andere Kreuzung) handeln.")
+                }
+                if (matchedBreed != null) {
+                    append("\n\nRasse-Hinweis (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}")
+                }
+            }
+
             return BehaviorAnalysisResult(
-                emotionTitle = "Tier erkannt - Verhaltensstatus unklar",
+                emotionTitle = "Lokale Rassen-Vermutung – Verhalten offen",
                 emotionCategory = "UNKLAR",
-                confidencePercent = (imageLabel.score * 100).toInt().coerceIn(1, 99),
+                confidencePercent = topPercent,
                 stressLevel = 0,
-                summaryGerman = "Das lokale Modell erkennt auf dem Foto wahrscheinlich ein $petKind (${safeLabel}). Eine sichere Auswertung von Ohren-, Ruten-, Augen- oder Körperhaltung ist daraus noch nicht möglich.",
-                detailedMeaning = "EfficientNet Lite0 ist ein allgemeines Bildklassifikationsmodell. Es kann bekannte Tier- oder Gegenstandsklassen erkennen, aber keine verlässliche ethologische Verhaltensanalyse durchführen.",
+                summaryGerman = summaryText,
+                detailedMeaning = "Top-Treffer: $formattedAlternatives.\n\nEin lokales Rassenmodell erkennt nur visuelle Ähnlichkeiten zu seinen trainierten Rassen – nicht das Verhalten und keine Mischlinge, die nicht als eigene Klasse trainiert wurden.",
                 whatToDo = listOf(
-                    "Die Beobachtung in den Haltungsfeldern manuell ergänzen.",
-                    "Mehrere eindeutige Fotos oder eine Live-Beobachtung aus sicherem Abstand verwenden.",
-                    "Bei Schmerzen oder akuter Bedrohung einen Tierarzt oder qualifizierte Fachperson hinzuziehen."
+                    "Nutze den Tab „Merkmale“, um die aktuelle Stimmung deines Tieres einzuordnen.",
+                    "Für Mischlinge und eine feinere Beschreibung kannst du unter „Privat“ optional Ollama, OpenRouter, Mistral Pixtral oder Hugging Face aktivieren."
                 ),
                 whatToAvoid = listOf(
-                    "Nicht aus einem einzelnen Foto auf Angst, Aggression oder Wohlbefinden schließen.",
-                    "Das Tier nicht zum weiteren Fotoaufnehmen bedrängen.",
-                    "Keine medizinische Diagnose aus der Klassifikation ableiten."
+                    "Die Prozentzahl nicht als gesicherten Rassennachweis werten.",
+                    "Nicht allein aus einem Standbild auf Stress oder Wohlbefinden schließen."
                 ),
-                expertBioInsight = "Lokale Bildklassifizierung ist ein technischer Hinweis, kein ethologischer Befund.",
-                isOfflineEngine = true
+                expertBioInsight = "Vollständig offline verarbeitet mit ${modelInfo.displayName}.",
+                isOfflineEngine = true,
+                breedName = matchedBreed?.nameGerman ?: topDisplayName,
+                breedQuirks = matchedBreed?.typicalBodyLanguageQuirks
             )
         }
 
-        // Multi-modal photo behavior interpretation fallback
+        // Text-based situation fallback when no photo was selected
         val lower = imageDescription.lowercase()
         return when {
             lower.contains("wedeln") || lower.contains("spiel") || lower.contains("glücklich") -> {
-                analyzePetBehavior(PostureObservation(
-                    species = species,
-                    ears = EarPosture.PRICKED_FORWARD,
-                    tail = TailPosture.LOW_SWEEPING_WAG,
-                    eyes = EyePosture.SOFT_BLINKING,
-                    mouth = MouthPosture.RELAXED_PANTING,
-                    body = BodyPosture.PLAY_BOW
-                ))
+                analyzePetBehavior(
+                    PostureObservation(
+                        species = species,
+                        ears = EarPosture.PRICKED_FORWARD,
+                        tail = TailPosture.LOW_SWEEPING_WAG,
+                        eyes = EyePosture.SOFT_BLINKING,
+                        mouth = MouthPosture.RELAXED_PANTING,
+                        body = BodyPosture.PLAY_BOW
+                    )
+                )
             }
-            lower.contains("angst") || lower.contains("zitter") || lower.contains("geduckt") || lower.contains("ohren hinten") -> {
-                analyzePetBehavior(PostureObservation(
-                    species = species,
-                    ears = EarPosture.PINNED_BACK,
-                    tail = TailPosture.TUCKED_BETWEEN_LEGS,
-                    eyes = EyePosture.WHALE_EYE,
-                    mouth = MouthPosture.FREQUENT_YAWNING,
-                    body = BodyPosture.CROUCHED_LOW
-                ))
+            lower.contains("angst") || lower.contains("zitter") || lower.contains("geduckt") || lower.contains("ohren hinten") || lower.contains("gähn") || lower.contains("lippenleck") -> {
+                analyzePetBehavior(
+                    PostureObservation(
+                        species = species,
+                        ears = EarPosture.PINNED_BACK,
+                        tail = TailPosture.TUCKED_BETWEEN_LEGS,
+                        eyes = EyePosture.WHALE_EYE,
+                        mouth = MouthPosture.FREQUENT_YAWNING,
+                        body = BodyPosture.CROUCHED_LOW
+                    )
+                )
             }
-            lower.contains("knurr") || lower.contains("zähne") || lower.contains("starr") || lower.contains("steif") -> {
-                analyzePetBehavior(PostureObservation(
-                    species = species,
-                    ears = EarPosture.PRICKED_FORWARD,
-                    tail = TailPosture.HIGH_STIFF_WAG,
-                    eyes = EyePosture.HARD_STARE,
-                    mouth = MouthPosture.TIGHT_LIP_CURL,
-                    body = BodyPosture.STIFF_FROZEN
-                ))
+            lower.contains("seitlich") || lower.contains("flugzeug") || lower.contains("kraul") -> {
+                analyzePetBehavior(
+                    PostureObservation(
+                        species = species,
+                        ears = EarPosture.FLATTENED_AIRPLANE,
+                        tail = TailPosture.TWITCHING_TIP,
+                        eyes = EyePosture.DILATED_PUPILS,
+                        mouth = MouthPosture.CLOSED_TIGHT,
+                        body = BodyPosture.CROUCHED_LOW
+                    )
+                )
+            }
+            lower.contains("knurr") || lower.contains("zähne") || lower.contains("starr") || lower.contains("steif") || lower.contains("fixier") -> {
+                analyzePetBehavior(
+                    PostureObservation(
+                        species = species,
+                        ears = EarPosture.PRICKED_FORWARD,
+                        tail = TailPosture.HIGH_STIFF_WAG,
+                        eyes = EyePosture.HARD_STARE,
+                        mouth = MouthPosture.TIGHT_LIP_CURL,
+                        body = BodyPosture.STIFF_FROZEN
+                    )
+                )
             }
             else -> {
-                // Default relaxed friendly observation
-                analyzePetBehavior(PostureObservation(
-                    species = species,
-                    ears = EarPosture.RELAXED,
-                    tail = if (species == PetSpecies.DOG) TailPosture.NEUTRAL_LOOSE else TailPosture.QUESTION_MARK_UP,
-                    eyes = EyePosture.SOFT_BLINKING,
-                    mouth = MouthPosture.RELAXED_PANTING,
-                    body = BodyPosture.LOOSE_WIGGLY
-                ))
+                analyzePetBehavior(
+                    PostureObservation(
+                        species = species,
+                        ears = EarPosture.RELAXED,
+                        tail = if (species == PetSpecies.DOG) TailPosture.NEUTRAL_LOOSE else TailPosture.QUESTION_MARK_UP,
+                        eyes = EyePosture.SOFT_BLINKING,
+                        mouth = MouthPosture.RELAXED_PANTING,
+                        body = BodyPosture.LOOSE_WIGGLY
+                    )
+                )
             }
         }
     }
@@ -225,47 +391,47 @@ class LocalEthologyAiRepository(
         // High Alert / Defensive Threat
         if (obs.mouth == MouthPosture.TIGHT_LIP_CURL || (obs.eyes == EyePosture.HARD_STARE && obs.body == BodyPosture.STIFF_FROZEN)) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Warnung & Distanzforderung",
+                emotionTitle = "Warnung und Distanzforderung",
                 emotionCategory = "WARNUNG_DISTANZ",
                 confidencePercent = 96,
                 stressLevel = 9,
-                summaryGerman = "Dein Hund fühlt sich akut bedrängt oder bedroht und fordert dringend Abstand ein.",
-                detailedMeaning = "Das Zeigen der Zähne, die Muskelstarre und der fixierende Blick sind die letzte Stufe der Deeskalationsleiter vor einem Abwehrschnappen. Der Hund will keinen Kampf, sondern will, dass die Bedrohung sofort weicht.",
+                summaryGerman = "Dein Hund fühlt sich stark bedrängt oder bedroht und bittet deutlich um Abstand.",
+                detailedMeaning = "Sichtbare Zähne, eine steife Körperhaltung und ein starrer Blick sind ernste Warnsignale. Der Hund möchte keinen Konflikt, sondern dass die unangenehme Situation sofort beendet wird.",
                 whatToDo = listOf(
-                    "Sofort Distanz vergrößern und seitlich abwenden (nicht frontal stehen)",
-                    "Den Hund nicht direkt anstarren – Blickkontakt abbrechen",
-                    "Ruhig mit tiefer, gelassener Stimme sprechen und Situation deeskalieren",
-                    "Kindern oder Fremden sofort sagen, ruhig zurückzutreten"
+                    "Sofort Abstand vergrößern und dich leicht seitlich abwenden",
+                    "Den Blickkontakt ruhig lösen und den Hund nicht anstarren",
+                    "Mit ruhiger, tiefer Stimme sprechen und die Situation entspannen",
+                    "Kinder oder Gäste ruhig zurücktreten lassen"
                 ),
                 whatToAvoid = listOf(
-                    "Niemals das Knurren oder Zähneblecken bestrafen (das schaltet nur die Vorwarnung aus!)",
-                    "Nicht auf den Hund zubewegen oder über ihn beugen",
-                    "Keine hektischen Bewegungen oder lauten Schreie"
+                    "Knurren oder Zähnezeigen niemals bestrafen – es ist eine wichtige Vorwarnung",
+                    "Nicht auf den Hund zugehen oder dich über ihn beugen",
+                    "Keine hektischen Bewegungen und keine laute Stimme"
                 ),
-                expertBioInsight = "Ethologie-Fakt: Knurren und Lippenkräuseln sind überlebenswichtige Kommunikationssignale. Hunde, deren Knurren bestraft wird, beißen später ohne jede Vorwarnung zu.",
+                expertBioInsight = "Gut zu wissen: Knurren gehört zur normalen Kommunikation. Wird es unterdrückt, verliert der Hund eine wichtige Möglichkeit, rechtzeitig zu warnen.",
                 isOfflineEngine = true
             )
         }
 
-        // Play Bow / Exuberant Play
+        // Playful Invitation
         if (obs.body == BodyPosture.PLAY_BOW || (obs.tail == TailPosture.LOW_SWEEPING_WAG && obs.body == BodyPosture.LOOSE_WIGGLY)) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Verspielte Lebensfreude & Einladung",
+                emotionTitle = "Spielfreude und Einladung",
                 emotionCategory = "SPIEL_AUFREGUNG",
                 confidencePercent = 94,
                 stressLevel = 2,
-                summaryGerman = "Dein Hund ist in bester Spiellaune und lädt dich oder Artgenossen zu Interaktion ein.",
-                detailedMeaning = "Die typische 'Vorderkörpertiefstellung' (Play Bow) in Kombination mit weichen Augen und lockeren Körperbewegungen ist das universelle Metasignal der Hunde für: 'Alles was jetzt folgt, ist nur Spaß und kein Ernst!'.",
+                summaryGerman = "Dein Hund ist gut gelaunt und lädt dich oder andere Hunde zum Spielen ein.",
+                detailedMeaning = "Der tief abgesenkte Vorderkörper zusammen mit weichem Blick und lockerer Bewegung bedeutet bei Hunden fast immer: „Was jetzt folgt, ist nur Spaß.“",
                 whatToDo = listOf(
-                    "Spielaufforderung mit Spielzeug oder Rennspiel erwidern",
-                    "Mit lockeren, fröhlichen Worten belohnen",
-                    "Gemeinsames Zerr- oder Suchspiel starten"
+                    "Die Einladung ruhig mit einem Lieblingsspielzeug erwidern",
+                    "Freundlich und entspannt loben",
+                    "Zwischendurch kleine Such- oder Zerrspiele einbauen"
                 ),
                 whatToAvoid = listOf(
-                    "Das Spiel nicht abrupt durch Ärger unterbrechen",
-                    "Nicht überdrehen lassen: Bei zu starkem Hecheln kurze Trinkpause anbieten"
+                    "Das Spiel nicht abrupt und verärgert abbrechen",
+                    "Den Hund nicht überdrehen lassen – bei starkem Hecheln eine kurze Trinkpause einlegen"
                 ),
-                expertBioInsight = "Ethologie-Fakt: Beim Spielbeugen senken Hunde den Vorderkörper, halten aber den Blickkontakt aufrecht. Es ist eines der am besten erforschten Signale im Wolfs- und Hundeverhalten.",
+                expertBioInsight = "Gut zu wissen: Das tiefe Verbeugen vor dem Spielen ist eines der am besten untersuchten Signale in der Hundekommunikation.",
                 isOfflineEngine = true
             )
         }
@@ -273,24 +439,24 @@ class LocalEthologyAiRepository(
         // Fear & Calming Signals
         if (obs.tail == TailPosture.TUCKED_BETWEEN_LEGS || obs.eyes == EyePosture.WHALE_EYE || obs.ears == EarPosture.PINNED_BACK || obs.mouth == MouthPosture.FREQUENT_YAWNING) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Stress & Beschwichtigungssignal",
+                emotionTitle = "Stress und Beschwichtigung",
                 emotionCategory = "STRESS_BESCHWICHTIGUNG",
                 confidencePercent = 91,
                 stressLevel = 7,
-                summaryGerman = "Dein Hund empfindet Unbehagen oder Angst und versucht, die Situation zu beruhigen.",
-                detailedMeaning = "Gähnen außerhalb der Müdigkeit, das 'Halbmond-Auge' (Whale Eye, bei dem das Weiße im Auge sichtbar ist) und die eingezogene Rute sind klassische Beschwichtigungssignale nach Dr. Turid Rugaas. Dein Hund bittet um Entlastung.",
+                summaryGerman = "Dein Hund fühlt sich unwohl oder verunsichert und versucht, die Situation zu beruhigen.",
+                detailedMeaning = "Gähnen ohne Müdigkeit, sichtbares Augenweiß und eine eingezogene Rute sind klassische Beschwichtigungssignale nach Turid Rugaas. Dein Hund wünscht sich mehr Ruhe und Raum.",
                 whatToDo = listOf(
-                    "Den Auslöser (z.B. Lärm, fremde Person, bedrängende Situation) identifizieren und Abstand schaffen",
-                    "Dem Hund einen sicheren Rückzugsort (Körbchen, Box) anbieten",
-                    "Ihn nicht zwingen, die Situation 'auszuhalten'",
-                    "Ruhig und sanft an der Brust kraulen, wenn er Körperkontakt sucht"
+                    "Den Auslöser (etwa Lärm, Besuch oder Enge) erkennen und Abstand schaffen",
+                    "Einen geschützten Rückzugsort wie Körbchen oder Box anbieten",
+                    "Den Hund selbst entscheiden lassen, ob er Nähe sucht",
+                    "Sanft an der Brust streicheln, nur wenn er von sich aus Kontakt hält"
                 ),
                 whatToAvoid = listOf(
-                    "Nicht von oben über den Kopf streicheln (wirkt bedrohlich)",
-                    "Nicht laut werden oder für Unsicherheit schimpfen",
-                    "Ihn nicht bedrängen oder festhalten"
+                    "Nicht von oben über den Kopf streicheln",
+                    "Nicht laut werden oder für Unsicherheit tadeln",
+                    "Den Hund nicht festhalten oder zum Aushalten zwingen"
                 ),
-                expertBioInsight = "Ethologie-Fakt: Hunde nutzen über 30 verschiedene Beschwichtigungssignale (Calming Signals), um Konflikte friedlich zu verhindern. Zungenschnipsen und Gähnen sind die häufigsten.",
+                expertBioInsight = "Gut zu wissen: Hunde setzen über 30 verschiedene Beschwichtigungssignale ein, um Spannungen friedlich abzubauen. Kurzes Lippenlecken und Gähnen gehören zu den häufigsten.",
                 isOfflineEngine = true
             )
         }
@@ -298,135 +464,135 @@ class LocalEthologyAiRepository(
         // High Stiff Wag / Territorial Tension
         if (obs.tail == TailPosture.HIGH_STIFF_WAG && obs.ears == EarPosture.PRICKED_FORWARD) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Hohe Erregung & Anspannung",
+                emotionTitle = "Hohe Erregung und Anspannung",
                 emotionCategory = "WARNUNG_DISTANZ",
                 confidencePercent = 88,
                 stressLevel = 6,
-                summaryGerman = "Achtung: Eine hoch aufgerichtete, steif vibrierende Rute bedeutet NICHT pure Freude, sondern hohe Anspannung!",
-                detailedMeaning = "Ein weit verbreiteter Irrtum ist, dass jedes Wedeln Freude bedeutet. Wenn die Rute senkrecht nach oben steht und kurz getaktet wie eine Antenne vibriert, signalisiert das Imponierverhalten, Statusanspruch oder Bereitschaft zur Konfrontation.",
+                summaryGerman = "Eine hoch getragene, steif wedelnde Rute bedeutet nicht automatisch Freude, sondern oft deutliche Anspannung.",
+                detailedMeaning = "Nicht jedes Wedeln ist freundlich gemeint. Steht die Rute senkrecht nach oben und bewegt sich kurz und fest, zeigt der Hund hohe Wachsamkeit oder mögliche Konfliktbereitschaft.",
                 whatToDo = listOf(
-                    "Hund ruhig und bestimmt aus der Fixierung abrufen",
-                    "Blickkontakt zu Reizen durch ein alternatives Signal ('Schau mich an') unterbrechen",
-                    "Aus der direkten Konfrontationslinie gehen"
+                    "Den Hund ruhig aus dem starren Blick lösen und ansprechen",
+                    "Die Aufmerksamkeit mit einem bekannten Signal wie „Schau“ umlenken",
+                    "Einen kleinen Bogen gehen, statt frontal auf den Reiz zuzulaufen"
                 ),
                 whatToAvoid = listOf(
-                    "Nicht einfach annehmen, dass er 'nur Hallo sagen will'",
-                    "Kein ruckartiges Ziehen an der Leine, das die Anspannung weiter triggert"
+                    "Nicht einfach davon ausgehen, dass er „nur Hallo sagen“ möchte",
+                    "Nicht ruckartig an der Leine ziehen – das verstärkt die Spannung oft"
                 ),
-                expertBioInsight = "Neurowissenschaftlicher Fakt: Studien zeigen, dass Rutenwedeln nach rechts tendenziell positive Emotionen (linke Gehirnhälfte) spiegelt, während Wedeln nach links eher Rückzug/Skepsis anzeigt.",
+                expertBioInsight = "Gut zu wissen: Verhaltensstudien zeigen, dass die Richtung des Wedelns eine Rolle spielt – lockeres Wedeln nach rechts deutet häufiger auf Neugier hin, steifes Wedeln nach links eher auf Zurückhaltung.",
                 isOfflineEngine = true
             )
         }
 
         // Default Relaxed Contentment
         return BehaviorAnalysisResult(
-            emotionTitle = "Entspanntes Wohlbefinden",
+            emotionTitle = "Entspannt und zufrieden",
             emotionCategory = "WOHLBEFINDEN",
             confidencePercent = 95,
             stressLevel = 1,
-            summaryGerman = "Dein Hund fühlt sich rundum sicher, geborgen und zufrieden.",
-            detailedMeaning = "Die weiche Muskulatur, die locker getragene Rute und der sanfte Blick zeigen einen ausgeglichenen Parasympathikus-Zustand. Dein Hund tankt Energie und vertraut seiner Umgebung vollkommen.",
+            summaryGerman = "Dein Hund wirkt sicher, entspannt und rundum wohl.",
+            detailedMeaning = "Weiche Gesichtszüge, eine locker getragene Rute und entspannte Muskeln sprechen für einen ruhigen Zustand. Dein Hund fühlt sich in seiner Umgebung geborgen.",
             whatToDo = listOf(
-                "Diesen schönen Ruhezustand einfach genießen",
-                "Sanfte Kuscheleinheiten anbieten, falls erwünscht",
-                "Regelmäßige Ruhephasen beibehalten (Hunde brauchen 16-18h Schlaf pro Tag)"
+                "Diesen ruhigen Moment einfach genießen",
+                "Sanfte Streicheleinheiten anbieten, wenn er sie annimmt",
+                "Ausreichend Ruhezeiten ermöglichen (erwachsene Hunde schlafen oft 16 bis 18 Stunden täglich)"
             ),
             whatToAvoid = listOf(
-                "Keine unnötigen Störungen im Tiefschlaf",
-                "Nicht abrupt aufwecken"
+                "Den Hund im Tiefschlaf nicht unnötig stören",
+                "Nicht plötzlich oder hektisch aufwecken"
             ),
-            expertBioInsight = "Ethologie-Fakt: Ein schlafender Hund, der auf dem Rücken liegt und alle vier Pfoten von sich streckt, zeigt maximales Vertrauen in seine Umwelt, da der verletzliche Bauch völlig ungeschützt ist.",
+            expertBioInsight = "Gut zu wissen: Wenn ein Hund entspannt auf der Seite oder dem Rücken schläft und den Bauch ungeschützt lässt, zeigt das großes Vertrauen.",
             isOfflineEngine = true
         )
     }
 
     private fun analyzeCat(obs: PostureObservation): BehaviorAnalysisResult {
-        // High Distress / Arched Back Halloween Cat
+        // High Distress / Arched Back
         if (obs.body == BodyPosture.ARCHED_BACK || obs.tail == TailPosture.PUFFED_UP) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Extreme Abwehrdrohung & Furcht",
+                emotionTitle = "Starke Abwehr und Angst",
                 emotionCategory = "WARNUNG_DISTANZ",
                 confidencePercent = 97,
                 stressLevel = 10,
-                summaryGerman = "Deine Katze befindet sich im Alarmmodus und versucht sich optisch maximal aufzuplustern.",
-                detailedMeaning = "Der Katzenbuckel mit buschigem 'Flaschenbürsten-Schwanz' und seitlicher Körperhaltung dient dazu, optisch doppelt so groß zu wirken. Sie fühlt sich akut bedroht und wird sich bei weiterer Annäherung mit Krallen und Zähnen verteidigen.",
+                summaryGerman = "Deine Katze ist in höchster Alarmbereitschaft und versucht, größer zu wirken.",
+                detailedMeaning = "Der gewölbte Rücken mit buschig aufgestelltem Schwanz dient der Abschreckung. Die Katze fühlt sich akut bedroht und kann sich bei weiterer Annäherung mit Krallen oder Zähnen wehren.",
                 whatToDo = listOf(
-                    "Sofort stehen bleiben und langsam 2-3 Schritte zurücktreten",
-                    "Der Katze einen freien Fluchtweg nach oben oder in einen anderen Raum lassen",
-                    "Andere Haustiere und Kinder sofort aus dem Raum bringen",
-                    "Warten, bis sich das Fell von selbst wieder glättet"
+                    "Sofort stehen bleiben und langsam zwei bis drei Schritte zurückgehen",
+                    "Einen freien Fluchtweg nach oben oder in einen ruhigen Raum lassen",
+                    "Kinder und andere Tiere ruhig aus dem Raum führen",
+                    "Abwarten, bis sich Fell und Atmung von selbst beruhigen"
                 ),
                 whatToAvoid = listOf(
-                    "Niemals versuchen, die Katze jetzt anzufassen oder auf den Arm zu nehmen!",
-                    "Nicht bedrängen, nicht in die Ecke treiben"
+                    "Die Katze jetzt niemals anfassen oder hochheben",
+                    "Sie nicht bedrängen oder in eine Ecke treiben"
                 ),
-                expertBioInsight = "Biologie-Fakt: Die Piloerektion (Aufstellen der Haare) wird durch mikroskopische Arrector-Pili-Muskeln an den Haarfollikeln durch den Schock-Botenstoff Noradrenalin gesteuert.",
+                expertBioInsight = "Gut zu wissen: Das Aufstellen des Fells erfolgt reflexartig durch winzige Muskeln an den Haarwurzeln, sobald Stresshormone ausgeschüttet werden.",
                 isOfflineEngine = true
             )
         }
 
-        // Irritation / Overstimulation (Airplane ears or whipping tail)
+        // Irritation / Overstimulation
         if (obs.ears == EarPosture.FLATTENED_AIRPLANE || obs.tail == TailPosture.TWITCHING_TIP) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Reizüberflutung & Beginnende Frustration",
+                emotionTitle = "Reizüberflutung und Unruhe",
                 emotionCategory = "STRESS_BESCHWICHTIGUNG",
                 confidencePercent = 92,
                 stressLevel = 6,
-                summaryGerman = "Achtung: Deine Katze signalisiert Reizüberflutung – oft kurz vor dem Streichel-Biss!",
-                detailedMeaning = "Zuckt die Schwanzspitze wie eine Peitsche oder drehen sich die Ohren zur Seite ('Flugzeug-Ohren'), schlägt die Stimmung von Wohlgefühl in Nervosität um. Die Nervenenden in der Haut sind überstimuliert.",
+                summaryGerman = "Deine Katze zeigt erste Zeichen von Überreizung – häufig kurz vor einem abwehrenden Schnappen oder Krallenhieb.",
+                detailedMeaning = "Wenn die Schwanzspitze unruhig zuckt oder die Ohren seitlich abkippen, schlägt Wohlbefinden schnell in Anspannung um. Berührungen können sich dann unangenehm anfühlen.",
                 whatToDo = listOf(
-                    "Das Streicheln oder Bürsten sofort sanft beenden",
-                    "Hände ruhig vom Tier wegbewegen",
-                    "Katze den Raum verlassen lassen, wenn sie möchte"
+                    "Das Streicheln oder Bürsten ruhig beenden",
+                    "Die Hände langsam wegnehmen und Raum geben",
+                    "Die Katze selbst gehen lassen, wenn sie möchte"
                 ),
                 whatToAvoid = listOf(
-                    "Nicht weiter streicheln ('sie schnurrt doch noch' – Katzen schnurren manchmal auch bei Stress!)",
-                    "Den Bauch nicht berühren, wenn die Ohren unruhig werden"
+                    "Nicht weiter streicheln, nur weil sie noch schnurrt – Katzen schnurren gelegentlich auch bei Stress",
+                    "Den empfindlichen Bauch nicht anfassen, wenn die Ohren unruhig werden"
                 ),
-                expertBioInsight = "Ethologie-Fakt: Das Phänomen 'Petting-Induced Aggression' tritt auf, weil Katzen ein sehr sensibles sensorisches System haben. Nach wenigen Minuten wird die Berührung für sie schmerzhaft intensiv.",
+                expertBioInsight = "Gut zu wissen: Viele Katzen reagieren nach einigen Minuten intensiven Streichelns empfindlich auf Berührungen. Ein kurzes Innehalten beugt Konflikten zuverlässig vor.",
                 isOfflineEngine = true
             )
         }
 
-        // Question mark tail & slow blink (Loving greeting)
+        // Question mark tail & slow blink
         if (obs.tail == TailPosture.QUESTION_MARK_UP || obs.eyes == EyePosture.SOFT_BLINKING) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Herzliche Zuneigung & Vertrauen",
+                emotionTitle = "Zuneigung und Vertrauen",
                 emotionCategory = "WOHLBEFINDEN",
                 confidencePercent = 96,
                 stressLevel = 1,
-                summaryGerman = "Deine Katze sagt 'Ich liebe dich' und begrüßt dich mit maximalem Wohlwollen.",
-                detailedMeaning = "Der senkrecht aufgerichtete Schwanz mit der leicht gekrümmten Spitze (Fragezeichen) ist das schönste Begrüßungssignal der Katze. Das langsame Schließen und Öffnen der Augen ('Katzen-Kuss') bedeutet bedingungsloses Vertrauen.",
+                summaryGerman = "Deine Katze begrüßt dich freundlich und zeigt deutliches Vertrauen.",
+                detailedMeaning = "Ein aufrecht getragener Schwanz mit leicht gebogener Spitze ist ein typisches Begrüßungssignal. Langsames Blinzeln gilt in der Katzensprache als Zeichen von Entspannung und Zuneigung.",
                 whatToDo = listOf(
-                    "Langsam zurückblinzeln (das menschliche Pendant zu 'Ich mag dich auch')",
-                    "Den ausgestreckten Finger zum Beschnuppern hinhalten",
-                    "Wangen- und Kinnregion kraulen (dort sitzen die Wohlfühl-Duftdrüsen)"
+                    "Langsam zurückblinzeln, um Freundlichkeit zu erwidern",
+                    "Den Handrücken oder einen Finger zum Schnuppern anbieten",
+                    "Sanft an Wangen oder Kinn kraulen, sofern sie es sucht"
                 ),
                 whatToAvoid = listOf(
-                    "Nicht direkt anstarren ohne zu blinzeln (wirkt wie ein Raubtierblick)",
-                    "Nicht hektisch nach dem Tier greifen"
+                    "Nicht starr und ohne Blinzeln ansehen",
+                    "Nicht hektisch nach ihr greifen"
                 ),
-                expertBioInsight = "Wissenschaftlicher Fakt: Studien der Universitäten Sussex und Portsmouth zeigten 2020, dass Katzen deutlich eher auf Menschen zugehen, die sie zuvor langsam anblinzeln.",
+                expertBioInsight = "Gut zu wissen: Verhaltensstudien aus dem Jahr 2020 zeigen, dass Katzen deutlich häufiger auf Menschen zugehen, die sie zuvor langsam anblinzeln.",
                 isOfflineEngine = true
             )
         }
 
         // Default Relaxed Cat
         return BehaviorAnalysisResult(
-            emotionTitle = "Entspannte Gelassenheit",
+            emotionTitle = "Ruhig und ausgeglichen",
             emotionCategory = "WOHLBEFINDEN",
             confidencePercent = 93,
             stressLevel = 1,
-            summaryGerman = "Deine Katze ruht in sich und genießt die friedliche Atmosphäre.",
-            detailedMeaning = "Die Ohren sind nach vorne ausgerichtet, die Pfoten oft unter dem Körper eingerollt ('Katzenbrot-Haltung') und die Atmung ist gleichmäßig ruhig.",
+            summaryGerman = "Deine Katze wirkt entspannt und genießt die ruhige Umgebung.",
+            detailedMeaning = "Die Ohren sind locker ausgerichtet, die Atmung geht gleichmäßig und die Pfoten sind oft bequem unter dem Körper eingerollt.",
             whatToDo = listOf(
-                "Den warmen, friedlichen Moment teilen",
-                "Ihr einen warmen, sonnigen oder erhöhten Platz gönnen"
+                "Den ruhigen Moment respektieren",
+                "Einen warmen, sonnigen oder erhöhten Ruheplatz anbieten"
             ),
             whatToAvoid = listOf(
-                "Keine lauten Staubsauger- oder Haushaltsgeräusche direkt neben dem Schlafplatz"
+                "Keine plötzlichen lauten Geräusche direkt neben dem Schlafplatz"
             ),
-            expertBioInsight = "Biologie-Fakt: Hauskatzen schlafen im Schnitt 12 bis 16 Stunden pro Tag, ältere Tiere bis zu 18 Stunden, um Energie für kurze Jagd- und Spielsprints zu sparen.",
+            expertBioInsight = "Gut zu wissen: Ausgewachsene Katzen schlafen durchschnittlich 12 bis 16 Stunden pro Tag, ältere Tiere oft noch etwas länger.",
             isOfflineEngine = true
         )
     }
@@ -435,19 +601,19 @@ class LocalEthologyAiRepository(
         val q = query.lowercase()
         return when {
             q.contains("gras") -> {
-                "Hunde und Katzen fressen häufig Gras, um Ballaststoffe aufzunehmen, die Verdauung anzuregen oder unverdaute Haarballen bzw. Fremdkörper durch Erbrechen loszuwerden. Solange das Gras ungespritzt ist und kein Dauererbrechen auftritt, ist es ein völlig natürliches Verhalten."
+                "Hunde und Katzen fressen gelegentlich Gras, um Ballaststoffe aufzunehmen, die Verdauung anzuregen oder Haarballen leichter hochzuwürgen. Solange das Gras ungespritzt ist und kein wiederholtes Erbrechen auftritt, ist das meist unbedenklich."
             }
             q.contains("schokolade") -> {
-                "ACHTUNG: Schokolade enthält Theobromin, das für Hunde und Katzen lebensgefährlich giftig ist! Je dunkler die Schokolade, desto gefährlicher. Sofort den Tierarzt anrufen und Grammzahl sowie Kakaoanteil bereithalten!"
+                "Achtung: Schokolade enthält Theobromin und ist für Hunde und Katzen giftig. Je höher der Kakaoanteil, desto gefährlicher. Bitte umgehend eine Tierarztpraxis anrufen und Menge sowie Kakaogehalt bereithalten."
             }
             q.contains("entwurmen") || q.contains("wurm") -> {
-                "Tierärzte empfehlen für Freigänger-Katzen und Hunde mit viel Kontakt alle 3 Monate eine Entwurmung oder alternativ alle 3 Monate eine Kotuntersuchung auf Wurmeier, um unnötige Medikamente zu vermeiden."
+                "Für Freigänger-Katzen und Hunde mit viel Außenkontakt empfehlen Tierärzte oft alle drei Monate eine Entwurmung – oder alternativ eine regelmäßige Kotuntersuchung, um Medikamente nur bei Bedarf einzusetzen."
             }
             q.contains("katze leckt") || q.contains("ablecken") -> {
-                "Wenn deine Katze dich ableckt ('Allogrooming'), ist das ein starker Vertrauensbeweis. Sie markiert dich mit ihrem Gruppengeruch und festigt die soziale Bindung zu dir wie zu einem Familienmitglied."
+                "Wenn dich deine Katze ableckt, ist das meist ein starkes Zeichen von Vertrauen und Zugehörigkeit. Es gehört zum sozialen Pflegeverhalten."
             }
             else -> {
-                "Haustier-Tipp für $species: Eine ausgewogene Routine aus artgerechter Beschäftigung, hochwertiger Ernährung und verlässlichen Ruhezeiten stärkt das Urvertrauen deines Tieres am nachhaltigsten. (Hinweis: Vollständige dynamische KI-Antworten können über Firebase AI Logic aktiviert werden)."
+                "Allgemeiner Tipp für ${species.germanName}: Ein geregelter Alltag aus passender Beschäftigung, ausgewogener Ernährung und verlässlichen Ruhezeiten stärkt das Wohlbefinden deines Tieres am besten. Aktiviere bei Bedarf die Live-Suche unter „Privat“, um zusätzlich Wikipedia- oder DuckDuckGo-Infos abzurufen."
             }
         }
     }

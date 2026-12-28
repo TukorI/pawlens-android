@@ -1,14 +1,17 @@
 {
-  "modelFile": "pawlens_behavior_lite.tflite",
-  "status": "not-installed",
-  "task": "multi-class pet behavior image classification",
-  "labels": [
-    "Entspannt",
-    "Verspielt",
-    "Angst/Stress",
-    "Warnung/Abwehr",
-    "Reizüberflutung"
+  "modelFile": "pet_breed_model.tflite",
+  "alternativeFiles": [
+    "stanford_dogs.tflite",
+    "oxford_pet.tflite",
+    "efficientnet_lite0_fp32.tflite"
   ],
-  "diagnostic": false,
-  "minimumConfidence": 0.75
+  "status": "not-installed",
+  "task": "pet-breed-image-classification",
+  "format": "tflite-with-metadata",
+  "maxImportSizeMb": 100,
+  "recommendedDatasets": [
+    "Stanford Dogs (120 classes)",
+    "Oxford-IIIT Pet (37 classes)"
+  ],
+  "diagnostic": false
 }

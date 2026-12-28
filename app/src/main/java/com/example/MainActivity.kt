@@ -4,11 +4,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.LocalEthologyAiRepository
 import com.example.data.local.AppDatabase
+import com.example.data.privacy.AppThemeMode
 import com.example.data.repository.PetRepository
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.theme.PawLensTheme
@@ -22,21 +28,49 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val database = AppDatabase.getInstance(applicationContext)
+        val appContext = applicationContext
+        val database = AppDatabase.getInstance(appContext)
         val petRepository = PetRepository(
             petDao = database.petDao(),
             scanDao = database.behaviorScanDao(),
             healthDao = database.healthEntryDao()
         )
-        val aiRepository = LocalEthologyAiRepository(applicationContext)
 
-        val scannerViewModel = ScannerViewModel(petRepository, aiRepository, applicationContext)
-        val foodViewModel = FoodNutritionViewModel()
-        val profileViewModel = PetProfileViewModel(petRepository, applicationContext)
-        val encyclopediaViewModel = EncyclopediaViewModel(aiRepository, context = applicationContext)
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return when {
+                    modelClass.isAssignableFrom(ScannerViewModel::class.java) -> {
+                        ScannerViewModel(petRepository, LocalEthologyAiRepository(appContext), appContext) as T
+                    }
+                    modelClass.isAssignableFrom(FoodNutritionViewModel::class.java) -> {
+                        FoodNutritionViewModel() as T
+                    }
+                    modelClass.isAssignableFrom(PetProfileViewModel::class.java) -> {
+                        PetProfileViewModel(petRepository, appContext) as T
+                    }
+                    modelClass.isAssignableFrom(EncyclopediaViewModel::class.java) -> {
+                        EncyclopediaViewModel(LocalEthologyAiRepository(appContext), context = appContext) as T
+                    }
+                    else -> throw IllegalArgumentException("Unbekanntes ViewModel: ${modelClass.name}")
+                }
+            }
+        }
+
+        val provider = ViewModelProvider(this, factory)
+        val scannerViewModel = provider[ScannerViewModel::class.java]
+        val foodViewModel = provider[FoodNutritionViewModel::class.java]
+        val profileViewModel = provider[PetProfileViewModel::class.java]
+        val encyclopediaViewModel = provider[EncyclopediaViewModel::class.java]
 
         setContent {
-            PawLensTheme {
+            val themeMode by profileViewModel.themeMode.collectAsStateWithLifecycle()
+            val darkTheme = when (themeMode) {
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+            PawLensTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AppNavigation(
                         scannerViewModel = scannerViewModel,

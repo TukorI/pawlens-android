@@ -1,0 +1,1 @@
+Initial F-Droid-ready release with behavior guide, toxic food checker, ration calculator, pet passport (local photo, calendar reminders, weight chart, PDF export, JSON backup), breed encyclopedia, and opt-in search/vision integrations.

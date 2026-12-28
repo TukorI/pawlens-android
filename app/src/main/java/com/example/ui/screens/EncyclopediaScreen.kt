@@ -1,10 +1,9 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,9 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Pets
@@ -35,7 +32,6 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -43,6 +39,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.breed.BreedInfo
+import com.example.R
 import com.example.model.PetSpecies
 import com.example.ui.viewmodel.EncyclopediaViewModel
 
@@ -73,332 +71,38 @@ fun EncyclopediaScreen(
     val selectedBreed by viewModel.selectedBreed.collectAsStateWithLifecycle()
     val liveSearchResult by viewModel.liveSearchResult.collectAsStateWithLifecycle()
     val isSearchingLive by viewModel.isSearchingLive.collectAsStateWithLifecycle()
+    val liveSearchNoResult by viewModel.liveSearchNoResult.collectAsStateWithLifecycle()
     val qaMessages by viewModel.qaMessages.collectAsStateWithLifecycle()
     val isAnswering by viewModel.isAnswering.collectAsStateWithLifecycle()
+    val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Körpersprache, 1 = Rassen-Datenbank, 2 = Q&A & Freie Suche
+    LaunchedEffect(Unit) {
+        viewModel.refreshPrivacySettings()
+    }
+
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Körpersprache, 1 = Rassen, 2 = Suche & Ratgeber
     var questionInput by remember { mutableStateOf("") }
     var liveSearchInput by remember { mutableStateOf("") }
 
-    // Detail view for article
-    if (selectedArticle != null) {
-        val article = selectedArticle!!
-        LazyColumn(
+    selectedArticle?.let { article ->
+        ArticleDetailView(
+            article = article,
+            onBack = { viewModel.selectArticle(null) },
             modifier = modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            contentPadding = PaddingValues(bottom = 96.dp)
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { viewModel.selectArticle(null) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                    }
-                    Text(
-                        text = "Zurück zur Übersicht",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "${if (article.species == PetSpecies.DOG) "🐕 Hund" else "🐈 Katze"} • ${article.category}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = article.titleGerman,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = article.subtitleGerman,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text(
-                            text = "Biologischer Hintergrund",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = article.fullExplanation,
-                            style = MaterialTheme.typography.bodyMedium,
-                            lineHeight = 22.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "💡 Praxistipp für Halter:",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = article.practicalTip,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Medizinischer Hinweis",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                                Text(
-                                    text = "Dieser Artikel ersetzt keine tierärztliche Diagnose oder Behandlung. ${article.sourceLabel}; ${article.lastReviewed}; ${article.reviewStatus}.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        )
         return
     }
 
-    // Detail view for Breed
-    if (selectedBreed != null) {
-        val breed = selectedBreed!!
-        LazyColumn(
+    selectedBreed?.let { breed ->
+        BreedDetailView(
+            breed = breed,
+            isLiveSearchEnabled = isLiveSearchEnabled,
+            isSearchingLive = isSearchingLive,
+            liveSearchResult = liveSearchResult,
+            onBack = { viewModel.selectBreed(null) },
+            onFetchWikipedia = { viewModel.performLiveSearch(it) },
             modifier = modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            contentPadding = PaddingValues(bottom = 96.dp)
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { viewModel.selectBreed(null) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                    }
-                    Text(
-                        text = "Zurück zu allen Rassen",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "${if (breed.species == PetSpecies.DOG) "🐕" else "🐈"} ${breed.nameGerman}",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${breed.originCountry} • ${breed.category}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text(
-                            text = "Charakter & Wesen",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = breed.temperamentDescription,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Text(
-                            text = "Haupteigenschaften: ${breed.characterTraits.joinToString(" • ")}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Text("Energielevel", style = MaterialTheme.typography.labelSmall)
-                                    LinearProgressIndicator(
-                                        progress = { breed.energyLevel / 5f },
-                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
-                                    )
-                                    Text("${breed.energyLevel} von 5", style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Text("Fellverlust", style = MaterialTheme.typography.labelSmall)
-                                    LinearProgressIndicator(
-                                        progress = { breed.sheddingLevel / 5f },
-                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
-                                    )
-                                    Text("${breed.sheddingLevel} von 5", style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Quirks
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "🐾 Typische Körpersprache-Eigenheiten:",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = breed.typicalBodyLanguageQuirks,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = "🔊 Typische Lautäußerungen: ${breed.typicalVocalizations}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = "🏃 Auslastung & Bewegung: ${breed.exerciseNeedsGerman}",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = "✂️ Fellpflege: ${breed.groomingNeedsGerman}",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = "🩺 Gesundheitliche Prädispositionen:",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        breed.healthPredispositions.forEach { h ->
-                            Text(text = "• $h", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Free Online Search result for breed
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Freie Online-Recherche (Wikipedia)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        if (isSearchingLive) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else if (liveSearchResult != null) {
-                            Text(
-                                text = liveSearchResult!!.summaryGerman,
-                                style = MaterialTheme.typography.bodySmall,
-                                lineHeight = 18.sp
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Quelle: ${liveSearchResult!!.sourceName} (Frei & ohne Google-Tracking)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        } else {
-                            Button(
-                                onClick = { viewModel.performLiveSearch(breed.wikipediaTitle) },
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text("Artikel online abrufen")
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        )
         return
     }
 
@@ -406,16 +110,16 @@ fun EncyclopediaScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("encyclopedia_screen"),
-        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp)
+        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp)
     ) {
         item {
             Text(
-                text = "Wissen & Rassen-Lexikon",
+                text = stringResource(R.string.encyclopedia_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Interne Rassen-Datenbank, Verhaltensbiologie & freie Online-Recherche",
+                text = stringResource(R.string.encyclopedia_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -430,19 +134,43 @@ fun EncyclopediaScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Körpersprache", fontWeight = FontWeight.SemiBold) },
+                    text = {
+                        Text(
+                            stringResource(R.string.encyclopedia_tab_signals),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     icon = { Icon(Icons.Default.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Rassen-DB", fontWeight = FontWeight.SemiBold) },
+                    text = {
+                        Text(
+                            stringResource(R.string.encyclopedia_tab_breeds),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     icon = { Icon(Icons.Default.Pets, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("Freie Suche & Q&A", fontWeight = FontWeight.SemiBold) },
+                    text = {
+                        Text(
+                            stringResource(R.string.encyclopedia_tab_guide),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     icon = { Icon(Icons.Default.QuestionAnswer, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
             }
@@ -458,33 +186,17 @@ fun EncyclopediaScreen(
                     onValueChange = { viewModel.setSearchQuery(it) },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    placeholder = { Text("Artikel suchen (z.B. Schnurren, Gähnen...)") },
+                    placeholder = { Text(stringResource(R.string.encyclopedia_search_articles_hint)) },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = speciesFilter == null,
-                        onClick = { viewModel.setSpeciesFilter(null) },
-                        label = { Text("Alle") }
-                    )
-                    FilterChip(
-                        selected = speciesFilter == PetSpecies.DOG,
-                        onClick = { viewModel.setSpeciesFilter(PetSpecies.DOG) },
-                        label = { Text("🐕 Hunde") }
-                    )
-                    FilterChip(
-                        selected = speciesFilter == PetSpecies.CAT,
-                        onClick = { viewModel.setSpeciesFilter(PetSpecies.CAT) },
-                        label = { Text("🐈 Katzen") }
-                    )
-                }
+                SpeciesFilterChipsRow(
+                    speciesFilter = speciesFilter,
+                    onSelectSpecies = { viewModel.setSpeciesFilter(it) }
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
             }
@@ -534,33 +246,17 @@ fun EncyclopediaScreen(
                     onValueChange = { viewModel.setBreedSearchQuery(it) },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    placeholder = { Text("Rasse suchen (z.B. Retriever, Schäferhund, BKH...)") },
+                    placeholder = { Text(stringResource(R.string.encyclopedia_search_breeds_hint)) },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = speciesFilter == null,
-                        onClick = { viewModel.setSpeciesFilter(null) },
-                        label = { Text("Alle Rassen") }
-                    )
-                    FilterChip(
-                        selected = speciesFilter == PetSpecies.DOG,
-                        onClick = { viewModel.setSpeciesFilter(PetSpecies.DOG) },
-                        label = { Text("🐕 Hunde-Rassen") }
-                    )
-                    FilterChip(
-                        selected = speciesFilter == PetSpecies.CAT,
-                        onClick = { viewModel.setSpeciesFilter(PetSpecies.CAT) },
-                        label = { Text("🐈 Katzen-Rassen") }
-                    )
-                }
+                SpeciesFilterChipsRow(
+                    speciesFilter = speciesFilter,
+                    onSelectSpecies = { viewModel.setSpeciesFilter(it) }
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
             }
@@ -583,8 +279,12 @@ fun EncyclopediaScreen(
                             Text(
                                 text = "${if (breed.species == PetSpecies.DOG) "🐕" else "🐈"} ${breed.nameGerman}",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer
@@ -592,6 +292,7 @@ fun EncyclopediaScreen(
                                 Text(
                                     text = breed.originCountry,
                                     style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -636,16 +337,32 @@ fun EncyclopediaScreen(
                             Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Freie Online-Suche (Wikipedia & DuckDuckGo)",
+                                text = stringResource(R.string.encyclopedia_live_search_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            text = "Suche frei und ohne Google nach beliebigen Begriffen oder Krankheiten.",
+                            text = stringResource(R.string.encyclopedia_live_search_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        if (!isLiveSearchEnabled) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.encyclopedia_live_search_disabled_notice),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
@@ -653,17 +370,19 @@ fun EncyclopediaScreen(
                             OutlinedTextField(
                                 value = liveSearchInput,
                                 onValueChange = { liveSearchInput = it },
-                                placeholder = { Text("Begriff (z.B. Giardien, Zeckenschutz...)") },
+                                placeholder = { Text(stringResource(R.string.encyclopedia_live_search_placeholder)) },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp),
-                                singleLine = true
+                                singleLine = true,
+                                enabled = isLiveSearchEnabled
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
                                 onClick = { viewModel.performLiveSearch(liveSearchInput) },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                enabled = isLiveSearchEnabled
                             ) {
-                                Text("Suchen")
+                                Text(stringResource(R.string.action_search), maxLines = 1)
                             }
                         }
 
@@ -672,7 +391,10 @@ fun EncyclopediaScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Lade freies Wissen...", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(R.string.encyclopedia_live_search_loading),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
 
@@ -703,13 +425,20 @@ fun EncyclopediaScreen(
                                     )
                                 }
                             }
+                        } else if (liveSearchNoResult && !isSearchingLive && isLiveSearchEnabled) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.encyclopedia_live_search_no_result),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Frag PawLens (Ratgeber-Chat):",
+                    text = stringResource(R.string.encyclopedia_qa_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -753,7 +482,10 @@ fun EncyclopediaScreen(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("PawLens durchsucht lokales & freies Webwissen...", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(R.string.encyclopedia_qa_loading),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }
@@ -768,7 +500,7 @@ fun EncyclopediaScreen(
                     OutlinedTextField(
                         value = questionInput,
                         onValueChange = { questionInput = it },
-                        placeholder = { Text("Frage eingeben...") },
+                        placeholder = { Text(stringResource(R.string.encyclopedia_qa_placeholder)) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
                         singleLine = true
@@ -788,12 +520,40 @@ fun EncyclopediaScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Senden",
+                            contentDescription = stringResource(R.string.action_send),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SpeciesFilterChipsRow(
+    speciesFilter: PetSpecies?,
+    onSelectSpecies: (PetSpecies?) -> Unit
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        FilterChip(
+            selected = speciesFilter == null,
+            onClick = { onSelectSpecies(null) },
+            label = { Text(stringResource(R.string.filter_all), maxLines = 1) }
+        )
+        FilterChip(
+            selected = speciesFilter == PetSpecies.DOG,
+            onClick = { onSelectSpecies(PetSpecies.DOG) },
+            label = { Text(stringResource(R.string.species_dogs_chip), maxLines = 1) }
+        )
+        FilterChip(
+            selected = speciesFilter == PetSpecies.CAT,
+            onClick = { onSelectSpecies(PetSpecies.CAT) },
+            label = { Text(stringResource(R.string.species_cats_chip), maxLines = 1) }
+        )
     }
 }

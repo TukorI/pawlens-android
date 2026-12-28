@@ -2,8 +2,11 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,18 +19,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,19 +47,27 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
+import com.example.R
+import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.PrivacyPreferences
+import com.example.ui.theme.LocalPawSemanticColors
 import com.example.ui.viewmodel.PetProfileViewModel
 
 @Composable
@@ -62,22 +81,48 @@ fun SettingsPrivacyScreen(
         mutableStateOf(privacyPreferences.liveSearchEnabled)
     }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var browserError by remember { mutableStateOf<String?>(null) }
+    val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
+    val themeMode by profileViewModel.themeMode.collectAsStateWithLifecycle()
+    val backupMessage by profileViewModel.backupMessage.collectAsStateWithLifecycle()
+    val backupIsError by profileViewModel.backupIsError.collectAsStateWithLifecycle()
+    val semanticColors = LocalPawSemanticColors.current
+
+    LaunchedEffect(dataResetCount) {
+        liveSearchEnabled = privacyPreferences.liveSearchEnabled
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            profileViewModel.exportJsonBackup(uri)
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            profileViewModel.importJsonBackup(uri)
+        }
+    }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("settings_privacy_screen"),
-        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Text(
-                text = "Datenschutz & Projekt-Support",
+                text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "100% werbefrei, Open-Source & datenschutzfreundlich für maximales Tierwohl",
+                text = stringResource(R.string.settings_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -93,19 +138,19 @@ fun SettingsPrivacyScreen(
                     .testTag("support_project_card"),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.elevatedCardColors(
-                    containerColor = Color(0xFFFFFAF0)
+                    containerColor = semanticColors.supportCardBg
                 )
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFFDD00)
+                            color = semanticColors.supportAccent
                         ) {
                             Icon(
                                 Icons.Default.Coffee,
                                 contentDescription = null,
-                                tint = Color(0xFF2E1C00),
+                                tint = semanticColors.supportOnAccent,
                                 modifier = Modifier
                                     .padding(8.dp)
                                     .size(26.dp)
@@ -114,15 +159,15 @@ fun SettingsPrivacyScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Unterstütze dieses Projekt",
+                                text = stringResource(R.string.settings_support_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2E1C00)
+                                color = semanticColors.supportTitle
                             )
                             Text(
-                                text = "Entwickelt von tukori • 100% Werbefrei & Open Source",
+                                text = stringResource(R.string.settings_support_meta),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF5A4428)
+                                color = semanticColors.supportMeta
                             )
                         }
                     }
@@ -130,9 +175,9 @@ fun SettingsPrivacyScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "PawLens ist unabhängig, trackt keine Nutzer und verzichtet komplett auf Werbung. Wenn dir die App gefällt, kannst du die Weiterentwicklung mit einem virtuellen Kaffee unterstützen!",
+                        text = stringResource(R.string.settings_support_body),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF4A3B2C),
+                        color = semanticColors.supportBody,
                         lineHeight = 18.sp
                     )
 
@@ -140,12 +185,15 @@ fun SettingsPrivacyScreen(
 
                     Button(
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://buymeacoffee.com/tukori"))
-                            context.startActivity(intent)
+                            val opened = runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(context.getString(R.string.support_url)))
+                                context.startActivity(intent)
+                            }.isSuccess
+                            browserError = if (opened) null else context.getString(R.string.error_no_browser)
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFFDD00),
-                            contentColor = Color(0xFF2E1C00)
+                            containerColor = semanticColors.supportAccent,
+                            contentColor = semanticColors.supportOnAccent
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
@@ -155,12 +203,20 @@ fun SettingsPrivacyScreen(
                         Icon(Icons.Default.Coffee, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Buy Me a Coffee (tukori)",
+                            text = stringResource(R.string.settings_support_button),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    if (browserError != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = browserError.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
@@ -177,12 +233,12 @@ fun SettingsPrivacyScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFE8F5E9)
+                            color = semanticColors.statusSafeContainer
                         ) {
                             Icon(
                                 Icons.Default.VerifiedUser,
                                 contentDescription = null,
-                                tint = Color(0xFF2E7D32),
+                                tint = semanticColors.statusOnSafeContainer,
                                 modifier = Modifier
                                     .padding(8.dp)
                                     .size(24.dp)
@@ -191,14 +247,14 @@ fun SettingsPrivacyScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Datenschutz-Garantie",
+                                text = stringResource(R.string.settings_privacy_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Zero-Tracking & Privatsphäre",
+                                text = stringResource(R.string.settings_privacy_subtitle),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF2E7D32)
+                                color = semanticColors.statusOnSafeContainer
                             )
                         }
                     }
@@ -206,12 +262,12 @@ fun SettingsPrivacyScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     val points = listOf(
-                        "🔒 Offline-First: Alle Profile, Gewichtsdaten und Verhaltensanalysen werden lokal auf deinem Gerät gespeichert.",
-                        "🚫 Keine Werbung oder Tracking-Cookies: Die Kernfunktionen senden keine Nutzerdaten an den Entwickler.",
-                        "🌐 Optionale Suche: Wikipedia- und DuckDuckGo-Anfragen werden nur bei Nutzung der Live-Suche gesendet.",
-                        "☁️ Kein Android-Backup: Gesundheitsdaten werden nicht in Cloud- oder Geräte-Backups exportiert.",
-                        "📱 Datenschutz-Photo-Picker: Greift nur auf das explizit gewählte Einzelfoto zu – kein Zugriff auf andere Fotos.",
-                        "📖 Open-Source Philosophie: Transparent aufgebaut und individuell anpassbar."
+                        "• Lokal gespeichert: Profile, Gewichtsdaten und Einschätzungen bleiben auf deinem Gerät.",
+                        "• Keine Werbung: Die App blendet keine Anzeigen ein und erstellt keine Nutzerprofile.",
+                        "• Optionale Suche: Wikipedia und DuckDuckGo werden erst nach dem Einschalten unten angefragt.",
+                        "• Kein automatisches Backup: Gesundheitsdaten werden nicht in Cloud-Sicherungen exportiert.",
+                        "• Einzelfoto-Auswahl: Die App öffnet nur das Foto, das du selbst auswählst – ohne Galerie-Zugriff.",
+                        "• Offen einsehbar: Der Quellcode ist unter Apache 2.0 frei verfügbar."
                     )
 
                     points.forEach { pt ->
@@ -243,7 +299,7 @@ fun SettingsPrivacyScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Freie Wissens-Anbindung",
+                            text = stringResource(R.string.settings_open_search_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -252,12 +308,20 @@ fun SettingsPrivacyScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Im Reiter 'Lexikon' kannst du freies Wissen über DuckDuckGo und die deutsche Wikipedia abrufen. Dies geschieht ohne Nutzerprofile, ohne Werbe-IDs und unabhängig von kommerziellen Suchmaschinen.",
+                        text = stringResource(R.string.settings_open_search_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+        }
+
+        item {
+            LocalModelSettingsCard(resetVersion = dataResetCount)
+        }
+
+        item {
+            RemoteVisionSettingsCard(resetVersion = dataResetCount)
         }
 
         item {
@@ -273,12 +337,12 @@ fun SettingsPrivacyScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Live-Wissenssuche",
+                                text = stringResource(R.string.settings_live_search_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Erlaubt Wikipedia- und DuckDuckGo-Anfragen. Standardmäßig deaktiviert.",
+                                text = stringResource(R.string.settings_live_search_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -295,6 +359,127 @@ fun SettingsPrivacyScreen(
             }
         }
 
+        // Theme Selector Card (System / Light / Dark)
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("theme_selector_card"),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.settings_theme_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_theme_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AppThemeMode.entries.forEach { option ->
+                            val icon = when (option) {
+                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                                AppThemeMode.LIGHT -> Icons.Default.LightMode
+                                AppThemeMode.DARK -> Icons.Default.DarkMode
+                            }
+                            FilterChip(
+                                selected = themeMode == option,
+                                onClick = { profileViewModel.setThemeMode(option) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(option.labelGerman, maxLines = 1) },
+                                modifier = Modifier.testTag("theme_mode_${option.storageKey.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Local JSON Backup & Restore Card
+        item {
+            ElevatedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("local_backup_card"),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_backup_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_backup_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (backupMessage != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = backupMessage.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (backupIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { profileViewModel.clearBackupMessage() }) {
+                                Text(stringResource(R.string.action_ok))
+                            }
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { exportBackupLauncher.launch("pawlens_backup.json") },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("export_json_backup_button")
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_export), maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain")) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("import_json_backup_button")
+                        ) {
+                            Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_import), maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -303,14 +488,14 @@ fun SettingsPrivacyScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Lokale Daten löschen",
+                        text = stringResource(R.string.settings_delete_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Entfernt alle Tierprofile, Gesundheitsdaten und Verhaltensscans unwiderruflich von diesem Gerät.",
+                        text = stringResource(R.string.settings_delete_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -322,7 +507,7 @@ fun SettingsPrivacyScreen(
                             contentColor = MaterialTheme.colorScheme.onError
                         )
                     ) {
-                        Text("Alle Daten löschen")
+                        Text(stringResource(R.string.settings_delete_button))
                     }
                 }
             }
@@ -341,7 +526,13 @@ fun SettingsPrivacyScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("App", style = MaterialTheme.typography.bodyMedium)
-                        Text("PawLens", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            stringResource(R.string.app_name),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.End
+                        )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
@@ -349,7 +540,15 @@ fun SettingsPrivacyScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Version", style = MaterialTheme.typography.bodyMedium)
-                        Text("1.1.0 (Open Source)", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            "${BuildConfig.VERSION_NAME} (Open Source)",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
@@ -357,19 +556,27 @@ fun SettingsPrivacyScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Unterstützen", style = MaterialTheme.typography.bodyMedium)
-                        Text("buymeacoffee.com/tukori", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            "buymeacoffee.com/tukori",
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
-
         }
     }
 
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Alle lokalen Daten löschen?") },
-            text = { Text("Tierprofile, Gesundheits-Historie, Fotos und Verhaltensscans werden endgültig entfernt.") },
+            title = { Text(stringResource(R.string.settings_delete_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_delete_dialog_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -377,12 +584,12 @@ fun SettingsPrivacyScreen(
                         showDeleteDialog = false
                     }
                 ) {
-                    Text("Endgültig löschen", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.settings_delete_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Abbrechen")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )

@@ -1,0 +1,480 @@
+package com.example.data.backup
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import com.example.data.local.BehaviorScanEntity
+import com.example.data.local.HealthEntryEntity
+import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.PetPhotoStore
+import com.example.data.privacy.VetContact
+import com.example.data.privacy.VetContactStore
+import com.example.data.reminders.HealthReminderScheduler
+import com.example.data.repository.PetRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class BackupSummary(
+    val profileCount: Int,
+    val healthEntryCount: Int,
+    val scanCount: Int
+)
+
+class DataBackupManager(
+    private val context: Context,
+    private val petRepository: PetRepository
+) {
+    private val vetStore = VetContactStore(context)
+
+    suspend fun exportJsonBackup(targetUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        runCatching {
+            val profiles = petRepository.getAllProfilesOnce()
+            val entries = petRepository.getAllEntriesOnce()
+            val scans = petRepository.getAllScansOnce()
+            val vet = vetStore.load()
+
+            val json = buildBackupJson(profiles, entries, scans, vet)
+            val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
+
+            context.contentResolver.openOutputStream(targetUri)?.use { out ->
+                out.write(bytes)
+                out.flush()
+            } ?: error("Die Ausgabedatei konnte nicht geöffnet werden.")
+
+            BackupSummary(profiles.size, entries.size, scans.size)
+        }
+    }
+
+    suspend fun importJsonBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        runCatching {
+            val rawJson = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buf)
+                    if (read == -1) break
+                    total += read
+                    if (total > MAX_BACKUP_BYTES) {
+                        throw IllegalArgumentException("Die Backup-Datei ist größer als 5 MB.")
+                    }
+                    out.write(buf, 0, read)
+                }
+                out.toString(Charsets.UTF_8.name())
+            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+
+            val parsed = parseBackupJson(rawJson)
+            val oldToNewPetId = mutableMapOf<Long, Long>()
+            val newPetNames = mutableMapOf<Long, String>()
+
+            for ((oldId, profile) in parsed.profiles) {
+                val newId = petRepository.saveProfile(profile.copy(id = 0))
+                oldToNewPetId[oldId] = newId
+                newPetNames[newId] = profile.name
+            }
+
+            var importedEntries = 0
+            for (entry in parsed.healthEntries) {
+                val mappedPetId = oldToNewPetId[entry.petId] ?: continue
+                val newEntryId = petRepository.saveHealthEntry(entry.copy(id = 0, petId = mappedPetId))
+                if (entry.nextDueDate != null) {
+                    HealthReminderScheduler.scheduleReminder(
+                        context = context,
+                        entryId = newEntryId,
+                        petName = newPetNames[mappedPetId].orEmpty().ifBlank { "Dein Tier" },
+                        title = entry.title,
+                        dueDateMillis = entry.nextDueDate
+                    )
+                }
+                importedEntries++
+            }
+
+            var importedScans = 0
+            for (scan in parsed.scans) {
+                val mappedPetId = scan.petId?.let { oldToNewPetId[it] }
+                // Intentionally omit external photoUri on import to avoid dangling or untrusted file URIs.
+                petRepository.saveScan(scan.copy(id = 0, petId = mappedPetId, photoUri = null))
+                importedScans++
+            }
+
+            parsed.vetContact?.let { if (it.hasAnyInfo) vetStore.save(it) }
+
+            BackupSummary(parsed.profiles.size, importedEntries, importedScans)
+        }
+    }
+
+    suspend fun exportPetPassportPdf(
+        targetUri: Uri,
+        pet: PetProfileEntity,
+        entries: List<HealthEntryEntity>
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val vet = vetStore.load()
+            val document = PdfDocument()
+            try {
+                val pageWidth = 595 // A4 @ 72dpi
+                val pageHeight = 842
+                val margin = 42f
+                val dateFmt = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+
+                val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(33, 62, 54)
+                    textSize = 20f
+                    isFakeBoldText = true
+                }
+                val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(33, 62, 54)
+                    textSize = 13f
+                    isFakeBoldText = true
+                }
+                val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(45, 45, 45)
+                    textSize = 10.5f
+                }
+                val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(110, 110, 110)
+                    textSize = 9f
+                }
+                val linePaint = Paint().apply {
+                    color = Color.rgb(210, 215, 212)
+                    strokeWidth = 1f
+                }
+
+                var pageNumber = 1
+                var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                var canvas: Canvas = page.canvas
+                var y = margin + 10f
+
+                fun ensureSpace(needed: Float) {
+                    if (y + needed > pageHeight - margin) {
+                        document.finishPage(page)
+                        pageNumber++
+                        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                        canvas = page.canvas
+                        y = margin + 10f
+                    }
+                }
+
+                canvas.drawText("PawLens Tierpass", margin, y, titlePaint)
+                y += 18f
+                canvas.drawText("Erstellt am ${dateFmt.format(Date())} • Lokal auf dem Gerät erzeugt", margin, y, mutedPaint)
+                y += 16f
+                canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
+                y += 24f
+
+                val petPhoto: Bitmap? = PetPhotoStore(context).loadBitmap(pet.id)
+                try {
+                    val photoSize = 76f
+                    val sectionTopY = y
+                    if (petPhoto != null) {
+                        val photoLeft = pageWidth - margin - photoSize
+                        val photoTop = sectionTopY - 6f
+                        val destRect = RectF(photoLeft, photoTop, photoLeft + photoSize, photoTop + photoSize)
+                        val side = minOf(petPhoto.width, petPhoto.height)
+                        val srcLeft = (petPhoto.width - side) / 2
+                        val srcTop = (petPhoto.height - side) / 2
+                        val srcRect = Rect(srcLeft, srcTop, srcLeft + side, srcTop + side)
+
+                        val clipPath = Path().apply {
+                            addRoundRect(destRect, 10f, 10f, Path.Direction.CW)
+                        }
+                        canvas.save()
+                        canvas.clipPath(clipPath)
+                        canvas.drawBitmap(petPhoto, srcRect, destRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                        canvas.restore()
+
+                        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(190, 200, 194)
+                            style = Paint.Style.STROKE
+                            strokeWidth = 1f
+                        }
+                        canvas.drawRoundRect(destRect, 10f, 10f, borderPaint)
+                    }
+
+                    val maxInfoChars = if (petPhoto != null) 60 else 90
+                    canvas.drawText("Tierdaten", margin, y, sectionPaint)
+                    y += 18f
+                    val speciesLabel = if (pet.species == "CAT") "Katze" else "Hund"
+                    val weightStr = String.format(Locale.GERMANY, "%.1f kg", pet.weightKg)
+                    val infoLines = listOf(
+                        "Name: ${pet.name} ($speciesLabel)",
+                        "Rasse: ${pet.breed.ifBlank { "Keine Angabe" }}",
+                        "Geburtsjahr: ${pet.birthYear} • Gewicht: $weightStr",
+                        "Chipnummer: ${pet.chipNumber.ifBlank { "Keine hinterlegt" }}"
+                    )
+                    infoLines.forEach { line ->
+                        canvas.drawText(line.take(maxInfoChars), margin, y, bodyPaint)
+                        y += 16f
+                    }
+                    if (pet.notes.isNotBlank()) {
+                        canvas.drawText("Notizen: ${pet.notes.replace('\n', ' ').take(maxInfoChars + 4)}", margin, y, bodyPaint)
+                        y += 18f
+                    }
+                    if (petPhoto != null) {
+                        y = maxOf(y, sectionTopY + photoSize + 6f)
+                    }
+                } finally {
+                    petPhoto?.recycle()
+                }
+
+                if (vet.hasAnyInfo) {
+                    y += 8f
+                    canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
+                    y += 22f
+                    canvas.drawText("Tierarzt & Notfallkontakt", margin, y, sectionPaint)
+                    y += 18f
+                    if (vet.clinicName.isNotBlank()) {
+                        canvas.drawText("Praxis: ${vet.clinicName.take(80)}", margin, y, bodyPaint)
+                        y += 15f
+                    }
+                    if (vet.phoneNumber.isNotBlank()) {
+                        canvas.drawText("Telefon: ${vet.phoneNumber.take(40)}", margin, y, bodyPaint)
+                        y += 15f
+                    }
+                    if (vet.emergencyNote.isNotBlank()) {
+                        canvas.drawText("Hinweis: ${vet.emergencyNote.replace('\n', ' ').take(90)}", margin, y, bodyPaint)
+                        y += 15f
+                    }
+                }
+
+                y += 10f
+                canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
+                y += 22f
+                canvas.drawText("Gesundheitseinträge (${entries.size})", margin, y, sectionPaint)
+                y += 18f
+
+                if (entries.isEmpty()) {
+                    canvas.drawText("Keine Einträge vorhanden.", margin, y, mutedPaint)
+                } else {
+                    entries.forEach { entry ->
+                        ensureSpace(46f)
+                        val dateText = dateFmt.format(Date(entry.timestamp))
+                        val weightPart = entry.weightValue?.let {
+                            " • ${String.format(Locale.GERMANY, "%.1f kg", it)}"
+                        }.orEmpty()
+                        canvas.drawText("$dateText  [${entry.category}] ${entry.title.take(58)}$weightPart", margin, y, bodyPaint)
+                        y += 14f
+                        val detailParts = buildList {
+                            if (entry.notes.isNotBlank()) add(entry.notes.replace('\n', ' ').take(95))
+                            entry.nextDueDate?.let { add("Fällig: ${dateFmt.format(Date(it))}") }
+                        }
+                        if (detailParts.isNotEmpty()) {
+                            canvas.drawText(detailParts.joinToString(" | "), margin + 10f, y, mutedPaint)
+                            y += 14f
+                        }
+                        y += 6f
+                    }
+                }
+
+                document.finishPage(page)
+
+                context.contentResolver.openOutputStream(targetUri)?.use { out ->
+                    document.writeTo(out)
+                    out.flush()
+                } ?: error("Die PDF-Datei konnte nicht geschrieben werden.")
+            } finally {
+                document.close()
+            }
+        }
+    }
+
+    internal data class ParsedBackup(
+        val profiles: List<Pair<Long, PetProfileEntity>>,
+        val healthEntries: List<HealthEntryEntity>,
+        val scans: List<BehaviorScanEntity>,
+        val vetContact: VetContact?
+    )
+
+    companion object {
+        const val BACKUP_FORMAT_VERSION = 1
+        private const val MAX_BACKUP_BYTES = 5 * 1024 * 1024
+        private const val MAX_PROFILES = 200
+        private const val MAX_ENTRIES = 5000
+        private const val MAX_SCANS = 5000
+
+        internal fun buildBackupJson(
+            profiles: List<PetProfileEntity>,
+            entries: List<HealthEntryEntity>,
+            scans: List<BehaviorScanEntity>,
+            vetContact: VetContact
+        ): JSONObject {
+            return JSONObject().apply {
+                put("app", "PawLens")
+                put("schemaVersion", BACKUP_FORMAT_VERSION)
+                put("exportedAt", System.currentTimeMillis())
+                put("vetContact", JSONObject().apply {
+                    put("clinicName", vetContact.clinicName)
+                    put("phoneNumber", vetContact.phoneNumber)
+                    put("emergencyNote", vetContact.emergencyNote)
+                })
+                put("profiles", JSONArray().apply {
+                    profiles.forEach { p ->
+                        put(JSONObject().apply {
+                            put("id", p.id)
+                            put("name", p.name)
+                            put("species", p.species)
+                            put("breed", p.breed)
+                            put("birthYear", p.birthYear)
+                            put("weightKg", p.weightKg)
+                            put("notes", p.notes)
+                            put("chipNumber", p.chipNumber)
+                        })
+                    }
+                })
+                put("healthEntries", JSONArray().apply {
+                    entries.forEach { e ->
+                        put(JSONObject().apply {
+                            put("petId", e.petId)
+                            put("timestamp", e.timestamp)
+                            put("category", e.category)
+                            put("title", e.title)
+                            put("notes", e.notes)
+                            e.weightValue?.let { put("weightValue", it) }
+                            e.nextDueDate?.let { put("nextDueDate", it) }
+                        })
+                    }
+                })
+                put("scans", JSONArray().apply {
+                    scans.forEach { s ->
+                        put(JSONObject().apply {
+                            s.petId?.let { put("petId", it) }
+                            put("petName", s.petName)
+                            put("timestamp", s.timestamp)
+                            put("species", s.species)
+                            put("emotionTitle", s.emotionTitle)
+                            put("stressLevel", s.stressLevel)
+                            put("summary", s.summary)
+                            put("detailedMeaning", s.detailedMeaning)
+                            put("recommendations", s.recommendations)
+                        })
+                    }
+                })
+            }
+        }
+
+        internal fun parseBackupJson(rawJson: String): ParsedBackup {
+            val root = JSONObject(rawJson)
+            val appName = root.optString("app")
+            if (appName != "PawLens") {
+                throw IllegalArgumentException("Dies ist keine gültige PawLens-Backup-Datei.")
+            }
+            val version = root.optInt("schemaVersion", -1)
+            if (version != BACKUP_FORMAT_VERSION) {
+                throw IllegalArgumentException("Nicht unterstützte Backup-Version ($version).")
+            }
+
+            val profilesArr = root.optJSONArray("profiles") ?: JSONArray()
+            if (profilesArr.length() > MAX_PROFILES) {
+                throw IllegalArgumentException("Zu viele Profile in der Backup-Datei.")
+            }
+            val profiles = buildList {
+                for (i in 0 until profilesArr.length()) {
+                    val obj = profilesArr.optJSONObject(i) ?: continue
+                    val oldId = obj.optLong("id", (i + 1).toLong())
+                    val name = obj.optString("name").trim().take(80)
+                    if (name.isEmpty()) continue
+                    val species = if (obj.optString("species") == "CAT") "CAT" else "DOG"
+                    val birthYear = obj.optInt("birthYear", 2022).coerceIn(1990, 2100)
+                    val weight = obj.optDouble("weightKg", 10.0).let {
+                        if (it.isFinite()) it.coerceIn(0.1, 150.0) else 10.0
+                    }
+                    add(
+                        oldId to PetProfileEntity(
+                            name = name,
+                            species = species,
+                            breed = obj.optString("breed").trim().take(80),
+                            birthYear = birthYear,
+                            weightKg = weight,
+                            notes = obj.optString("notes").trim().take(1000),
+                            chipNumber = obj.optString("chipNumber").trim().take(40)
+                        )
+                    )
+                }
+            }
+
+            val validCategories = setOf("IMPFUNG", "WURMKUR", "GEWICHT", "TIERARZT")
+            val entriesArr = root.optJSONArray("healthEntries") ?: JSONArray()
+            if (entriesArr.length() > MAX_ENTRIES) {
+                throw IllegalArgumentException("Zu viele Gesundheitseinträge in der Backup-Datei.")
+            }
+            val entries = buildList {
+                for (i in 0 until entriesArr.length()) {
+                    val obj = entriesArr.optJSONObject(i) ?: continue
+                    val petId = obj.optLong("petId", -1L)
+                    if (petId <= 0L) continue
+                    val category = obj.optString("category", "TIERARZT").uppercase()
+                    val safeCategory = if (category in validCategories) category else "TIERARZT"
+                    val title = obj.optString("title").trim().take(120).ifEmpty { "Eintrag" }
+                    val weightVal = if (obj.has("weightValue") && !obj.isNull("weightValue")) {
+                        obj.optDouble("weightValue").takeIf { it.isFinite() && it in 0.1..150.0 }
+                    } else null
+                    val nextDue = if (obj.has("nextDueDate") && !obj.isNull("nextDueDate")) {
+                        obj.optLong("nextDueDate").takeIf { it > 0L }
+                    } else null
+                    add(
+                        HealthEntryEntity(
+                            petId = petId,
+                            timestamp = obj.optLong("timestamp", System.currentTimeMillis()).coerceAtLeast(1L),
+                            category = safeCategory,
+                            title = title,
+                            notes = obj.optString("notes").trim().take(1000),
+                            weightValue = weightVal,
+                            nextDueDate = nextDue
+                        )
+                    )
+                }
+            }
+
+            val scansArr = root.optJSONArray("scans") ?: JSONArray()
+            if (scansArr.length() > MAX_SCANS) {
+                throw IllegalArgumentException("Zu viele Verhaltensscans in der Backup-Datei.")
+            }
+            val scans = buildList {
+                for (i in 0 until scansArr.length()) {
+                    val obj = scansArr.optJSONObject(i) ?: continue
+                    val petId = if (obj.has("petId") && !obj.isNull("petId")) {
+                        obj.optLong("petId").takeIf { it > 0L }
+                    } else null
+                    add(
+                        BehaviorScanEntity(
+                            petId = petId,
+                            petName = obj.optString("petName", "Haustier").trim().take(80),
+                            timestamp = obj.optLong("timestamp", System.currentTimeMillis()).coerceAtLeast(1L),
+                            species = if (obj.optString("species") == "CAT") "CAT" else "DOG",
+                            emotionTitle = obj.optString("emotionTitle").trim().take(120),
+                            stressLevel = obj.optInt("stressLevel", 0).coerceIn(0, 10),
+                            summary = obj.optString("summary").trim().take(2000),
+                            detailedMeaning = obj.optString("detailedMeaning").trim().take(2000),
+                            recommendations = obj.optString("recommendations").trim().take(2000),
+                            photoUri = null
+                        )
+                    )
+                }
+            }
+
+            val vetObj = root.optJSONObject("vetContact")
+            val vetContact = vetObj?.let {
+                VetContact(
+                    clinicName = it.optString("clinicName").trim().take(120),
+                    phoneNumber = VetContactStore.sanitizePhone(it.optString("phoneNumber")),
+                    emergencyNote = it.optString("emergencyNote").trim().take(300)
+                )
+            }
+
+            return ParsedBackup(profiles, entries, scans, vetContact)
+        }
+    }
+}
