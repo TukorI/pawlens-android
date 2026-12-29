@@ -75,12 +75,12 @@ fun NearbyPlacesCard(
     locationLabel: String?,
     errorMessage: String?,
     isSearching: Boolean,
-    hasExistingVetContact: Boolean = false,
     onSearch: (query: String, radiusMeters: Int, category: NearbyPlaceCategory?) -> Unit,
     onClearResults: () -> Unit,
     onSaveAsVetContact: (VetContact) -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hasExistingVetContact: Boolean = false
 ) {
     val context = LocalContext.current
     val semanticColors = LocalPawSemanticColors.current

@@ -43,6 +43,7 @@ googleid = "1.1.1"
 tensorflowLiteTaskVision = "0.4.4"
 tesseract4android = "4.9.0"
 roomTesting = "2.7.0"
+exifinterface = "1.3.7"
 
 
 [libraries]
@@ -100,6 +101,7 @@ androidx-credentials-play-services = { group = "androidx.credentials", name = "c
 googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 tensorflow-lite-task-vision = { group = "org.tensorflow", name = "tensorflow-lite-task-vision", version.ref = "tensorflowLiteTaskVision" }
 tesseract4android = { group = "cz.adaptech.tesseract4android", name = "tesseract4android", version.ref = "tesseract4android" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 
 [plugins]

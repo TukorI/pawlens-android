@@ -29,12 +29,16 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +47,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.example.data.breed.BreedDatabase
+import com.example.model.PetSpecies
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -157,6 +163,7 @@ internal fun TierpassScanSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TierpassReviewContent(
     scanResult: com.example.data.passport.ParsedTierpassResult,
@@ -207,6 +214,20 @@ private fun TierpassReviewContent(
     var chipNumber by remember(scanResult) { mutableStateOf(scanResult.chipNumber) }
     var showRawOcr by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
+    var breedDropdownExpanded by remember { mutableStateOf(false) }
+
+    val petSpeciesEnum = if (species == "DOG") PetSpecies.DOG else PetSpecies.CAT
+    val breedSuggestions = remember(breed, petSpeciesEnum) {
+        val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum)
+            .map { it.nameGerman }
+            .distinct()
+        val withMix = if (breed.isBlank() || "mischling".contains(breed.trim(), ignoreCase = true)) {
+            listOf("Mischling") + matches
+        } else {
+            matches
+        }
+        withMix.take(8)
+    }
 
     var nextManualId by remember(scanResult) { mutableLongStateOf(5000L) }
     val editableEntries = remember(scanResult) {
@@ -339,13 +360,46 @@ private fun TierpassReviewContent(
                             label = { Text(stringResource(R.string.species_cat_chip)) }
                         )
                     }
-                    OutlinedTextField(
-                        value = breed,
-                        onValueChange = { breed = it },
-                        label = { Text("Rasse") },
-                        singleLine = true,
+                    ExposedDropdownMenuBox(
+                        expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty(),
+                        onExpandedChange = { breedDropdownExpanded = it },
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        OutlinedTextField(
+                            value = breed,
+                            onValueChange = {
+                                breed = it
+                                breedDropdownExpanded = true
+                            },
+                            label = { Text("Rasse") },
+                            placeholder = { Text("Tippen für Vorschläge …") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(
+                                    expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty()
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryEditable, enabled = true)
+                                .fillMaxWidth()
+                                .testTag("tierpass_breed_input")
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty(),
+                            onDismissRequest = { breedDropdownExpanded = false }
+                        ) {
+                            breedSuggestions.forEach { suggestion ->
+                                DropdownMenuItem(
+                                    text = { Text(suggestion) },
+                                    onClick = {
+                                        breed = suggestion
+                                        breedDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = birthYearText,
@@ -445,7 +499,7 @@ private fun TierpassReviewContent(
                 )
             }
         } else {
-            editableEntries.forEachIndexed { idx, entry ->
+            editableEntries.forEach { entry ->
                 PawHairlineCard(
                     containerColor = if (entry.selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                 ) {
@@ -457,7 +511,10 @@ private fun TierpassReviewContent(
                             Checkbox(
                                 checked = entry.selected,
                                 onCheckedChange = { checked ->
-                                    editableEntries[idx] = entry.copy(selected = checked)
+                                    val targetIdx = editableEntries.indexOfFirst { it.tempId == entry.tempId }
+                                    if (targetIdx != -1) {
+                                        editableEntries[targetIdx] = entry.copy(selected = checked)
+                                    }
                                 }
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -469,7 +526,9 @@ private fun TierpassReviewContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { editableEntries.removeAt(idx) }) {
+                            IconButton(onClick = {
+                                editableEntries.removeAll { it.tempId == entry.tempId }
+                            }) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
                                     contentDescription = stringResource(R.string.action_delete),
@@ -480,7 +539,10 @@ private fun TierpassReviewContent(
                         OutlinedTextField(
                             value = entry.title,
                             onValueChange = { updated ->
-                                editableEntries[idx] = entry.copy(title = updated)
+                                val targetIdx = editableEntries.indexOfFirst { it.tempId == entry.tempId }
+                                if (targetIdx != -1) {
+                                    editableEntries[targetIdx] = entry.copy(title = updated)
+                                }
                             },
                             label = { Text("Bezeichnung") },
                             singleLine = true,

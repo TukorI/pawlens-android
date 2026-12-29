@@ -120,6 +120,7 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.tensorflow.lite.task.vision)
   implementation(libs.tesseract4android)
+  implementation(libs.androidx.exifinterface)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

@@ -134,6 +134,7 @@ class DataBackupManager(
         runCatching {
             val vet = vetStore.load()
             val document = PdfDocument()
+            var activePage: PdfDocument.Page? = null
             try {
                 val pageWidth = 595 // A4 @ 72dpi
                 val pageHeight = 842
@@ -165,14 +166,17 @@ class DataBackupManager(
 
                 var pageNumber = 1
                 var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                activePage = page
                 var canvas: Canvas = page.canvas
                 var y = margin + 10f
 
                 fun ensureSpace(needed: Float) {
                     if (y + needed > pageHeight - margin) {
                         document.finishPage(page)
+                        activePage = null
                         pageNumber++
                         page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                        activePage = page
                         canvas = page.canvas
                         y = margin + 10f
                     }
@@ -292,13 +296,37 @@ class DataBackupManager(
                 }
 
                 document.finishPage(page)
-
-                appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
-                    document.writeTo(out)
-                    out.flush()
-                } ?: error("Die PDF-Datei konnte nicht geschrieben werden.")
-            } finally {
+                activePage = null
                 document.close()
+
+                val tempFile = java.io.File(appContext.cacheDir, "passport_export_${System.currentTimeMillis()}.pdf")
+                java.io.FileOutputStream(tempFile).use { fos ->
+                    document.writeTo(fos)
+                    fos.flush()
+                }
+
+                val written = appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
+                    java.io.FileInputStream(tempFile).use { input -> input.copyTo(out) }
+                    out.flush()
+                    true
+                } ?: run {
+                    val file = java.io.File(targetUri.path.orEmpty())
+                    if (file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true) {
+                        java.io.FileInputStream(tempFile).use { input ->
+                            java.io.FileOutputStream(file).use { out -> input.copyTo(out) }
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                tempFile.delete()
+                if (!written) {
+                    error("Die PDF-Datei konnte nicht geschrieben werden.")
+                }
+            } finally {
+                runCatching { activePage?.let { document.finishPage(it) } }
+                runCatching { document.close() }
             }
         }
     }

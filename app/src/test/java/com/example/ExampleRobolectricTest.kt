@@ -732,4 +732,34 @@ class ExampleRobolectricTest {
       com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Käse", com.example.model.PetSpecies.CAT)
     )
   }
+
+  @Test
+  fun `imageProcessingUtils and pdfExport handle normal and edge cases robustly`() = kotlinx.coroutines.test.runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+
+    // Check ExifInterface fallback when Uri does not exist
+    val dummyUri = android.net.Uri.parse("file:///nonexistent/photo.jpg")
+    val orientation = com.example.data.privacy.ImageProcessingUtils.readExifOrientation(context, dummyUri)
+    assertEquals(androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL, orientation)
+
+    // Check DataBackupManager PDF generation into temporary file
+    val db = com.example.data.local.AppDatabase.getInstance(context)
+    val petRepo = com.example.data.repository.PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao())
+    val backupManager = com.example.data.backup.DataBackupManager(context, petRepo)
+    val tempPdfFile = java.io.File(context.cacheDir, "test_passport_${System.currentTimeMillis()}.pdf")
+    val tempPdfUri = android.net.Uri.fromFile(tempPdfFile)
+    val pet = PetProfileEntity(id = 1L, name = "Luna", species = "DOG", breed = "Golden Retriever", weightKg = 28.5)
+    val entries = listOf(
+      com.example.data.local.HealthEntryEntity(
+        petId = 1L,
+        category = "IMPFUNG",
+        title = "Tollwut",
+        timestamp = System.currentTimeMillis()
+      )
+    )
+    val result = backupManager.exportPetPassportPdf(tempPdfUri, pet, entries)
+    assertTrue(result.isSuccess)
+    assertTrue(tempPdfFile.exists() && tempPdfFile.length() > 0)
+    tempPdfFile.delete()
+  }
 }
