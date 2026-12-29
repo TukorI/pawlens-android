@@ -2,6 +2,7 @@ package com.example.data.network
 
 import android.util.Log
 import com.example.data.food.PetFoodCatalog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -56,7 +57,7 @@ class OpenPetFoodFactsService {
             }
         }
 
-        runCatching {
+        try {
             val encoded = URLEncoder.encode(cleaned, "UTF-8")
             val url = "https://world.openpetfoodfacts.org/cgi/search.pl" +
                 "?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=12" +
@@ -69,14 +70,21 @@ class OpenPetFoodFactsService {
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    error("Open Pet Food Facts antwortete mit Status ${response.code}.")
+                    return@withContext Result.failure(
+                        IllegalStateException("Open Pet Food Facts antwortete mit Status ${response.code}.")
+                    )
                 }
                 val body = readResponseBounded(response, MAX_RESPONSE_BYTES)
-                    ?: error("Antwort zu groß oder leer.")
-                parseSearchResponse(body)
+                    ?: return@withContext Result.failure(
+                        IllegalStateException("Antwort zu groß oder leer.")
+                    )
+                Result.success(parseSearchResponse(body))
             }
-        }.onFailure { e ->
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
             Log.w("OpenPetFoodFacts", "Search failed: ${e.javaClass.simpleName}")
+            Result.failure(e)
         }
     }
 
@@ -84,7 +92,7 @@ class OpenPetFoodFactsService {
         val cleanCode = barcode.filter { it.isDigit() }
         if (cleanCode.length !in 8..14) return@withContext Result.success(null)
 
-        runCatching {
+        try {
             val url = "https://world.openpetfoodfacts.org/api/v2/product/$cleanCode.json" +
                 "?fields=code,product_name,product_name_de,brands,quantity,nutriments,categories_tags"
             val request = Request.Builder()
@@ -93,18 +101,23 @@ class OpenPetFoodFactsService {
                 .build()
 
             client.newCall(request).execute().use { response ->
-                if (response.code == 404) return@use null
+                if (response.code == 404) return@withContext Result.success(null)
                 if (!response.isSuccessful) {
-                    error("Barcode-Abfrage fehlgeschlagen (Status ${response.code}).")
+                    return@withContext Result.failure(
+                        IllegalStateException("Barcode-Abfrage fehlgeschlagen (Status ${response.code}).")
+                    )
                 }
-                val body = readResponseBounded(response, MAX_RESPONSE_BYTES) ?: return@use null
-                val root = JSONObject(body)
-                if (root.optInt("status", 0) != 1) return@use null
-                val productObj = root.optJSONObject("product") ?: return@use null
-                parseProductJson(productObj)
+                val body = readResponseBounded(response, MAX_RESPONSE_BYTES) ?: return@withContext Result.success(null)
+                val root = runCatching { JSONObject(body) }.getOrNull() ?: return@withContext Result.success(null)
+                if (root.optInt("status", 0) != 1) return@withContext Result.success(null)
+                val productObj = root.optJSONObject("product") ?: return@withContext Result.success(null)
+                Result.success(parseProductJson(productObj))
             }
-        }.onFailure { e ->
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
             Log.w("OpenPetFoodFacts", "Barcode lookup failed: ${e.javaClass.simpleName}")
+            Result.failure(e)
         }
     }
 
@@ -113,7 +126,7 @@ class OpenPetFoodFactsService {
         private const val MAX_RESPONSE_BYTES = 512 * 1024
 
         internal fun parseSearchResponse(rawJson: String): List<OpenPetFoodProduct> {
-            val root = JSONObject(rawJson)
+            val root = runCatching { JSONObject(rawJson) }.getOrNull() ?: return emptyList()
             val arr = root.optJSONArray("products") ?: return emptyList()
             val results = mutableListOf<OpenPetFoodProduct>()
             val seenTitles = mutableSetOf<String>()

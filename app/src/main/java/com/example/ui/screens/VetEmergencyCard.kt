@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.privacy.VetContact
+import com.example.data.privacy.VetContactStore
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 
@@ -124,7 +125,8 @@ fun VetEmergencyCard(
                     OutlinedButton(
                         onClick = {
                             val opened = runCatching {
-                                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${vetContact.phoneNumber}"))
+                                val dialNumber = VetContactStore.sanitizePhone(vetContact.phoneNumber)
+                                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dialNumber, null))
                                 context.startActivity(dialIntent)
                             }.isSuccess
                             dialError = if (opened) null else noDialerMessage

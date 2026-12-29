@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -61,10 +62,10 @@ import com.example.R
 import com.example.data.network.NearbyPlace
 import com.example.data.network.NearbyPlaceCategory
 import com.example.data.privacy.VetContact
+import com.example.data.privacy.VetContactStore
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.theme.LocalPawSemanticColors
-import java.net.URLEncoder
 import java.util.Locale
 
 @Composable
@@ -74,6 +75,7 @@ fun NearbyPlacesCard(
     locationLabel: String?,
     errorMessage: String?,
     isSearching: Boolean,
+    hasExistingVetContact: Boolean = false,
     onSearch: (query: String, radiusMeters: Int, category: NearbyPlaceCategory?) -> Unit,
     onClearResults: () -> Unit,
     onSaveAsVetContact: (VetContact) -> Unit,
@@ -86,10 +88,13 @@ fun NearbyPlacesCard(
     var locationInput by rememberSaveable { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<NearbyPlaceCategory?>(null) }
     var radiusKm by rememberSaveable { mutableIntStateOf(5) }
+    var showAllResults by remember { mutableStateOf(false) }
+    var pendingVetToSave by remember { mutableStateOf<VetContact?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
 
     val triggerSearch = {
         actionError = null
+        showAllResults = false
         onSearch(locationInput, radiusKm * 1000, selectedCategory)
     }
 
@@ -200,7 +205,15 @@ fun NearbyPlacesCard(
                             ).forEach { (cat, label) ->
                                 FilterChip(
                                     selected = selectedCategory == cat,
-                                    onClick = { selectedCategory = cat },
+                                    onClick = {
+                                        if (selectedCategory != cat) {
+                                            selectedCategory = cat
+                                            if (locationLabel != null && locationInput.trim().length >= 2) {
+                                                showAllResults = false
+                                                onSearch(locationInput, radiusKm * 1000, cat)
+                                            }
+                                        }
+                                    },
                                     label = { Text(label, maxLines = 1) }
                                 )
                             }
@@ -213,7 +226,15 @@ fun NearbyPlacesCard(
                             listOf(5, 10, 20).forEach { km ->
                                 FilterChip(
                                     selected = radiusKm == km,
-                                    onClick = { radiusKm = km },
+                                    onClick = {
+                                        if (radiusKm != km) {
+                                            radiusKm = km
+                                            if (locationLabel != null && locationInput.trim().length >= 2) {
+                                                showAllResults = false
+                                                onSearch(locationInput, km * 1000, selectedCategory)
+                                            }
+                                        }
+                                    },
                                     label = { Text("$km km", maxLines = 1) }
                                 )
                             }
@@ -278,15 +299,16 @@ fun NearbyPlacesCard(
                                 }
                             }
 
-                            places.take(15).forEach { place ->
+                            val displayedPlaces = if (showAllResults) places else places.take(15)
+                            displayedPlaces.forEach { place ->
                                 NearbyPlaceRow(
                                     place = place,
                                     isVet = place.category == NearbyPlaceCategory.VET,
                                     emergencyBg = semanticColors.statusDangerContainer,
                                     emergencyFg = semanticColors.statusOnDangerContainer,
                                     onOpenMap = {
-                                        val encodedLabel = URLEncoder.encode(place.name, "UTF-8")
-                                        val geoUri = Uri.parse("geo:${place.lat},${place.lon}?q=${place.lat},${place.lon}($encodedLabel)")
+                                        val safeLabel = Uri.encode(place.name.replace("(", " ").replace(")", " ").trim())
+                                        val geoUri = Uri.parse("geo:${place.lat},${place.lon}?q=${place.lat},${place.lon}($safeLabel)")
                                         val openedGeo = runCatching {
                                             context.startActivity(Intent(Intent.ACTION_VIEW, geoUri))
                                         }.isSuccess
@@ -301,8 +323,10 @@ fun NearbyPlacesCard(
                                         }
                                     },
                                     onCall = { phone ->
+                                        val dialNumber = VetContactStore.sanitizePhone(phone)
+                                        val telUri = Uri.fromParts("tel", dialNumber, null)
                                         val opened = runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                                            context.startActivity(Intent(Intent.ACTION_DIAL, telUri))
                                         }.isSuccess
                                         actionError = if (opened) null else "Keine Telefon-App gefunden."
                                     },
@@ -311,15 +335,28 @@ fun NearbyPlacesCard(
                                             place.address,
                                             place.openingHours?.let { "Öffnungszeiten: $it" }
                                         )
-                                        onSaveAsVetContact(
-                                            VetContact(
-                                                clinicName = place.name,
-                                                phoneNumber = place.phone.orEmpty(),
-                                                emergencyNote = noteParts.joinToString(" • ")
-                                            )
+                                        val candidate = VetContact(
+                                            clinicName = place.name,
+                                            phoneNumber = place.phone.orEmpty(),
+                                            emergencyNote = noteParts.joinToString(" • ")
                                         )
+                                        if (hasExistingVetContact || candidate.phoneNumber.isBlank()) {
+                                            pendingVetToSave = candidate
+                                        } else {
+                                            onSaveAsVetContact(candidate)
+                                        }
                                     }
                                 )
+                            }
+
+                            if (!showAllResults && places.size > 15) {
+                                OutlinedButton(
+                                    onClick = { showAllResults = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Alle ${places.size} Treffer anzeigen")
+                                }
                             }
                         }
 
@@ -332,6 +369,39 @@ fun NearbyPlacesCard(
                 }
             }
         }
+    }
+
+    pendingVetToSave?.let { candidate ->
+        val warningText = buildString {
+            if (hasExistingVetContact) {
+                append("Dein bisheriger Tierarzt-Notfallkontakt wird durch „${candidate.clinicName}“ ersetzt.")
+            } else {
+                append("„${candidate.clinicName}“ als Notfallkontakt speichern?")
+            }
+            if (candidate.phoneNumber.isBlank()) {
+                append("\n\nHinweis: Bei OpenStreetMap ist für diese Praxis keine Telefonnummer hinterlegt. Du kannst sie danach manuell ergänzen.")
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { pendingVetToSave = null },
+            title = { Text("Notfallkontakt übernehmen?", fontWeight = FontWeight.Bold) },
+            text = { Text(warningText) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onSaveAsVetContact(candidate)
+                        pendingVetToSave = null
+                    }
+                ) {
+                    Text(stringResource(R.string.action_apply))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingVetToSave = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 }
 

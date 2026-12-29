@@ -280,18 +280,22 @@ class PetProfileViewModel(
     }
 
     fun saveProfile(profile: PetProfileEntity) {
+        val cleanName = profile.name.trim()
+        if (cleanName.isEmpty()) return
+        val safeWeight = if (profile.weightKg.isFinite()) profile.weightKg.coerceIn(0.1, 150.0) else 10.0
+        val sanitized = profile.copy(name = cleanName, weightKg = safeWeight)
         viewModelScope.launch {
-            if (profile.id == 0L) {
+            if (sanitized.id == 0L) {
                 val existingCount = petRepository.allProfiles.first().size
                 if (!proAccessManager.canCreatePetProfile(existingCount)) {
                     proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PETS)
                     return@launch
                 }
-                val newId = petRepository.saveProfile(profile)
-                _selectedPet.value = profile.copy(id = newId)
+                val newId = petRepository.saveProfile(sanitized)
+                _selectedPet.value = sanitized.copy(id = newId)
             } else {
-                petRepository.updateProfile(profile)
-                _selectedPet.value = profile
+                petRepository.updateProfile(sanitized)
+                _selectedPet.value = sanitized
             }
         }
     }
@@ -453,6 +457,9 @@ class PetProfileViewModel(
                     nextDueDate = entry.nextDueDateMillis
                 )
                 val newEntryId = petRepository.saveHealthEntry(entity)
+                if (entity.category == "GEWICHT" && entity.weightValue != null) {
+                    syncLatestWeightToPetProfile(entity)
+                }
                 importedCount++
                 if (entity.nextDueDate != null) {
                     HealthReminderScheduler.scheduleReminder(

@@ -211,7 +211,7 @@ class FoodNutritionViewModel(
     fun applyPetProfile(pet: PetProfileEntity) {
         val targetSpecies = if (pet.species == "CAT") PetSpecies.CAT else PetSpecies.DOG
         _calcSpecies.value = targetSpecies
-        _calcWeightKg.value = pet.weightKg.coerceIn(0.5, if (targetSpecies == PetSpecies.CAT) 15.0 else 80.0)
+        _calcWeightKg.value = pet.weightKg.coerceIn(0.5, if (targetSpecies == PetSpecies.CAT) 15.0 else 100.0)
         _calcActivityFactor.value = if (targetSpecies == PetSpecies.CAT) 1.2 else 1.6
         clearMismatchedBrandSelection(targetSpecies)
     }

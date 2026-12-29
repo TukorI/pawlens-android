@@ -8,6 +8,7 @@ import com.example.data.ai.VisionProvider
 import com.example.data.privacy.ImageProcessingUtils
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.PetSpecies
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -155,6 +156,8 @@ class OpenVisionService(
                 }
                 Result.success("Verbindung zu ${config.provider.labelDe} erfolgreich geprüft (ohne Foto-Upload).")
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Result.failure(IllegalStateException("Verbindung fehlgeschlagen (${e.javaClass.simpleName}). Bitte URL und Netzwerk prüfen."))
         }
@@ -215,6 +218,8 @@ class OpenVisionService(
                 }
                 Result.success(parseVisionJsonResponse(modelText, config.provider.labelDe))
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Result.failure(
                 IllegalStateException("Fehler bei der Bildanalyse über ${config.provider.labelDe} (${e.javaClass.simpleName}). Bitte Verbindung und Einstellungen prüfen.")
@@ -276,6 +281,8 @@ class OpenVisionService(
                 }
                 Result.success(modelText)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Result.failure(
                 IllegalStateException("Fehler beim Auslesen über ${config.provider.labelDe} (${e.javaClass.simpleName}).")

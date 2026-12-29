@@ -18,9 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material3.Button
@@ -296,7 +296,7 @@ internal fun BreedDetailView(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     BreedDetailFactRow(
-                        icon = Icons.Default.DirectionsRun,
+                        icon = Icons.AutoMirrored.Filled.DirectionsRun,
                         label = "Auslastung & Bewegung",
                         value = breed.exerciseNeedsGerman
                     )

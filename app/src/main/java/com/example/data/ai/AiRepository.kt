@@ -84,7 +84,7 @@ class LocalEthologyAiRepository(
             isLocalModelReady = localInfo != null,
             localModelName = localInfo?.displayName,
             isRemoteVisionReady = remoteReady,
-            remoteProviderLabel = if (remoteReady) remoteConfig?.provider?.labelDe else null
+            remoteProviderLabel = if (remoteReady) remoteConfig.provider.labelDe else null
         )
     }
 

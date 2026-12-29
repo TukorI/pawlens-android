@@ -227,15 +227,16 @@ fun FoodNutritionScreen(
 
             // Show Wikipedia/DuckDuckGo panel at the top when explicitly triggered from a card while search is empty
             val effectiveWikiQuery = activeWikiQuery ?: searchQuery.trim().takeIf { it.isNotEmpty() }
-            if (activeWikiQuery != null && searchQuery.isBlank()) {
+            val pinnedWikiQuery = activeWikiQuery
+            if (pinnedWikiQuery != null && searchQuery.isBlank()) {
                 item(key = "wiki_top_card") {
                     OnlineFoodKnowledgeCard(
-                        searchQuery = activeWikiQuery!!,
+                        searchQuery = pinnedWikiQuery,
                         isLiveSearchEnabled = isLiveSearchEnabled,
                         wikiResult = wikiResult,
                         isSearching = isWikiSearching,
                         noResult = wikiNoResult,
-                        onFetch = { viewModel.fetchOnlineKnowledge(activeWikiQuery!!) },
+                        onFetch = { viewModel.fetchOnlineKnowledge(pinnedWikiQuery) },
                         onOpenSettings = onOpenSettings,
                         onDismiss = { viewModel.clearOnlineKnowledge() }
                     )
@@ -613,11 +614,12 @@ private fun OnlineFoodKnowledgeCard(
                         color = MaterialTheme.colorScheme.outline
                     )
 
-                    if (!wikiResult.webUrl.isNullOrBlank()) {
+                    val safeWebUrl = wikiResult.webUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                    if (safeWebUrl != null) {
                         OutlinedButton(
                             onClick = {
                                 runCatching {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(wikiResult.webUrl))
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeWebUrl))
                                     context.startActivity(intent)
                                 }
                             }

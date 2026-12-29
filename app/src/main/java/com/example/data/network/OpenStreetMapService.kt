@@ -1,6 +1,7 @@
 package com.example.data.network
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -9,9 +10,13 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -74,27 +79,49 @@ class OpenStreetMapService {
         }
         val safeRadius = radiusMeters.coerceIn(1_000, 30_000)
 
-        runCatching {
+        try {
             val location = geocodeLocation(cleaned)
-                ?: throw IllegalStateException("Ort „$cleaned“ wurde bei OpenStreetMap nicht gefunden.")
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Ort „$cleaned“ wurde bei OpenStreetMap nicht gefunden.")
+                )
             val places = fetchOverpassPlaces(
                 lat = location.lat,
                 lon = location.lon,
                 radiusMeters = safeRadius,
                 categoryFilter = categoryFilter
             )
-            NearbySearchResult(location = location, places = places)
-        }.onFailure { e ->
+            Result.success(NearbySearchResult(location = location, places = places))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: UnknownHostException) {
+            Log.w("OpenStreetMapService", "No host resolution")
+            Result.failure(IOException("Keine Internetverbindung – OpenStreetMap konnte nicht erreicht werden."))
+        } catch (e: SocketTimeoutException) {
+            Log.w("OpenStreetMapService", "Timeout")
+            Result.failure(IOException("Zeitüberschreitung bei OpenStreetMap. Bitte gleich noch einmal versuchen."))
+        } catch (e: JSONException) {
+            Log.w("OpenStreetMapService", "Invalid JSON from OSM")
+            Result.failure(IllegalStateException("OpenStreetMap hat eine unerwartete Antwort gesendet. Bitte später erneut versuchen."))
+        } catch (e: Exception) {
             Log.w("OpenStreetMapService", "Nearby search failed: ${e.javaClass.simpleName}")
+            Result.failure(
+                IllegalStateException(
+                    e.message?.takeIf { it.isNotBlank() && !it.contains("openstreetmap", ignoreCase = false) }
+                        ?: "OpenStreetMap ist gerade nicht erreichbar. Bitte später erneut versuchen."
+                )
+            )
         }
     }
 
     private fun geocodeLocation(query: String): GeocodedLocation? {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = if (query.matches(Regex("^\\d{5}$"))) {
-            "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&postalcode=$encoded&countrycodes=de"
-        } else {
-            "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&q=$encoded"
+        val url = when {
+            query.matches(Regex("^\\d{5}$")) ->
+                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&postalcode=$encoded&countrycodes=de"
+            query.matches(Regex("^\\d{4}$")) ->
+                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&postalcode=$encoded&countrycodes=at,ch"
+            else ->
+                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&q=$encoded"
         }
 
         val request = Request.Builder()
@@ -159,7 +186,9 @@ class OpenStreetMapService {
         }
 
         internal fun parseNominatimJson(rawJson: String): GeocodedLocation? {
-            val array = JSONArray(rawJson)
+            val trimmed = rawJson.trim()
+            if (!trimmed.startsWith("[")) return null
+            val array = runCatching { JSONArray(trimmed) }.getOrNull() ?: return null
             if (array.length() == 0) return null
             val first = array.optJSONObject(0) ?: return null
             val lat = first.optString("lat").toDoubleOrNull() ?: return null
@@ -226,8 +255,9 @@ class OpenStreetMapService {
                 ).joinToString(" ").ifBlank { null }
                 val address = listOfNotNull(street, cityLine).joinToString(", ").ifBlank { null }
 
-                val phone = tags.optString("phone").trim().ifBlank { null }
+                val rawPhone = tags.optString("phone").trim().ifBlank { null }
                     ?: tags.optString("contact:phone").trim().ifBlank { null }
+                val phone = rawPhone?.let { extractPrimaryPhone(it) }
                 val openingHours = tags.optString("opening_hours").trim().ifBlank { null }
                 val website = tags.optString("website").trim().ifBlank { null }
                     ?: tags.optString("contact:website").trim().ifBlank { null }
@@ -260,6 +290,14 @@ class OpenStreetMapService {
             }
 
             return results.sortedBy { it.distanceKm }
+        }
+
+        internal fun extractPrimaryPhone(raw: String): String? {
+            val first = raw.split(';', '\n', ',')
+                .map { it.trim() }
+                .firstOrNull { candidate -> candidate.count { it.isDigit() } >= 3 }
+                ?: return null
+            return first.take(40)
         }
 
         internal fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

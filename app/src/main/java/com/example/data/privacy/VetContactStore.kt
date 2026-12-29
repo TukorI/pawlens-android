@@ -44,7 +44,11 @@ class VetContactStore(context: Context) {
         private const val KEY_EMERGENCY_NOTE = "emergency_note"
 
         internal fun sanitizePhone(raw: String): String {
-            return raw.filter { it.isDigit() || it in charArrayOf('+', ' ', '-', '(', ')', '/') }
+            val primary = raw.split(';', '\n', ',')
+                .map { it.trim() }
+                .firstOrNull { candidate -> candidate.count { it.isDigit() } >= 3 }
+                ?: raw
+            return primary.filter { it.isDigit() || it in charArrayOf('+', ' ', '-', '(', ')', '/') }
                 .trim()
                 .take(40)
         }

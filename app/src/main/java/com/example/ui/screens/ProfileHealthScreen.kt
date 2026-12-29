@@ -434,6 +434,7 @@ fun ProfileHealthScreen(
                     locationLabel = nearbyLocationLabel,
                     errorMessage = nearbyError,
                     isSearching = isSearchingNearby,
+                    hasExistingVetContact = vetContact.hasAnyInfo,
                     onSearch = { query, radiusMeters, category ->
                         viewModel.searchNearbyPlaces(query, radiusMeters, category)
                     },

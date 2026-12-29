@@ -404,6 +404,22 @@ class ExampleRobolectricTest {
       assertTrue(vm.nearbyPlaces.value.isEmpty())
       assertNotNull(vm.nearbyError.value)
       assertTrue(vm.nearbyError.value!!.contains("Einstellungen"))
+
+      // Regression checks: malformed HTML/JSON never throws, multi-number phone tags split cleanly
+      assertNull(com.example.data.network.OpenStreetMapService.parseNominatimJson("<html>503</html>"))
+      assertTrue(com.example.data.network.OpenPetFoodFactsService.parseSearchResponse("<html>error</html>").isEmpty())
+      assertEquals(
+        "+49 30 123456",
+        com.example.data.network.OpenStreetMapService.extractPrimaryPhone("+49 30 123456; +49 170 987654")
+      )
+      assertEquals(
+        "+49 30 123456",
+        com.example.data.privacy.VetContactStore.sanitizePhone("+49 30 123456; +49 170 987654")
+      )
+
+      // Regression check: blank profile name is rejected cleanly
+      vm.saveProfile(PetProfileEntity(name = "   ", species = "DOG", weightKg = Double.NaN))
+      assertEquals(0, repo.getAllProfilesOnce().size)
     } finally {
       db.close()
     }

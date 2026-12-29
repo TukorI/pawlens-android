@@ -1,6 +1,7 @@
 package com.example.data.network
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -50,16 +51,21 @@ class OpenSearchService {
 
                 val thumb = json.optJSONObject("thumbnail")?.optString("source")
 
+                val safePageUrl = pageUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                val safeThumb = thumb?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
                 if (extract.isNotBlank()) {
                     OpenSearchResult(
                         title = title,
                         summaryGerman = extract,
                         sourceName = "Wikipedia (Freies Wissen)",
-                        webUrl = pageUrl,
-                        imageUrl = thumb
+                        webUrl = safePageUrl,
+                        imageUrl = safeThumb
                     )
                 } else null
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w("OpenSearchService", "Wikipedia request failed: ${e.javaClass.simpleName}")
             null
@@ -86,15 +92,19 @@ class OpenSearchService {
                 val abstractText = json.optString("AbstractText", "")
                 val sourceUrl = json.optString("AbstractURL", "")
 
+                val safeSourceUrl = sourceUrl.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
                 if (abstractText.isNotBlank()) {
                     OpenSearchResult(
                         title = heading,
                         summaryGerman = abstractText,
                         sourceName = "DuckDuckGo (Freie Privatsphäre-Suche)",
-                        webUrl = sourceUrl.ifBlank { null }
+                        webUrl = safeSourceUrl
                     )
                 } else null
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.w("OpenSearchService", "DuckDuckGo request failed: ${e.javaClass.simpleName}")
             null
