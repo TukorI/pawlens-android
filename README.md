@@ -40,23 +40,26 @@
 - Lokale Erinnerungen per Kalender-Auswahl (**DatePicker**), Tierarzt-Notfallkarte, druckbarer **PDF-Tierpass mit eingebettetem Tierfoto**, **JSON-Backup/Import** (Text- & Termindaten) sowie Schnellwechsel direkt zwischen Scanner und Tierpass.
 - Alle Einträge bleiben ausschließlich auf dem Gerät.
 
-### 6. 🌐 Freie Wissenssuche (ohne Google)
-- Optionale Online-Suche über die freien APIs von **DuckDuckGo** und **Wikipedia** (standardmäßig unter „Privat“ deaktiviert).
+### 6. 🌐 Optionale Online-Dienste (ohne Google & ohne GPS)
+- Standardmäßig in den *Einstellungen* (Tab *Optionen*) deaktiviert – erst nach Opt-in aktiv:
+  - **Wikipedia (DE) & DuckDuckGo**: Freie Text- und Wissenssuche.
+  - **Open Pet Food Facts**: Nährwerte & Kalorien bekannter Futtermarken abrufen.
+  - **OpenStreetMap (Nominatim & Overpass API)**: Tierärzte, Tierkliniken & Hundewiesen in der Nähe **rein per PLZ/Ort ohne GPS-Berechtigung** finden – inklusive Direkt-Anruf, Kartenlink und Übernahme als Notfallkontakt.
 - **Wichtig zum Foto-Status**: Wikipedia und DuckDuckGo sind reine Textdienste und können keine Fotos auswerten.
 
 ---
 
 ## 🔒 Datenschutz & Fotoerkennung
 
-- **Keine Werbung**: Keine Anzeigen, keine In-App-Käufe, kein Abo.
+- **Keine Werbung & keine Limits**: Keine Anzeigen, keine In-App-Käufe, kein Abo – alle Funktionen sind dauerhaft frei nutzbar (*Buy Me a Coffee* ist rein freiwillig).
 - **Lokal zuerst**: Alle Kernfunktionen laufen ohne Internetverbindung.
-- **Keine Tracking-Cookies**: Keine Nutzerprofile, kein automatisches Android-Cloud-Backup.
-- **Opt-in-Live-Suche**: Anfragen an Wikipedia oder DuckDuckGo werden erst nach Aktivierung unter *Privat* gesendet; erst dann entsteht externer Netzwerkverkehr.
+- **Keine Tracking-Cookies**: Keine Nutzerprofile, kein automatisches Android-Cloud-Backup, keine Standort-/GPS-Berechtigung.
+- **Opt-in-Online-Dienste**: Anfragen an Wikipedia, DuckDuckGo, Open Pet Food Facts oder OpenStreetMap werden erst nach Aktivierung unter *Optionen → Einstellungen* gesendet; erst dann entsteht externer Netzwerkverkehr.
 - **Fotoerkennung ohne Google (zwei Wege eingebaut)**:
-  1. **Lokales `.tflite`-Rassenmodell (100 % offline)**: Standardmäßig ist noch keine `.tflite`-Datei im Repository gebündelt (um Lizenz und APK-Größe sauber zu halten). Unter *Privat → Lokales .tflite-Rassenmodell* kannst du ein eigenes Bildklassifikations-Modell mit TFLite-Metadaten (z. B. trainiert auf *Stanford Dogs* oder *Oxford-IIIT Pet*) direkt importieren. Die App prüft Header und Kompatibilität lokal und übersetzt bekannte englische Rasse-Labels ins Deutsche.
-  2. **Optionale offene Bilderkennung (Opt-in, standardmäßig aus)**: Unter *Privat → Optionale offene Bilderkennung* kannst du auf Wunsch **Ollama** (selbst gehostet, z. B. Qwen2.5-VL oder LLaVA), **OpenRouter**, **Mistral Pixtral**, **Hugging Face** oder einen eigenen OpenAI-kompatiblen Endpunkt verbinden. Eigene API-Schlüssel werden verschlüsselt im **Android Keystore (AES-GCM)** gespeichert und niemals im Quellcode hinterlegt. Fotos werden vor dem Versand lokal auf maximal 1024 px verkleinert.
+  1. **Lokales `.tflite`-Rassenmodell (100 % offline)**: Standardmäßig ist noch keine `.tflite`-Datei im Repository gebündelt (um Lizenz und APK-Größe sauber zu halten). Unter *Optionen → Lokales .tflite-Rassenmodell* kannst du ein eigenes Bildklassifikations-Modell mit TFLite-Metadaten (z. B. trainiert auf *Stanford Dogs* oder *Oxford-IIIT Pet*) direkt importieren. Die App prüft Header und Kompatibilität lokal und übersetzt bekannte englische Rasse-Labels ins Deutsche.
+  2. **Optionale offene Bilderkennung (Opt-in, standardmäßig aus)**: Unter *Optionen → Optionale offene Bilderkennung* kannst du auf Wunsch **Ollama** (selbst gehostet, z. B. Qwen2.5-VL oder LLaVA), **OpenRouter**, **Mistral Pixtral**, **Hugging Face** oder einen eigenen OpenAI-kompatiblen Endpunkt verbinden. Eigene API-Schlüssel werden verschlüsselt im **Android Keystore (AES-GCM)** gespeichert und niemals im Quellcode hinterlegt. Fotos werden vor dem Versand lokal auf maximal 1024 px verkleinert.
 - **F-Droid & Nachweise**: Siehe [FDROID.md](FDROID.md) (Compliance-Checkliste, Berechtigungen, Netzwerk-Endpunkte, `fdroiddata`-Vorlage), [ASSETS.md](ASSETS.md) (Grafik-/Lizenzherkunft) und [CHANGELOG.md](CHANGELOG.md) (Versionshistorie). Store-Metadaten liegen unter `fastlane/metadata/android/`.
-- **Navigation & Design**: Die App nutzt 5 Bereiche (*Deutung*, *Futter*, *Tierpass*, *Lexikon*, *Privat*) und unterstützt frei wählbare Designs (**System / Hell / Dunkel**) sowie lokal gebündelte Schriftarten (*Fraunces* & *Plus Jakarta Sans*, SIL OFL 1.1) ohne Werbung oder Tracking.
+- **Navigation & Design**: Die App nutzt 5 Bereiche (*Deutung*, *Futter*, *Tierpass*, *Lexikon*, *Optionen*) und unterstützt frei wählbare Designs (**System / Hell / Dunkel**) sowie lokal gebündelte Schriftarten (*Fraunces* & *Plus Jakarta Sans*, SIL OFL 1.1) ohne Werbung oder Tracking.
 - **Lokale Speicherung & Sicherheit**: Tierfotos (`filesDir/pet_photos/pet_<id>.jpg`, max. 1024 px JPEG) und optionale eigene Titelbilder (`filesDir/hero_banner/hero_custom.jpg`, max. 1440 px JPEG) landen ausschließlich im privaten App-Speicher und werden bei *Alle Daten löschen* samt Live-Suche- und Design-Einstellung zurückgesetzt; `allowBackup` ist deaktiviert (`backup_rules.xml`, `data_extraction_rules.xml`); unverschlüsseltes HTTP ist über `network_security_config.xml` global gesperrt (Ausnahmen nur für `localhost`, `127.0.0.1` und `10.0.2.2`).
 
 ---
@@ -68,7 +71,7 @@
 - **Bildladung**: Coil Compose für asynchrones Laden lokaler Tier- und Titelbilder
 - **Architektur**: MVVM mit Kotlin Coroutines, Flow und `ViewModelProvider.Factory`
 - **Lokale Datenbank**: Room SQLite
-- **Netzwerk**: OkHttp für optionale Wikipedia- & DuckDuckGo-APIs sowie optionale Bilddienste
+- **Netzwerk**: OkHttp für optionale Wikipedia-, DuckDuckGo-, Open-Pet-Food-Facts- & OpenStreetMap-APIs (Nominatim/Overpass) sowie optionale Bilddienste
 - **Vorbereitete Bildanalyse**: TensorFlow Lite Task Vision (`0.4.4`, aktuell ohne mitgeliefertes Modell)
 - **Plattform**: Android `minSdk 24` / `compileSdk 37` / `targetSdk 37` (Java 11 / Kotlin DSL)
 - **CI**: GitHub Actions (`.github/workflows/android-ci.yml`) führt bei Pushes auf `main` und PRs `testDebugUnitTest` sowie `assembleDebug` aus und lädt `pawlens-debug-apk` als Artefakt hoch (kein automatisches Release-Signing).

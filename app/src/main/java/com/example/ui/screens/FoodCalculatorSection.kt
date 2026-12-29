@@ -68,7 +68,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun FoodCalculatorSection(
     viewModel: FoodNutritionViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {}
 ) {
     val calcSpecies by viewModel.calcSpecies.collectAsStateWithLifecycle()
     val calcWeightKg by viewModel.calcWeightKg.collectAsStateWithLifecycle()
@@ -83,6 +84,7 @@ internal fun FoodCalculatorSection(
     val opffResults by viewModel.opffResults.collectAsStateWithLifecycle()
     val isOpffSearching by viewModel.isOpffSearching.collectAsStateWithLifecycle()
     val opffStatusMessage by viewModel.opffStatusMessage.collectAsStateWithLifecycle()
+    val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
 
     var dialogDraft by remember { mutableStateOf<CustomFoodDraft?>(null) }
 
@@ -577,21 +579,34 @@ internal fun FoodCalculatorSection(
 
                 // Online OpenPetFoodFacts trigger when user typed a search query
                 if (brandSearchQuery.trim().length >= 2) {
-                    OutlinedButton(
-                        onClick = { viewModel.searchOpenPetFoodFacts(brandSearchQuery) },
-                        enabled = !isOpffSearching,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("opff_search_button")
-                    ) {
-                        if (isOpffSearching) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Suche in Open Pet Food Facts…")
-                        } else {
+                    if (isLiveSearchEnabled) {
+                        OutlinedButton(
+                            onClick = { viewModel.searchOpenPetFoodFacts(brandSearchQuery) },
+                            enabled = !isOpffSearching,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("opff_search_button")
+                        ) {
+                            if (isOpffSearching) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Suche in Open Pet Food Facts…")
+                            } else {
+                                Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Online bei Open Pet Food Facts nach „${brandSearchQuery.trim()}“ suchen")
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("opff_enable_online_button")
+                        ) {
                             Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Online bei Open Pet Food Facts nach „${brandSearchQuery.trim()}“ suchen")
+                            Text("Online-Suche (Open Pet Food Facts) in Einstellungen aktivieren")
                         }
                     }
                 }

@@ -4,7 +4,7 @@
     <string name="nav_food">Futter</string>
     <string name="nav_profile">Tierpass</string>
     <string name="nav_encyclopedia">Lexikon</string>
-    <string name="nav_settings">Privat</string>
+    <string name="nav_settings">Optionen</string>
 
     <string name="reminder_channel_name">PawLens Erinnerungen</string>
     <string name="reminder_channel_desc">Lokale Erinnerungen für Impfungen, Wurmkuren und Tierarzttermine</string>
@@ -30,6 +30,9 @@
     <string name="action_new">Neu</string>
     <string name="action_export">Exportieren</string>
     <string name="action_import">Importieren</string>
+    <string name="action_open_settings">In Einstellungen aktivieren</string>
+    <string name="online_services_off_banner">Offline-Modus aktiv • Optionale Online-Dienste (Wikipedia, DuckDuckGo, Open Pet Food Facts &amp; OpenStreetMap) in Einstellungen aktivierbar</string>
+    <string name="online_services_on_banner">Online-Dienste aktiv (Wikipedia, DuckDuckGo, Open Pet Food Facts &amp; OpenStreetMap)</string>
 
     <string name="error_no_browser">Es konnte kein Browser zum Öffnen des Links gefunden werden.</string>
     <string name="error_no_dialer">Es konnte keine Telefon-App zum Anrufen gefunden werden.</string>
@@ -131,6 +134,9 @@
     <string name="vet_card_title">Tierarzt &amp; Notfallkontakt</string>
     <string name="vet_card_empty">Hinterlege hier Praxisname und Notfallnummer, damit sie im Ernstfall sofort griffbereit sind.</string>
     <string name="vet_dialog_title">Tierarztkontakt bearbeiten</string>
+    <string name="osm_card_title">Tierärzte &amp; Hundewiesen finden</string>
+    <string name="osm_card_subtitle">Per PLZ oder Ort suchen – ohne GPS-Berechtigung</string>
+    <string name="osm_disabled_notice">Online-Dienste sind derzeit deaktiviert. Aktiviere sie in den Einstellungen, um OpenStreetMap (Nominatim &amp; Overpass) per PLZ oder Ort abzufragen.</string>
 
     <string name="tierpass_scan_button">Tierpass scannen</string>
     <string name="tierpass_scan_card_title">Papier-Impfpass digitalisieren</string>
@@ -150,11 +156,11 @@
     <string name="encyclopedia_search_articles_hint">Artikel suchen (z.B. Schnurren, Gähnen…)</string>
     <string name="encyclopedia_search_breeds_hint">Rasse suchen (z.B. Retriever, Schäferhund, BKH…)</string>
     <string name="encyclopedia_wiki_title">Freie Online-Recherche (Wikipedia)</string>
-    <string name="encyclopedia_wiki_disabled">Die Online-Suche ist aus Datenschutzgründen deaktiviert. Du kannst sie im Bereich „Privat“ bei Bedarf einschalten.</string>
+    <string name="encyclopedia_wiki_disabled">Die Online-Dienste sind aus Datenschutzgründen deaktiviert. Du kannst sie in den Einstellungen bei Bedarf einschalten.</string>
     <string name="encyclopedia_wiki_fetch">Wikipedia-Auszug abrufen</string>
     <string name="encyclopedia_live_search_title">Freie Online-Suche (Wikipedia &amp; DuckDuckGo)</string>
     <string name="encyclopedia_live_search_subtitle">Schlage Begriffe oder Krankheiten frei und ohne Google nach.</string>
-    <string name="encyclopedia_live_search_disabled_notice">Hinweis: Die Live-Suche ist derzeit deaktiviert. Schalte sie unter „Privat“ ein, um Wikipedia und DuckDuckGo abzufragen.</string>
+    <string name="encyclopedia_live_search_disabled_notice">Hinweis: Die Online-Dienste sind derzeit deaktiviert. Aktiviere sie in den Einstellungen, um Wikipedia, DuckDuckGo, Open Pet Food Facts und OpenStreetMap abzufragen.</string>
     <string name="encyclopedia_live_search_placeholder">Begriff (z. B. Giardien, Zeckenschutz)</string>
     <string name="encyclopedia_live_search_loading">Lade freies Wissen…</string>
     <string name="encyclopedia_live_search_no_result">Kein passender Eintrag gefunden oder keine Verbindung.</string>
@@ -163,18 +169,18 @@
     <string name="encyclopedia_qa_placeholder">Frage eingeben…</string>
 
     <!-- Settings & Privacy Screen -->
-    <string name="settings_title">Datenschutz &amp; Support</string>
-    <string name="settings_subtitle">Werbefrei, lokal gespeichert und ohne Tracking</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_subtitle">Online-Dienste, Darstellung, Backup &amp; Datenschutz</string>
     <string name="settings_support_title">Unterstütze dieses Projekt</string>
-    <string name="settings_support_meta">Entwickelt von tukori • 100% Werbefrei &amp; Open Source</string>
-    <string name="settings_support_body">PawLens ist unabhängig, trackt keine Nutzer und verzichtet komplett auf Werbung. Wenn dir die App gefällt, kannst du die Weiterentwicklung mit einem virtuellen Kaffee unterstützen!</string>
+    <string name="settings_support_meta">Entwickelt von tukori • 100 % werbefrei &amp; Open Source</string>
+    <string name="settings_support_body">Alle Funktionen von PawLens sind komplett kostenlos, ohne Limits, ohne Werbung und ohne Tracking nutzbar. Wenn dir die App gefällt, kannst du die Weiterentwicklung freiwillig mit einem virtuellen Kaffee unterstützen!</string>
     <string name="settings_support_button">Buy Me a Coffee (tukori)</string>
     <string name="settings_privacy_title">Datenschutz-Garantie</string>
-    <string name="settings_privacy_subtitle">Ohne Werbung und ohne Tracking</string>
-    <string name="settings_open_search_title">Freie Wissenssuche &amp; Foto-Status</string>
-    <string name="settings_open_search_body">Im Bereich „Lexikon“ kannst du Informationen über DuckDuckGo und die deutsche Wikipedia abrufen – frei und unabhängig von Google. Diese Dienste verarbeiten jedoch nur Text. Für Fotos kannst du direkt hier unten ein lokales .tflite-Modell importieren oder optional einen offenen Bilddienst aktivieren.</string>
-    <string name="settings_live_search_title">Live-Wissenssuche</string>
-    <string name="settings_live_search_desc">Erlaubt Wikipedia- und DuckDuckGo-Anfragen. Standardmäßig deaktiviert.</string>
+    <string name="settings_privacy_subtitle">100 % werbefrei, ohne Tracking &amp; Open Source</string>
+    <string name="settings_open_search_title">Freie Online-Dienste &amp; Foto-Status</string>
+    <string name="settings_open_search_body">Optional kannst du Wikipedia, DuckDuckGo, Open Pet Food Facts sowie OpenStreetMap (Tierärzte, Kliniken &amp; Hundewiesen per PLZ/Ort ohne GPS) aktivieren – frei und ohne Google. Für Fotos kannst du ein lokales .tflite-Modell importieren oder einen eigenen offenen Bilddienst verbinden.</string>
+    <string name="settings_live_search_title">Online-Dienste (Opt-in)</string>
+    <string name="settings_live_search_desc">Erlaubt Abfragen bei Wikipedia (DE), DuckDuckGo, Open Pet Food Facts (Futterdatenbank) und OpenStreetMap (Nominatim &amp; Overpass ohne GPS). Standardmäßig deaktiviert.</string>
     <string name="settings_theme_title">Erscheinungsbild</string>
     <string name="settings_theme_desc">Wähle zwischen automatischem Systemdesign, hellem Modus oder dunklem Modus.</string>
     <string name="settings_backup_title">Lokales Backup (JSON)</string>

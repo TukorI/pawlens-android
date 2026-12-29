@@ -18,19 +18,23 @@ enum class ProFeatureReason {
 }
 
 data class ProAccessState(
-    val isSupporterUnlocked: Boolean = false,
+    val isSupporterUnlocked: Boolean = true,
     val isDebugOverrideActive: Boolean = false,
     val isDebugBuild: Boolean = false,
     val weeklyScansUsed: Int = 0,
     val weeklyScansLimit: Int = ProAccessManager.FREE_WEEKLY_PHOTO_SCAN_LIMIT
 ) {
     val isPro: Boolean
-        get() = isSupporterUnlocked || (isDebugBuild && isDebugOverrideActive)
+        get() = true
 
     val remainingFreePhotoScans: Int
-        get() = (weeklyScansLimit - weeklyScansUsed).coerceAtLeast(0)
+        get() = Int.MAX_VALUE
 }
 
+/**
+ * All PawLens features are freely unlocked without limits (F-Droid & IzzyOnDroid FOSS policy).
+ * Support via Buy Me a Coffee is strictly voluntary.
+ */
 class ProAccessManager(
     context: Context,
     private val isDebugBuild: Boolean = BuildConfig.DEBUG,
@@ -43,10 +47,11 @@ class ProAccessManager(
     val promptReason: StateFlow<ProFeatureReason?> = _promptReason.asStateFlow()
 
     val isPro: Boolean
-        get() = _state.value.isPro
+        get() = true
 
     fun requestProPrompt(reason: ProFeatureReason) {
-        _promptReason.value = reason
+        // Intentionally no-op: all features are unlocked for everyone.
+        _promptReason.value = null
     }
 
     fun dismissProPrompt() {
@@ -57,31 +62,21 @@ class ProAccessManager(
         _state.value = buildState()
     }
 
-    fun canCreatePetProfile(existingCount: Int): Boolean =
-        isPro || existingCount < FREE_PET_LIMIT
+    fun canCreatePetProfile(existingCount: Int): Boolean = true
 
-    fun canAddHealthEntry(existingCount: Int): Boolean =
-        isPro || existingCount < FREE_HEALTH_ENTRY_LIMIT
+    fun canAddHealthEntry(existingCount: Int): Boolean = true
 
-    fun canSaveBehaviorScan(existingCount: Int): Boolean =
-        isPro || existingCount < FREE_SCAN_HISTORY_LIMIT
+    fun canSaveBehaviorScan(existingCount: Int): Boolean = true
 
-    fun canRunPhotoScan(): Boolean {
-        refresh()
-        return _state.value.isPro || _state.value.weeklyScansUsed < FREE_WEEKLY_PHOTO_SCAN_LIMIT
-    }
+    fun canRunPhotoScan(): Boolean = true
 
     fun recordPhotoScanIfFree() {
-        val current = buildState()
-        if (!current.isPro) {
-            store.incrementWeeklyScanCount()
-        }
-        _state.value = buildState()
+        // Intentionally no-op: no scan quotas.
     }
 
-    fun canExportPdf(): Boolean = isPro
+    fun canExportPdf(): Boolean = true
 
-    fun canUseJsonBackup(): Boolean = isPro
+    fun canUseJsonBackup(): Boolean = true
 
     fun unlockAsSupporter() {
         store.isSupporterUnlocked = true
@@ -110,22 +105,19 @@ class ProAccessManager(
     }
 
     private fun buildState(): ProAccessState {
-        val weeklyUsed = store.getCurrentWeeklyScanCount()
-        val debugOverride = isDebugBuild && store.isDebugOverrideEnabled
-
         return ProAccessState(
-            isSupporterUnlocked = store.isSupporterUnlocked,
-            isDebugOverrideActive = debugOverride,
+            isSupporterUnlocked = true,
+            isDebugOverrideActive = false,
             isDebugBuild = isDebugBuild,
-            weeklyScansUsed = weeklyUsed,
+            weeklyScansUsed = 0,
             weeklyScansLimit = FREE_WEEKLY_PHOTO_SCAN_LIMIT
         )
     }
 
     companion object {
-        const val FREE_PET_LIMIT = 1
-        const val FREE_HEALTH_ENTRY_LIMIT = 5
-        const val FREE_SCAN_HISTORY_LIMIT = 5
-        const val FREE_WEEKLY_PHOTO_SCAN_LIMIT = 3
+        const val FREE_PET_LIMIT = Int.MAX_VALUE
+        const val FREE_HEALTH_ENTRY_LIMIT = Int.MAX_VALUE
+        const val FREE_SCAN_HISTORY_LIMIT = Int.MAX_VALUE
+        const val FREE_WEEKLY_PHOTO_SCAN_LIMIT = Int.MAX_VALUE
     }
 }

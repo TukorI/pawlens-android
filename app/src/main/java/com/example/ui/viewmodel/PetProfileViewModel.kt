@@ -11,6 +11,9 @@ import com.example.data.ai.VisionSettingsStore
 import com.example.data.backup.DataBackupManager
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.network.NearbyPlace
+import com.example.data.network.NearbyPlaceCategory
+import com.example.data.network.OpenStreetMapService
 import com.example.data.passport.ParsedPassportEntry
 import com.example.data.passport.ParsedTierpassResult
 import com.example.data.passport.TierpassScanCoordinator
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,7 +55,8 @@ class PetProfileViewModel(
     private val petRepository: PetRepository,
     context: Context,
     private val proAccessManager: ProAccessManager = ProAccessManager(context.applicationContext),
-    private val tierpassCoordinator: TierpassScanCoordinator = TierpassScanCoordinator(context.applicationContext)
+    private val tierpassCoordinator: TierpassScanCoordinator = TierpassScanCoordinator(context.applicationContext),
+    private val openStreetMapService: OpenStreetMapService = OpenStreetMapService()
 ) : ViewModel() {
 
     @SuppressLint("StaticFieldLeak")
@@ -59,7 +64,25 @@ class PetProfileViewModel(
     private val vetStore = VetContactStore(appContext)
     private val petPhotoStore = PetPhotoStore(appContext)
     private val themeStore = ThemePreferenceStore(appContext)
+    private val privacyPreferences = PrivacyPreferences(appContext)
     private val backupManager = DataBackupManager(appContext, petRepository)
+
+    private val _isLiveSearchEnabled = MutableStateFlow(privacyPreferences.liveSearchEnabled)
+    val isLiveSearchEnabled: StateFlow<Boolean> = _isLiveSearchEnabled.asStateFlow()
+
+    private val _nearbyPlaces = MutableStateFlow<List<NearbyPlace>>(emptyList())
+    val nearbyPlaces: StateFlow<List<NearbyPlace>> = _nearbyPlaces.asStateFlow()
+
+    private val _nearbyLocationLabel = MutableStateFlow<String?>(null)
+    val nearbyLocationLabel: StateFlow<String?> = _nearbyLocationLabel.asStateFlow()
+
+    private val _nearbyError = MutableStateFlow<String?>(null)
+    val nearbyError: StateFlow<String?> = _nearbyError.asStateFlow()
+
+    private val _isSearchingNearby = MutableStateFlow(false)
+    val isSearchingNearby: StateFlow<Boolean> = _isSearchingNearby.asStateFlow()
+
+    private var nearbySearchJob: Job? = null
 
     val proState: StateFlow<ProAccessState> = proAccessManager.state
     val proPromptReason: StateFlow<ProFeatureReason?> = proAccessManager.promptReason
@@ -161,6 +184,64 @@ class PetProfileViewModel(
 
     fun canAddHealthEntry(existingCount: Int = petHealthEntries.value.size): Boolean =
         proAccessManager.canAddHealthEntry(existingCount)
+
+    fun refreshPrivacySettings() {
+        val enabled = privacyPreferences.liveSearchEnabled
+        _isLiveSearchEnabled.value = enabled
+        if (!enabled) {
+            clearNearbyResults()
+        }
+    }
+
+    fun searchNearbyPlaces(
+        locationQuery: String,
+        radiusMeters: Int = 5_000,
+        categoryFilter: NearbyPlaceCategory? = null
+    ) {
+        val trimmed = locationQuery.trim()
+        if (trimmed.length < 2) {
+            _nearbyError.value = "Bitte gib eine PLZ oder einen Ort ein."
+            return
+        }
+        refreshPrivacySettings()
+        if (!_isLiveSearchEnabled.value) {
+            _nearbyError.value = "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um OpenStreetMap abzufragen."
+            return
+        }
+        nearbySearchJob?.cancel()
+        nearbySearchJob = viewModelScope.launch {
+            _isSearchingNearby.value = true
+            _nearbyError.value = null
+            _nearbyPlaces.value = emptyList()
+            _nearbyLocationLabel.value = null
+            try {
+                val result = openStreetMapService.searchNearby(
+                    locationQuery = trimmed,
+                    radiusMeters = radiusMeters,
+                    categoryFilter = categoryFilter
+                )
+                result.onSuccess { res ->
+                    _nearbyLocationLabel.value = res.location.displayName
+                    _nearbyPlaces.value = res.places
+                    if (res.places.isEmpty()) {
+                        _nearbyError.value = "Im Umkreis von ${radiusMeters / 1000} km um ${res.location.displayName} wurden keine Einträge gefunden."
+                    }
+                }.onFailure { err ->
+                    _nearbyError.value = err.message ?: "OpenStreetMap konnte nicht erreicht werden (keine Verbindung oder Zeitüberschreitung)."
+                }
+            } finally {
+                _isSearchingNearby.value = false
+            }
+        }
+    }
+
+    fun clearNearbyResults() {
+        nearbySearchJob?.cancel()
+        _nearbyPlaces.value = emptyList()
+        _nearbyLocationLabel.value = null
+        _nearbyError.value = null
+        _isSearchingNearby.value = false
+    }
 
     fun selectPet(pet: PetProfileEntity?) {
         _selectedPet.value = pet
@@ -462,6 +543,8 @@ class PetProfileViewModel(
                 vetStore.clear()
             }
             proAccessManager.clearAll()
+            clearNearbyResults()
+            refreshPrivacySettings()
             _vetContact.value = VetContact()
             _themeMode.value = AppThemeMode.SYSTEM
             _selectedPet.value = null

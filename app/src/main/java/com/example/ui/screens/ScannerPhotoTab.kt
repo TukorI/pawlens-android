@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ai.VisionStatus
-import com.example.data.pro.ProAccessState
 import com.example.ui.components.PawCalloutStrip
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
@@ -55,7 +54,6 @@ import com.example.ui.theme.LocalPawSemanticColors
 @Composable
 internal fun ScannerPhotoSituationTab(
     visionStatus: VisionStatus,
-    proState: ProAccessState,
     pickedImageUri: String?,
     pickedPreviewBitmap: ImageBitmap?,
     photoDescriptionInput: String,
@@ -63,7 +61,8 @@ internal fun ScannerPhotoSituationTab(
     onDescriptionChange: (String) -> Unit,
     onPickPhoto: () -> Unit,
     onClearPhoto: () -> Unit,
-    onAnalyze: () -> Unit
+    onAnalyze: () -> Unit,
+    onOpenSettings: () -> Unit = {}
 ) {
     val semanticColors = LocalPawSemanticColors.current
 
@@ -89,10 +88,22 @@ internal fun ScannerPhotoSituationTab(
                 visionStatus.isLocalModelReady ->
                     "Auswertung läuft vollständig offline mit ${visionStatus.localModelName}. Bei niedriger Sicherheit weist die App auf mögliche Mischlinge hin."
                 else ->
-                    "Unter „Privat“ kannst du ein lokales .tflite-Rassenmodell importieren (offline) oder optional Ollama, OpenRouter, Mistral Pixtral bzw. Hugging Face aktivieren."
+                    "In den Einstellungen kannst du ein lokales .tflite-Rassenmodell importieren (offline) oder optional Ollama, OpenRouter, Mistral Pixtral bzw. Hugging Face aktivieren."
             },
             modifier = Modifier.testTag("photo_status_notice")
         )
+
+        if (!visionStatus.hasAnyVisionEngine) {
+            OutlinedButton(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("open_vision_settings_button")
+            ) {
+                Text("Fotoerkennung in Einstellungen einrichten", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
 
         PawHairlineCard(
             cornerRadius = 16.dp,
@@ -246,7 +257,7 @@ internal fun ScannerPhotoSituationTab(
         Text(
             text = when {
                 pickedImageUri != null && !visionStatus.hasAnyVisionEngine ->
-                    "Hinweis: Ohne lokales .tflite-Modell oder aktivierten Bilddienst unter „Privat“ wird keine automatische Bilderkennung durchgeführt. Entferne das Foto, um nur die Textbeschreibung einzuordnen."
+                    "Hinweis: Ohne lokales .tflite-Modell oder aktivierten Bilddienst in den Einstellungen wird keine automatische Bilderkennung durchgeführt. Entferne das Foto, um nur die Textbeschreibung einzuordnen."
                 pickedImageUri != null && visionStatus.isRemoteVisionReady ->
                     "Beim Tippen wird dein verkleinertes Foto direkt an ${visionStatus.remoteProviderLabel} gesendet."
                 pickedImageUri != null && visionStatus.isLocalModelReady ->
@@ -257,25 +268,6 @@ internal fun ScannerPhotoSituationTab(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-
-        if (!proState.isPro) {
-            PawHairlineCard(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                cornerRadius = 10.dp,
-                modifier = Modifier.testTag("photo_scan_quota_banner")
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.pro_quota_banner,
-                        proState.weeklyScansUsed,
-                        proState.weeklyScansLimit
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                )
-            }
-        }
 
         Button(
             onClick = onAnalyze,

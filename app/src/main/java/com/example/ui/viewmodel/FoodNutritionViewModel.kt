@@ -188,6 +188,7 @@ class FoodNutritionViewModel(
         _isLiveSearchEnabled.value = enabled
         if (!enabled) {
             clearOnlineKnowledge()
+            clearOpffResults()
         }
     }
 
@@ -237,6 +238,13 @@ class FoodNutritionViewModel(
     fun searchOpenPetFoodFacts(query: String) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
+        if (privacyPreferences != null) {
+            refreshPrivacySettings()
+            if (!_isLiveSearchEnabled.value) {
+                _opffStatusMessage.value = "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um Open Pet Food Facts abzufragen."
+                return
+            }
+        }
         opffSearchJob?.cancel()
         opffSearchJob = viewModelScope.launch {
             _isOpffSearching.value = true

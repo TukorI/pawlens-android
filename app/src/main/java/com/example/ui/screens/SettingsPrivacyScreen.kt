@@ -4,7 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
@@ -42,11 +48,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +71,6 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.PrivacyPreferences
-import com.example.data.pro.ProFeatureReason
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
@@ -80,13 +87,15 @@ fun SettingsPrivacyScreen(
     var liveSearchEnabled by remember {
         mutableStateOf(privacyPreferences.liveSearchEnabled)
     }
+    var showVisionDetails by rememberSaveable { mutableStateOf(false) }
+    var showPrivacyDetails by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var browserError by remember { mutableStateOf<String?>(null) }
+
     val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
     val themeMode by profileViewModel.themeMode.collectAsStateWithLifecycle()
     val backupMessage by profileViewModel.backupMessage.collectAsStateWithLifecycle()
     val backupIsError by profileViewModel.backupIsError.collectAsStateWithLifecycle()
-    val proState by profileViewModel.proState.collectAsStateWithLifecycle()
     val semanticColors = LocalPawSemanticColors.current
     val supportUrl = stringResource(R.string.support_url)
     val noBrowserMessage = stringResource(R.string.error_no_browser)
@@ -116,265 +125,142 @@ fun SettingsPrivacyScreen(
             .fillMaxSize()
             .testTag("settings_privacy_screen"),
         contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             PawScreenHeader(
-                eyebrow = "DATENSCHUTZ & PROJEKT",
+                eyebrow = "APP-OPTIONEN",
                 title = stringResource(R.string.settings_title),
                 subtitle = stringResource(R.string.settings_subtitle)
             )
-            Spacer(modifier = Modifier.height(4.dp))
         }
 
-        // Section: Support & Pro
+        // 1. ONLINE SERVICES & VISION (Compact Master Card)
         item {
-            PawEyebrow(text = "UNTERSTÜTZUNG & PRO")
-        }
-
-        item {
-            PawHairlineCard(
-                modifier = Modifier.testTag("support_project_card"),
-                containerColor = semanticColors.supportCardBg,
-                borderColor = semanticColors.supportAccent.copy(alpha = 0.45f),
-                cornerRadius = 16.dp
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = semanticColors.supportAccent
-                        ) {
-                            Icon(
-                                Icons.Default.Coffee,
-                                contentDescription = null,
-                                tint = semanticColors.supportOnAccent,
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.settings_support_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = semanticColors.supportTitle
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_support_meta),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = semanticColors.supportMeta
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = stringResource(R.string.settings_support_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = semanticColors.supportBody,
-                        lineHeight = 18.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Button(
-                        onClick = {
-                            val opened = runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(supportUrl))
-                                context.startActivity(intent)
-                            }.isSuccess
-                            browserError = if (opened) null else noBrowserMessage
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = semanticColors.supportAccent,
-                            contentColor = semanticColors.supportOnAccent
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("buy_me_a_coffee_button")
-                    ) {
-                        Icon(Icons.Default.Coffee, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.settings_support_button),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
-                    if (browserError != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = browserError.orEmpty(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            ProStatusSettingsCard(
-                proState = proState,
-                onOpenProSheet = { profileViewModel.openProPrompt(ProFeatureReason.GENERAL) }
-            )
-        }
-
-        if (proState.isDebugBuild) {
-            item {
-                DebugProTestCard(
-                    proState = proState,
-                    onToggleDebugPro = { profileViewModel.setDebugProEnabled(it) },
-                    onTestProSheet = { profileViewModel.openProPrompt(ProFeatureReason.GENERAL) },
-                    onResetWeeklyQuota = { profileViewModel.resetWeeklyPhotoScans() }
-                )
-            }
-        }
-
-        // Section: Privacy & Search & Vision
-        item {
-            Spacer(modifier = Modifier.height(4.dp))
-            PawEyebrow(text = "DATENSCHUTZ, SUCHE & BILDERKENNUNG")
-        }
-
-        item {
-            PawHairlineCard(cornerRadius = 16.dp) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = semanticColors.statusSafeContainer,
-                            border = BorderStroke(1.dp, semanticColors.statusSafeBar.copy(alpha = 0.25f))
-                        ) {
-                            Icon(
-                                Icons.Default.VerifiedUser,
-                                contentDescription = null,
-                                tint = semanticColors.statusOnSafeContainer,
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .size(22.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.settings_privacy_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_privacy_subtitle),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = semanticColors.statusOnSafeContainer
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    val points = listOf(
-                        "• Lokal gespeichert: Profile, Gewichtsdaten und Einschätzungen bleiben auf deinem Gerät.",
-                        "• Keine Werbung: Die App blendet keine Anzeigen ein und erstellt keine Nutzerprofile.",
-                        "• Optionale Suche: Wikipedia und DuckDuckGo werden erst nach dem Einschalten unten angefragt.",
-                        "• Kein automatisches Backup: Gesundheitsdaten werden nicht in Cloud-Sicherungen exportiert.",
-                        "• Einzelfoto-Auswahl: Die App öffnet nur das Foto, das du selbst auswählst – ohne Galerie-Zugriff.",
-                        "• Offen einsehbar: Der Quellcode ist unter Apache 2.0 frei verfügbar."
-                    )
-
-                    points.forEach { pt ->
-                        Text(
-                            text = pt,
-                            style = MaterialTheme.typography.bodySmall,
-                            lineHeight = 18.sp,
-                            modifier = Modifier.padding(vertical = 3.dp)
-                        )
-                    }
-                }
-            }
+            PawEyebrow(text = "ONLINE-DIENSTE & ERKENNUNG")
         }
 
         item {
             PawHairlineCard(
                 cornerRadius = 16.dp,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                modifier = Modifier.testTag("online_services_card")
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Public,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.settings_open_search_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.settings_open_search_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        item {
-            LocalModelSettingsCard(resetVersion = dataResetCount)
-        }
-
-        item {
-            RemoteVisionSettingsCard(resetVersion = dataResetCount)
-        }
-
-        item {
-            PawHairlineCard(cornerRadius = 16.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.settings_live_search_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_live_search_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
-                        checked = liveSearchEnabled,
-                        onCheckedChange = {
-                            liveSearchEnabled = it
-                            privacyPreferences.liveSearchEnabled = it
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Public,
+                                contentDescription = null,
+                                tint = if (liveSearchEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_live_search_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (liveSearchEnabled) semanticColors.statusSafeContainer else MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Text(
+                                            text = if (liveSearchEnabled) "Aktiv" else "Aus",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (liveSearchEnabled) semanticColors.statusOnSafeContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.settings_live_search_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                    )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = liveSearchEnabled,
+                            onCheckedChange = {
+                                liveSearchEnabled = it
+                                privacyPreferences.liveSearchEnabled = it
+                            },
+                            modifier = Modifier.testTag("online_services_switch")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clickable { showVisionDetails = !showVisionDetails }
+                            .padding(vertical = 4.dp)
+                            .testTag("vision_settings_expand_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ImageSearch,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Fotoerkennung (.tflite & Vision-APIs)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Lokales .tflite-Modell importieren oder Ollama / OpenRouter verbinden",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = if (showVisionDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (showVisionDetails) "Einklappen" else "Ausklappen",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
 
-        // Section: Appearance & Data
+        if (showVisionDetails) {
+            item(key = "local_model_settings") {
+                LocalModelSettingsCard(resetVersion = dataResetCount)
+            }
+            item(key = "remote_vision_settings") {
+                RemoteVisionSettingsCard(resetVersion = dataResetCount)
+            }
+        }
+
+        // 2. APPEARANCE & DATA (Compact)
         item {
-            Spacer(modifier = Modifier.height(4.dp))
-            PawEyebrow(text = "DARSTELLUNG & DATENSICHERUNG")
+            PawEyebrow(text = "DARSTELLUNG & DATEN")
         }
 
         item {
@@ -382,13 +268,13 @@ fun SettingsPrivacyScreen(
                 modifier = Modifier.testTag("theme_selector_card"),
                 cornerRadius = 16.dp
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Palette,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -397,14 +283,9 @@ fun SettingsPrivacyScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Text(
-                        text = stringResource(R.string.settings_theme_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         AppThemeMode.entries.forEach { option ->
                             val icon = when (option) {
@@ -427,23 +308,16 @@ fun SettingsPrivacyScreen(
                             )
                         }
                     }
-                }
-            }
-        }
 
-        item {
-            PawHairlineCard(
-                modifier = Modifier.testTag("local_backup_card"),
-                cornerRadius = 16.dp
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
                     Text(
                         text = stringResource(R.string.settings_backup_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = stringResource(R.string.settings_backup_desc),
+                        text = "Sichert Profile, Gesundheitseinträge, Tierarztkontakt, Verhaltensscans & eigene Futtermittel lokal als JSON (ohne Fotos & Schlüssel).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -469,13 +343,7 @@ fun SettingsPrivacyScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = {
-                                if (proState.isPro) {
-                                    exportBackupLauncher.launch("pawlens_backup.json")
-                                } else {
-                                    profileViewModel.openProPrompt(ProFeatureReason.JSON_BACKUP)
-                                }
-                            },
+                            onClick = { exportBackupLauncher.launch("pawlens_backup.json") },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("export_json_backup_button")
                         ) {
@@ -484,19 +352,107 @@ fun SettingsPrivacyScreen(
                             Text(stringResource(R.string.action_export), maxLines = 1)
                         }
                         OutlinedButton(
-                            onClick = {
-                                if (proState.isPro) {
-                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
-                                } else {
-                                    profileViewModel.openProPrompt(ProFeatureReason.JSON_BACKUP)
-                                }
-                            },
+                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain")) },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("import_json_backup_button")
                         ) {
                             Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.action_import), maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { showDeleteDialog = true },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                            modifier = Modifier.testTag("delete_all_data_button")
+                        ) {
+                            Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.settings_delete_button), maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. PRIVACY, SUPPORT & PRO (Compact)
+        item {
+            PawEyebrow(text = "DATENSCHUTZ, SUPPORT & INFO")
+        }
+
+        item {
+            PawHairlineCard(cornerRadius = 16.dp) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clickable { showPrivacyDetails = !showPrivacyDetails },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = semanticColors.statusSafeContainer,
+                                border = BorderStroke(1.dp, semanticColors.statusSafeBar.copy(alpha = 0.25f))
+                            ) {
+                                Icon(
+                                    Icons.Default.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = semanticColors.statusOnSafeContainer,
+                                    modifier = Modifier
+                                        .padding(6.dp)
+                                        .size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_privacy_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_privacy_subtitle),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = semanticColors.statusOnSafeContainer
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = if (showPrivacyDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (showPrivacyDetails) "Einklappen" else "Ausklappen",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showPrivacyDetails) {
+                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val points = listOf(
+                                "• Lokal gespeichert: Profile, Gewichtsdaten und Einschätzungen bleiben auf deinem Gerät.",
+                                "• Keine Werbung & kein Tracking: Keine Play Services, kein Firebase, keine Analytics.",
+                                "• Opt-in Online-Dienste: Wikipedia, DuckDuckGo, Open Pet Food Facts & OpenStreetMap nur wenn oben aktiv.",
+                                "• Kein automatisches Cloud-Backup: allowBackup ist deaktiviert.",
+                                "• Einzelfoto-Auswahl: Nutzt den Android Photo Picker ohne Galerie-Berechtigung.",
+                                "• Open Source (Apache 2.0): Alle Funktionen dauerhaft kostenlos & ohne Limits."
+                            )
+                            points.forEach { pt ->
+                                Text(
+                                    text = pt,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -505,33 +461,71 @@ fun SettingsPrivacyScreen(
 
         item {
             PawHairlineCard(
-                cornerRadius = 16.dp,
-                containerColor = semanticColors.statusDangerContainer.copy(alpha = 0.75f),
-                borderColor = semanticColors.statusDangerBar.copy(alpha = 0.35f)
+                modifier = Modifier.testTag("support_project_card"),
+                containerColor = semanticColors.supportCardBg,
+                borderColor = semanticColors.supportAccent.copy(alpha = 0.45f),
+                cornerRadius = 16.dp
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_delete_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = semanticColors.statusOnDangerContainer
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.settings_delete_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = semanticColors.statusOnDangerContainer.copy(alpha = 0.9f)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Button(
-                        onClick = { showDeleteDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Coffee,
+                            contentDescription = null,
+                            tint = semanticColors.supportAccent,
+                            modifier = Modifier.size(20.dp)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_support_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = semanticColors.supportTitle
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_support_meta),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = semanticColors.supportMeta
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_support_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = semanticColors.supportBody
+                    )
+                    Button(
+                        onClick = {
+                            val opened = runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(supportUrl))
+                                context.startActivity(intent)
+                            }.isSuccess
+                            browserError = if (opened) null else noBrowserMessage
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = semanticColors.supportAccent,
+                            contentColor = semanticColors.supportOnAccent
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("buy_me_a_coffee_button")
                     ) {
-                        Text(stringResource(R.string.settings_delete_button))
+                        Icon(Icons.Default.Coffee, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.settings_support_button),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(15.dp))
+                    }
+                    if (browserError != null) {
+                        Text(
+                            text = browserError.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
@@ -542,31 +536,14 @@ fun SettingsPrivacyScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("App", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Version", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        stringResource(R.string.app_name),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.End
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Version", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        "${BuildConfig.VERSION_NAME} (Open Source)",
+                        "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} • Apache-2.0",
                         fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.End,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -576,16 +553,15 @@ fun SettingsPrivacyScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Unterstützen", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Quellcode", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "buymeacoffee.com/tukori",
+                        "github.com/TukorI/pawlens-android",
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.End,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

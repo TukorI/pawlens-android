@@ -1,17 +1,18 @@
 PawLens is an ad-free, offline-first open-source app (Apache 2.0) for dog and cat owners (UI language: German).
 
 Features:
-• Behavior Guide: Structured interpretation of ears, tail, eyes, mouth, posture, and everyday situations – with a dynamic header photo (active pet photo, dog/cat themes, or your own gallery photo).
-• Pet Passport & Health: Multiple pet profiles with local avatar photos, microchip numbers, emergency vet contact, weight progression chart, calendar-based reminder scheduling (DatePicker), JSON backup/restore, and printable PDF passport export.
-• Toxic Food Checker: Searchable reference with traffic-light ratings (toxic, caution, safe).
-• Ration Calculator: Estimates daily calorie and food intake for dogs and cats.
-• Knowledge & Breeds: Local body language articles and breed profiles.
+• Behavior Guide: Structured interpretation of ears, tail, eyes, mouth, posture, and everyday situations – with a dynamic header photo (active pet photo, real CC-licensed pet photos, or your own gallery photo).
+• Pet Passport & Health: Unlimited pet profiles with local avatar photos, offline passport OCR (Tesseract), microchip numbers, emergency vet contact, weight progression chart, calendar-based reminder scheduling (DatePicker), JSON backup/restore (including custom foods), and printable PDF passport export.
+• Nearby Vets & Dog Parks (Opt-in): OpenStreetMap search (Nominatim & Overpass) by postal code or city – zero GPS permissions required, with map link, one-tap dial, and save-as-emergency-vet action.
+• Toxic Food Checker: Searchable reference with traffic-light ratings (toxic, caution, safe) and free-text evaluation.
+• Ration Calculator & Food Catalog: FEDIAF-based calorie and daily portion calculator with 40+ curated brands, custom food entries, and opt-in Open Pet Food Facts lookup.
+• Knowledge & Breeds: 40+ dog and cat breed profiles, ethology articles, and local Q&A guide.
 
-Privacy:
-• Fully usable offline – all personal records stay on device.
-• No ads, no tracking, no Google Play Services, no Firebase.
+Privacy & Settings:
+• Fully usable offline – all features unlocked and free with no paywalls or limits.
+• No ads, no tracking, no Google Play Services, no Firebase, no GPS permission.
 • Zero broad gallery or storage permissions (uses Android Photo Picker and SAF).
-• Optional Wikipedia / DuckDuckGo lookup is disabled by default (opt-in).
+• Optional online services (Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap) are disabled by default and can be enabled in Settings.
 • Optional photo analysis: supports local user-imported .tflite models (offline) or opt-in self-hosted / user-provided open vision endpoints (e.g. Ollama, OpenRouter, Mistral Pixtral, Hugging Face).
 
 Disclaimer: Informational purposes only; does not replace veterinary advice or diagnosis.

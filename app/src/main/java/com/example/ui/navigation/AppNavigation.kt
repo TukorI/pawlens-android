@@ -20,11 +20,11 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,7 +58,6 @@ import androidx.compose.foundation.layout.Column
 import com.example.R
 import com.example.ui.screens.EncyclopediaScreen
 import com.example.ui.screens.FoodNutritionScreen
-import com.example.ui.screens.ProPromptSheet
 import com.example.ui.screens.ProfileHealthScreen
 import com.example.ui.screens.ScannerScreen
 import com.example.ui.screens.SettingsPrivacyScreen
@@ -82,7 +81,7 @@ enum class NavDestination(
         Icons.AutoMirrored.Outlined.MenuBook,
         "nav_encyclopedia"
     ),
-    SETTINGS(R.string.nav_settings, Icons.Filled.Shield, Icons.Outlined.Shield, "nav_settings")
+    SETTINGS(R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 }
 
 @Composable
@@ -96,8 +95,6 @@ fun AppNavigation(
     var currentDestination by rememberSaveable { mutableStateOf(NavDestination.SCANNER) }
     val photoVersion by profileViewModel.photoVersion.collectAsStateWithLifecycle()
     val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
-    val proState by profileViewModel.proState.collectAsStateWithLifecycle()
-    val proPromptReason by profileViewModel.proPromptReason.collectAsStateWithLifecycle()
 
     LaunchedEffect(dataResetCount) {
         if (dataResetCount > 0) {
@@ -111,6 +108,7 @@ fun AppNavigation(
         when (currentDestination) {
             NavDestination.SCANNER -> scannerViewModel.refreshVisionStatus()
             NavDestination.FOOD -> foodViewModel.refreshPrivacySettings()
+            NavDestination.PROFILE -> profileViewModel.refreshPrivacySettings()
             NavDestination.ENCYCLOPEDIA -> encyclopediaViewModel.refreshPrivacySettings()
             else -> Unit
         }
@@ -253,16 +251,6 @@ fun AppNavigation(
             }
         }
     }
-
-    proPromptReason?.let { reason ->
-        ProPromptSheet(
-            reason = reason,
-            proState = proState,
-            onConfirmSupporter = { profileViewModel.confirmSupporterPro() },
-            onResetSupporter = { profileViewModel.resetSupporterPro() },
-            onDismiss = { profileViewModel.dismissProPrompt() }
-        )
-    }
 }
 
 @Composable
@@ -291,10 +279,12 @@ private fun CurrentDestinationContent(
             onSaveActivePetPhoto = { petId, uri ->
                 profileViewModel.savePetPhoto(petId, uri)
             },
+            onOpenSettings = { onNavigateTo(NavDestination.SETTINGS) },
             modifier = modifier
         )
         NavDestination.FOOD -> FoodNutritionScreen(
             viewModel = foodViewModel,
+            onOpenSettings = { onNavigateTo(NavDestination.SETTINGS) },
             modifier = modifier
         )
         NavDestination.PROFILE -> ProfileHealthScreen(
@@ -303,10 +293,12 @@ private fun CurrentDestinationContent(
                 scannerViewModel.setActivePet(pet)
                 onNavigateTo(NavDestination.SCANNER)
             },
+            onOpenSettings = { onNavigateTo(NavDestination.SETTINGS) },
             modifier = modifier
         )
         NavDestination.ENCYCLOPEDIA -> EncyclopediaScreen(
             viewModel = encyclopediaViewModel,
+            onOpenSettings = { onNavigateTo(NavDestination.SETTINGS) },
             modifier = modifier
         )
         NavDestination.SETTINGS -> SettingsPrivacyScreen(

@@ -81,7 +81,8 @@ fun ScannerScreen(
     photoVersion: Int = 0,
     dataResetCount: Int = 0,
     onOpenTierpass: (PetProfileEntity?) -> Unit = {},
-    onSaveActivePetPhoto: (Long, Uri) -> Unit = { _, _ -> }
+    onSaveActivePetPhoto: (Long, Uri) -> Unit = { _, _ -> },
+    onOpenSettings: () -> Unit = {}
 ) {
     val species by viewModel.species.collectAsStateWithLifecycle()
     val observation by viewModel.observation.collectAsStateWithLifecycle()
@@ -107,7 +108,6 @@ fun ScannerScreen(
     var pickedPreviewBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var breedSearchText by remember { mutableStateOf("") }
     val visionStatus by viewModel.visionStatus.collectAsStateWithLifecycle()
-    val proState by viewModel.proState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.refreshVisionStatus()
@@ -425,7 +425,6 @@ fun ScannerScreen(
             item {
                 ScannerPhotoSituationTab(
                     visionStatus = visionStatus,
-                    proState = proState,
                     pickedImageUri = pickedImageUri,
                     pickedPreviewBitmap = pickedPreviewBitmap,
                     photoDescriptionInput = photoDescriptionInput,
@@ -446,7 +445,8 @@ fun ScannerScreen(
                             description = photoDescriptionInput.ifBlank { "Entspanntes Haustier" },
                             photoUriString = pickedImageUri
                         )
-                    }
+                    },
+                    onOpenSettings = onOpenSettings
                 )
             }
         }

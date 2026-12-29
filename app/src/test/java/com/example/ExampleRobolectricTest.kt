@@ -235,53 +235,33 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `proAccessManager enforces weekly quota rolling reset supporter unlock and release debug guard`() {
+  fun `proAccessManager keeps all features unlocked without paywalls or limits`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    var nowMs = 1_750_000_000_000L
-    val store = com.example.data.pro.ProPreferencesStore(context) { nowMs }
+    val store = com.example.data.pro.ProPreferencesStore(context)
     store.clearAll()
 
-    // Release build must ignore debug override
-    val releaseManager = com.example.data.pro.ProAccessManager(
+    val manager = com.example.data.pro.ProAccessManager(
       context = context,
       isDebugBuild = false,
       store = store
     )
-    releaseManager.setDebugProEnabled(true)
-    assertEquals(false, releaseManager.isPro)
+    assertTrue(manager.isPro)
+    assertTrue(manager.canCreatePetProfile(existingCount = 99))
+    assertTrue(manager.canAddHealthEntry(existingCount = 999))
+    assertTrue(manager.canSaveBehaviorScan(existingCount = 999))
+    assertTrue(manager.canRunPhotoScan())
+    assertTrue(manager.canExportPdf())
+    assertTrue(manager.canUseJsonBackup())
 
-    // Free weekly quota allows 3 photo scans, then blocks 4th until 7 days pass
-    assertTrue(releaseManager.canRunPhotoScan())
-    repeat(3) { releaseManager.recordPhotoScanIfFree() }
-    assertEquals(3, releaseManager.state.value.weeklyScansUsed)
-    assertEquals(false, releaseManager.canRunPhotoScan())
-
-    nowMs += com.example.data.pro.ProPreferencesStore.WEEK_WINDOW_MILLIS + 1000L
-    assertTrue("Expected weekly quota to reset after 7 days", releaseManager.canRunPhotoScan())
-    assertEquals(0, releaseManager.state.value.weeklyScansUsed)
-
-    // Confirming supporter unlock enables Pro cleanly even in release builds
-    releaseManager.unlockAsSupporter()
-    assertTrue(releaseManager.isPro)
-    assertTrue(releaseManager.canExportPdf())
-    assertTrue(releaseManager.canUseJsonBackup())
-    releaseManager.lockSupporterPro()
-    assertEquals(false, releaseManager.isPro)
-
-    // Debug build honors simulation toggle and clearAll resets it
-    val debugManager = com.example.data.pro.ProAccessManager(
-      context = context,
-      isDebugBuild = true,
-      store = store
-    )
-    debugManager.setDebugProEnabled(true)
-    assertTrue(debugManager.isPro)
-    debugManager.clearAll()
-    assertEquals(false, debugManager.isPro)
+    // Prompts are no-ops and photo scans never trigger quotas
+    manager.requestProPrompt(com.example.data.pro.ProFeatureReason.UNLIMITED_PETS)
+    assertNull(manager.promptReason.value)
+    repeat(10) { manager.recordPhotoScanIfFree() }
+    assertTrue(manager.canRunPhotoScan())
   }
 
   @Test
-  fun `viewModels enforce free limits and unlock cleanly on supporter confirmation`() = runBlocking {
+  fun `viewModels allow unlimited pets and photo scans without prompts`() = runBlocking {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
       .allowMainThreadQueries()
@@ -290,7 +270,7 @@ class ExampleRobolectricTest {
     store.clearAll()
     val proManager = com.example.data.pro.ProAccessManager(
       context = context,
-      isDebugBuild = true,
+      isDebugBuild = false,
       store = store
     )
 
@@ -313,37 +293,118 @@ class ExampleRobolectricTest {
         proAccessManager = proManager
       )
 
-      // 1st pet allowed, 2nd pet triggers UNLIMITED_PETS prompt
-      val firstPetId = repo.saveProfile(PetProfileEntity(name = "Bello", species = "DOG", breed = "Pudel"))
-      profileVm.saveProfile(PetProfileEntity(name = "Minka", species = "CAT", breed = "BKH"))
-      awaitCondition { profileVm.proPromptReason.value != null }
-      assertEquals(com.example.data.pro.ProFeatureReason.UNLIMITED_PETS, profileVm.proPromptReason.value)
-      assertEquals(1, repo.allProfiles.first().size)
-      profileVm.dismissProPrompt()
-
-      // Editing existing 1st pet remains allowed
-      profileVm.saveProfile(PetProfileEntity(id = firstPetId, name = "Bello Jr.", species = "DOG", breed = "Pudel"))
-      awaitCondition { repo.allProfiles.first().firstOrNull()?.name == "Bello Jr." }
-      assertNull(profileVm.proPromptReason.value)
-      assertEquals("Bello Jr.", repo.allProfiles.first().first().name)
-
-      // 4th free situation/photo scan triggers UNLIMITED_PHOTO_SCANS prompt
-      repeat(3) { step ->
-        scannerVm.analyzePhotoUpload("Hund gähnt", null)
-        awaitCondition { proManager.state.value.weeklyScansUsed >= step + 1 }
-      }
-      scannerVm.analyzePhotoUpload("Vierter Scan", null)
-      assertEquals(com.example.data.pro.ProFeatureReason.UNLIMITED_PHOTO_SCANS, profileVm.proPromptReason.value)
-
-      // Confirming "Ich habe bereits unterstützt" unlocks all Pro features immediately
-      profileVm.confirmSupporterPro()
-      assertNull(profileVm.proPromptReason.value)
-      assertTrue(profileVm.proState.value.isPro)
+      // Multiple pets can be created immediately with zero prompts
+      profileVm.saveProfile(PetProfileEntity(name = "Bello", species = "DOG", breed = "Pudel"))
+      awaitCondition { repo.allProfiles.first().size == 1 }
       profileVm.saveProfile(PetProfileEntity(name = "Minka", species = "CAT", breed = "BKH"))
       awaitCondition { repo.allProfiles.first().size == 2 }
+      assertNull(profileVm.proPromptReason.value)
       assertEquals(2, repo.allProfiles.first().size)
+
+      // Multiple situation/photo scans run freely without quota prompts
+      repeat(5) { step ->
+        scannerVm.analyzePhotoUpload("Hund gähnt #$step", null)
+      }
+      assertNull(profileVm.proPromptReason.value)
+      assertTrue(profileVm.proState.value.isPro)
     } finally {
       store.clearAll()
+      db.close()
+    }
+  }
+
+  @Test
+  fun `openStreetMapService parses nominatim overpass distances and honors privacy opt-in`() = runBlocking {
+    val nominatimJson = """
+      [
+        {
+          "lat": "52.5200",
+          "lon": "13.4050",
+          "display_name": "10117, Mitte, Berlin, Deutschland"
+        }
+      ]
+    """.trimIndent()
+    val location = com.example.data.network.OpenStreetMapService.parseNominatimJson(nominatimJson)
+    assertNotNull(location)
+    assertEquals(52.52, location!!.lat, 0.0001)
+    assertEquals(13.405, location.lon, 0.0001)
+    assertEquals("10117, Mitte, Berlin", location.displayName)
+
+    val allQuery = com.example.data.network.OpenStreetMapService.buildOverpassQuery(52.52, 13.405, 5000, null)
+    assertTrue(allQuery.contains("amenity\"=\"veterinary"))
+    assertTrue(allQuery.contains("leisure\"=\"dog_park"))
+    val vetOnlyQuery = com.example.data.network.OpenStreetMapService.buildOverpassQuery(
+      52.52, 13.405, 5000, com.example.data.network.NearbyPlaceCategory.VET
+    )
+    assertTrue(vetOnlyQuery.contains("amenity\"=\"veterinary"))
+    assertEquals(false, vetOnlyQuery.contains("leisure\"=\"dog_park"))
+
+    val overpassJson = """
+      {
+        "elements": [
+          {
+            "type": "way",
+            "id": 202,
+            "center": { "lat": 52.535, "lon": 13.405 },
+            "tags": {
+              "leisure": "dog_park",
+              "name": "Hundeauslauf Mauerpark",
+              "website": "javascript:alert(1)"
+            }
+          },
+          {
+            "type": "node",
+            "id": 101,
+            "lat": 52.522,
+            "lon": 13.406,
+            "tags": {
+              "amenity": "veterinary",
+              "name": "Tierklinik Mitte",
+              "emergency": "yes",
+              "addr:street": "Friedrichstraße",
+              "addr:housenumber": "10",
+              "addr:postcode": "10117",
+              "addr:city": "Berlin",
+              "contact:phone": "+49 30 123456",
+              "opening_hours": "Mo-Fr 08:00-20:00",
+              "website": "https://example.org/klinik"
+            }
+          }
+        ]
+      }
+    """.trimIndent()
+    val places = com.example.data.network.OpenStreetMapService.parseOverpassJson(overpassJson, 52.52, 13.405)
+    assertEquals(2, places.size)
+    // Sorted by distance ascending -> closer vet clinic comes first
+    assertEquals("Tierklinik Mitte", places[0].name)
+    assertEquals(com.example.data.network.NearbyPlaceCategory.VET, places[0].category)
+    assertTrue(places[0].isEmergencyOrClinic)
+    assertEquals("Friedrichstraße 10, 10117 Berlin", places[0].address)
+    assertEquals("+49 30 123456", places[0].phone)
+    assertEquals("https://example.org/klinik", places[0].website)
+
+    assertEquals("Hundeauslauf Mauerpark", places[1].name)
+    assertEquals(com.example.data.network.NearbyPlaceCategory.DOG_PARK, places[1].category)
+    assertNull(places[1].website)
+    assertTrue(places[1].distanceKm > places[0].distanceKm)
+
+    // Privacy gate: liveSearchEnabled == false must block OSM lookup cleanly
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val privacyPrefs = com.example.data.privacy.PrivacyPreferences(context)
+    privacyPrefs.liveSearchEnabled = false
+    assertEquals(false, privacyPrefs.liveSearchEnabled)
+
+    val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao())
+      val vm = com.example.ui.viewmodel.PetProfileViewModel(repo, context)
+      vm.searchNearbyPlaces("10117")
+      assertTrue(vm.nearbyPlaces.value.isEmpty())
+      assertNotNull(vm.nearbyError.value)
+      assertTrue(vm.nearbyError.value!!.contains("Einstellungen"))
+    } finally {
       db.close()
     }
   }
@@ -434,7 +495,9 @@ class ExampleRobolectricTest {
         context = context,
         proAccessManager = proManager
       )
-      vm.setActivePet(PetProfileEntity(id = 1, name = "Bello", species = "DOG", breed = "Pudel"))
+      val savedPet = PetProfileEntity(name = "Bello", species = "DOG", breed = "Pudel")
+      val savedPetId = repo.saveProfile(savedPet)
+      vm.setActivePet(savedPet.copy(id = savedPetId))
       vm.runAnalysis()
       awaitCondition { vm.analysisResult.value != null }
 
@@ -579,9 +642,21 @@ class ExampleRobolectricTest {
     assertEquals(5.2, vm.calcWeightKg.value, 0.01)
     assertNull("Dog brand food must be cleared when switching to CAT profile", vm.selectedFood.value)
 
-    // Live search disabled -> fetchOnlineKnowledge must not start a search
+    // Live search disabled -> fetchOnlineKnowledge and searchOpenPetFoodFacts must not start a network call
     vm.fetchOnlineKnowledge("Schokolade")
     assertNull(vm.activeWikiQuery.value)
     assertEquals(false, vm.isWikiSearching.value)
+
+    vm.searchOpenPetFoodFacts("Josera")
+    assertEquals(false, vm.isOpffSearching.value)
+    assertTrue(vm.opffResults.value.isEmpty())
+    assertTrue(vm.opffStatusMessage.value?.contains("Einstellungen") == true)
+  }
+
+  @Test
+  fun `bundled offline tesseract german traineddata asset exists and is non-trivial`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val bytes = context.assets.open("tessdata/deu.traineddata").use { it.readBytes() }
+    assertTrue("Expected tessdata/deu.traineddata > 100 KB, got ${bytes.size}", bytes.size > 100_000)
   }
 }

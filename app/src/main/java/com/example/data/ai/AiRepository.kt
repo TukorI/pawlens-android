@@ -195,9 +195,9 @@ class LocalEthologyAiRepository(
                     confidencePercent = 0,
                     stressLevel = 0,
                     summaryGerman = err.message ?: "Die Anfrage an ${remoteConfig.provider.labelDe} konnte nicht abgeschlossen werden.",
-                    detailedMeaning = "Prüfe unter „Privat“ die Server-URL, den Modellnamen, deinen API-Schlüssel und die Internet- bzw. Netzwerkverbindung.",
+                    detailedMeaning = "Prüfe in den Einstellungen die Server-URL, den Modellnamen, deinen API-Schlüssel und die Internet- bzw. Netzwerkverbindung.",
                     whatToDo = listOf(
-                        "Unter „Privat → Fotoerkennung“ auf „Verbindung prüfen“ tippen.",
+                        "In den „Einstellungen → Fotoerkennung“ auf „Verbindung prüfen“ tippen.",
                         "Alternativ ein lokales .tflite-Modell nutzen oder die Körpermerkmale manuell einschätzen."
                     ),
                     whatToAvoid = listOf(
@@ -217,9 +217,9 @@ class LocalEthologyAiRepository(
                 confidencePercent = 0,
                 stressLevel = 0,
                 summaryGerman = "Dein Foto wurde nur lokal geöffnet – es wurde keine Rasse und kein Verhalten automatisch aus dem Bild erkannt.",
-                detailedMeaning = "Du kannst unter „Privat“ entweder ein lokales .tflite-Rassenmodell importieren (z. B. Stanford Dogs oder Oxford-IIIT Pet) oder optional einen eigenen Bilddienst wie Ollama, OpenRouter, Mistral Pixtral oder Hugging Face aktivieren.",
+                detailedMeaning = "Du kannst in den Einstellungen entweder ein lokales .tflite-Rassenmodell importieren (z. B. Stanford Dogs oder Oxford-IIIT Pet) oder optional einen eigenen Bilddienst wie Ollama, OpenRouter, Mistral Pixtral oder Hugging Face aktivieren.",
                 whatToDo = listOf(
-                    "Öffne „Privat → Fotoerkennung“, um ein .tflite-Modell oder einen freien Bilddienst einzurichten.",
+                    "Öffne „Einstellungen → Fotoerkennung“, um ein .tflite-Modell oder einen freien Bilddienst einzurichten.",
                     "Alternativ nutze den Tab „Merkmale“ für eine sofortige Einschätzung ohne Internet.",
                     "Wähle die Rasse deines Tieres bei Bedarf manuell aus der Rassenliste."
                 ),
@@ -244,7 +244,7 @@ class LocalEthologyAiRepository(
                 detailedMeaning = "Es wurde keine Verhaltens- oder Rasseneinschätzung erstellt. Mögliche Ursachen sind ein nicht unterstütztes Bildformat oder ein inkompatibles .tflite-Modell.",
                 whatToDo = listOf(
                     "Ein anderes JPEG- oder PNG-Foto auswählen.",
-                    "Im Bereich „Privat“ prüfen, ob das importierte .tflite-Modell gültig ist.",
+                    "In den Einstellungen prüfen, ob das importierte .tflite-Modell gültig ist.",
                     "Die Beobachtung im Tab „Merkmale“ manuell eintragen."
                 ),
                 whatToAvoid = listOf(
@@ -306,7 +306,7 @@ class LocalEthologyAiRepository(
                 detailedMeaning = "Top-Treffer: $formattedAlternatives.\n\nEin lokales Rassenmodell erkennt nur visuelle Ähnlichkeiten zu seinen trainierten Rassen – nicht das Verhalten und keine Mischlinge, die nicht als eigene Klasse trainiert wurden.",
                 whatToDo = listOf(
                     "Nutze den Tab „Merkmale“, um die aktuelle Stimmung deines Tieres einzuordnen.",
-                    "Für Mischlinge und eine feinere Beschreibung kannst du unter „Privat“ optional Ollama, OpenRouter, Mistral Pixtral oder Hugging Face aktivieren."
+                    "Für Mischlinge und eine feinere Beschreibung kannst du in den Einstellungen optional Ollama, OpenRouter, Mistral Pixtral oder Hugging Face aktivieren."
                 ),
                 whatToAvoid = listOf(
                     "Die Prozentzahl nicht als gesicherten Rassennachweis werten.",

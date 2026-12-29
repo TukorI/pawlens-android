@@ -68,7 +68,8 @@ import com.example.ui.viewmodel.EncyclopediaViewModel
 @Composable
 fun EncyclopediaScreen(
     viewModel: EncyclopediaViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {}
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val breedSearchQuery by viewModel.breedSearchQuery.collectAsStateWithLifecycle()
@@ -106,6 +107,7 @@ fun EncyclopediaScreen(
             liveSearchResult = liveSearchResult,
             onBack = { viewModel.selectBreed(null) },
             onFetchWikipedia = { viewModel.performLiveSearch(it) },
+            onOpenSettings = onOpenSettings,
             modifier = modifier
         )
         return
@@ -136,7 +138,14 @@ fun EncyclopediaScreen(
                 onSelect = { selectedTab = it }
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OnlineServicesStatusStrip(
+                isEnabled = isLiveSearchEnabled,
+                onOpenSettings = onOpenSettings
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
         }
 
         if (selectedTab == 0) {

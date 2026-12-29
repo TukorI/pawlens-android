@@ -60,7 +60,6 @@ import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.PetPhotoStore
-import com.example.data.pro.ProFeatureReason
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
@@ -72,7 +71,8 @@ import java.util.Locale
 fun ProfileHealthScreen(
     viewModel: PetProfileViewModel,
     modifier: Modifier = Modifier,
-    onOpenScannerWithPet: (PetProfileEntity) -> Unit = {}
+    onOpenScannerWithPet: (PetProfileEntity) -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val petPhotoStore = remember(context) { PetPhotoStore(context) }
@@ -83,8 +83,16 @@ fun ProfileHealthScreen(
     val operationMessage by viewModel.operationMessage.collectAsStateWithLifecycle()
     val operationIsError by viewModel.operationIsError.collectAsStateWithLifecycle()
     val photoVersion by viewModel.photoVersion.collectAsStateWithLifecycle()
-    val proState by viewModel.proState.collectAsStateWithLifecycle()
     val tierpassScanState by viewModel.tierpassScanState.collectAsStateWithLifecycle()
+    val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
+    val nearbyPlaces by viewModel.nearbyPlaces.collectAsStateWithLifecycle()
+    val nearbyLocationLabel by viewModel.nearbyLocationLabel.collectAsStateWithLifecycle()
+    val nearbyError by viewModel.nearbyError.collectAsStateWithLifecycle()
+    val isSearchingNearby by viewModel.isSearchingNearby.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshPrivacySettings()
+    }
 
     var showAddPetDialog by remember { mutableStateOf(false) }
     var petToEdit by remember { mutableStateOf<PetProfileEntity?>(null) }
@@ -164,13 +172,7 @@ fun ProfileHealthScreen(
         floatingActionButton = {
             if (selectedPet != null) {
                 FloatingActionButton(
-                    onClick = {
-                        if (viewModel.canAddHealthEntry(healthEntries.size)) {
-                            showAddEntryDialog = true
-                        } else {
-                            viewModel.openProPrompt(ProFeatureReason.UNLIMITED_HEALTH_ENTRIES)
-                        }
-                    },
+                    onClick = { showAddEntryDialog = true },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.testTag("add_health_entry_fab")
@@ -194,13 +196,7 @@ fun ProfileHealthScreen(
                     subtitle = stringResource(R.string.profile_subtitle),
                     trailing = {
                         Button(
-                            onClick = {
-                                if (viewModel.canCreatePetProfile(profiles.size)) {
-                                    showAddPetDialog = true
-                                } else {
-                                    viewModel.openProPrompt(ProFeatureReason.UNLIMITED_PETS)
-                                }
-                            },
+                            onClick = { showAddPetDialog = true },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("add_pet_profile_button")
                         ) {
@@ -320,13 +316,7 @@ fun ProfileHealthScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
-                                    onClick = {
-                                        if (viewModel.canCreatePetProfile(profiles.size)) {
-                                            showAddPetDialog = true
-                                        } else {
-                                            viewModel.openProPrompt(ProFeatureReason.UNLIMITED_PETS)
-                                        }
-                                    },
+                                    onClick = { showAddPetDialog = true },
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier
                                         .weight(1f)
@@ -419,14 +409,10 @@ fun ProfileHealthScreen(
                         onDeleteProfile = { petToDelete = pet },
                         onOpenScanner = { onOpenScannerWithPet(pet) },
                         onExportPdf = {
-                            if (proState.isPro) {
-                                val safeFileName = pet.name
-                                    .replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                    .ifBlank { "Tier" }
-                                pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
-                            } else {
-                                viewModel.openProPrompt(ProFeatureReason.PDF_EXPORT)
-                            }
+                            val safeFileName = pet.name
+                                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                .ifBlank { "Tier" }
+                            pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
                         }
                     )
                 }
@@ -440,13 +426,28 @@ fun ProfileHealthScreen(
                 )
             }
 
+            // Opt-in OpenStreetMap Nearby Vets, Clinics & Dog Parks
+            item {
+                NearbyPlacesCard(
+                    isLiveSearchEnabled = isLiveSearchEnabled,
+                    places = nearbyPlaces,
+                    locationLabel = nearbyLocationLabel,
+                    errorMessage = nearbyError,
+                    isSearching = isSearchingNearby,
+                    onSearch = { query, radiusMeters, category ->
+                        viewModel.searchNearbyPlaces(query, radiusMeters, category)
+                    },
+                    onClearResults = { viewModel.clearNearbyResults() },
+                    onSaveAsVetContact = { viewModel.saveVetContact(it) },
+                    onOpenSettings = onOpenSettings
+                )
+            }
+
             // Upcoming reminders countdown
             if (selectedPet != null) {
                 item {
                     UpcomingRemindersCard(
                         entries = healthEntries,
-                        isPro = proState.isPro,
-                        onUnlockPro = { viewModel.openProPrompt(ProFeatureReason.WEIGHT_CHART_AND_REMINDERS) },
                         onEntryClick = { entryToEdit = it }
                     )
                 }
@@ -457,9 +458,7 @@ fun ProfileHealthScreen(
                 item {
                     WeightChartCard(
                         entries = healthEntries,
-                        currentWeightKg = pet.weightKg,
-                        isPro = proState.isPro,
-                        onUnlockPro = { viewModel.openProPrompt(ProFeatureReason.WEIGHT_CHART_AND_REMINDERS) }
+                        currentWeightKg = pet.weightKg
                     )
                 }
             }

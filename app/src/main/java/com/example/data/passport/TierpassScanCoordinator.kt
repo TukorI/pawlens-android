@@ -53,7 +53,7 @@ class TierpassScanCoordinator(
                 val hint = ocrResult.exceptionOrNull()?.message?.let { "$it " }.orEmpty()
                 Result.success(
                     localParsed.copy(
-                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Du kannst die Felder unten direkt ergänzen oder unter „Privat“ zusätzlich einen Vision-Dienst aktivieren."
+                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Du kannst die Felder unten direkt ergänzen oder in den Einstellungen zusätzlich einen Vision-Dienst aktivieren."
                     )
                 )
             } else {

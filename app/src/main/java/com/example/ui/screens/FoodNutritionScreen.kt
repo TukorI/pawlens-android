@@ -76,7 +76,8 @@ import com.example.ui.viewmodel.FoodNutritionViewModel
 @Composable
 fun FoodNutritionScreen(
     viewModel: FoodNutritionViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {}
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val speciesFilter by viewModel.speciesFilter.collectAsStateWithLifecycle()
@@ -117,7 +118,14 @@ fun FoodNutritionScreen(
                 onSelect = { selectedTab = it }
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OnlineServicesStatusStrip(
+                isEnabled = isLiveSearchEnabled,
+                onOpenSettings = onOpenSettings
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
         }
 
         if (selectedTab == 0) {
@@ -228,6 +236,7 @@ fun FoodNutritionScreen(
                         isSearching = isWikiSearching,
                         noResult = wikiNoResult,
                         onFetch = { viewModel.fetchOnlineKnowledge(activeWikiQuery!!) },
+                        onOpenSettings = onOpenSettings,
                         onDismiss = { viewModel.clearOnlineKnowledge() }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -272,6 +281,7 @@ fun FoodNutritionScreen(
                         isSearching = isWikiSearching,
                         noResult = wikiNoResult,
                         onFetch = { viewModel.fetchOnlineKnowledge(effectiveWikiQuery) },
+                        onOpenSettings = onOpenSettings,
                         onDismiss = if (wikiResult != null || wikiNoResult) {
                             { viewModel.clearOnlineKnowledge() }
                         } else null
@@ -281,7 +291,10 @@ fun FoodNutritionScreen(
             }
         } else {
             item(key = "food_calculator_section") {
-                FoodCalculatorSection(viewModel = viewModel)
+                FoodCalculatorSection(
+                    viewModel = viewModel,
+                    onOpenSettings = onOpenSettings
+                )
             }
         }
     }
@@ -440,6 +453,50 @@ private fun FoodCard(
 }
 
 @Composable
+internal fun OnlineServicesStatusStrip(
+    isEnabled: Boolean,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val semanticColors = LocalPawSemanticColors.current
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (isEnabled) semanticColors.statusSafeContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(
+            1.dp,
+            if (isEnabled) semanticColors.statusSafeBar.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onOpenSettings)
+            .testTag("online_services_status_strip")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Language,
+                contentDescription = null,
+                tint = if (isEnabled) semanticColors.statusOnSafeContainer else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = stringResource(
+                    if (isEnabled) R.string.online_services_on_banner else R.string.online_services_off_banner
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isEnabled) semanticColors.statusOnSafeContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun OnlineFoodKnowledgeCard(
     searchQuery: String,
     isLiveSearchEnabled: Boolean,
@@ -447,6 +504,7 @@ private fun OnlineFoodKnowledgeCard(
     isSearching: Boolean,
     noResult: Boolean,
     onFetch: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onDismiss: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -497,6 +555,12 @@ private fun OnlineFoodKnowledgeCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.action_open_settings))
+                }
             } else if (isSearching) {
                 Row(
                     modifier = Modifier
