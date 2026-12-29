@@ -18,13 +18,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -232,6 +235,7 @@ internal fun ScannerAnalysisResultCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = onSaveScan,
+                        enabled = !savedScanSuccess,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("save_scan_button")
                     ) {
@@ -291,6 +295,14 @@ internal fun BreedPickerBottomSheet(
             OutlinedTextField(
                 value = breedSearchText,
                 onValueChange = onSearchTextChange,
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (breedSearchText.isNotEmpty()) {
+                        IconButton(onClick = { onSearchTextChange("") }) {
+                            Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
+                        }
+                    }
+                },
                 placeholder = { Text(stringResource(R.string.scanner_breed_picker_hint)) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -301,6 +313,19 @@ internal fun BreedPickerBottomSheet(
 
             val breedMatches = BreedDatabase.searchBreeds(breedSearchText, species)
 
+            if (breedMatches.isEmpty()) {
+                PawHairlineCard(
+                    cornerRadius = 12.dp,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                ) {
+                    Text(
+                        text = "Keine passende Rasse für „$breedSearchText“ in dieser Tierart gefunden.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -352,6 +377,7 @@ internal fun BreedPickerBottomSheet(
                         }
                     }
                 }
+            }
             }
             Spacer(modifier = Modifier.height(24.dp))
         }

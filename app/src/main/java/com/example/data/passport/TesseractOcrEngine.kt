@@ -17,8 +17,10 @@ interface PassportOcrEngine {
  * All files stay strictly inside app-private filesDir/tessdata.
  */
 class TesseractOcrEngine(
-    private val context: Context
+    context: Context
 ) : PassportOcrEngine {
+
+    private val appContext: Context = context.applicationContext
 
     companion object {
         private const val TESSDATA_DIR = "tessdata"
@@ -66,7 +68,7 @@ class TesseractOcrEngine(
 
     private fun ensureTrainedDataAvailable(): File {
         synchronized(initLock) {
-            val rootDir = context.filesDir
+            val rootDir = appContext.filesDir
             val tessDir = File(rootDir, TESSDATA_DIR)
             if (!tessDir.exists()) {
                 tessDir.mkdirs()
@@ -77,7 +79,7 @@ class TesseractOcrEngine(
             }
             val tmpFile = File(tessDir, "$LANGUAGE_CODE.traineddata.tmp")
             try {
-                context.assets.open(TRAINEDDATA_ASSET).use { input ->
+                appContext.assets.open(TRAINEDDATA_ASSET).use { input ->
                     FileOutputStream(tmpFile).use { output ->
                         input.copyTo(output)
                         output.flush()

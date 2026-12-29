@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -48,15 +49,17 @@ sealed interface TierpassScanUiState {
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetProfileViewModel(
     private val petRepository: PetRepository,
-    private val context: Context,
-    private val proAccessManager: ProAccessManager = ProAccessManager(context),
-    private val tierpassCoordinator: TierpassScanCoordinator = TierpassScanCoordinator(context)
+    context: Context,
+    private val proAccessManager: ProAccessManager = ProAccessManager(context.applicationContext),
+    private val tierpassCoordinator: TierpassScanCoordinator = TierpassScanCoordinator(context.applicationContext)
 ) : ViewModel() {
 
-    private val vetStore = VetContactStore(context)
-    private val petPhotoStore = PetPhotoStore(context)
-    private val themeStore = ThemePreferenceStore(context)
-    private val backupManager = DataBackupManager(context, petRepository)
+    @SuppressLint("StaticFieldLeak")
+    private val appContext: Context = context.applicationContext
+    private val vetStore = VetContactStore(appContext)
+    private val petPhotoStore = PetPhotoStore(appContext)
+    private val themeStore = ThemePreferenceStore(appContext)
+    private val backupManager = DataBackupManager(appContext, petRepository)
 
     val proState: StateFlow<ProAccessState> = proAccessManager.state
     val proPromptReason: StateFlow<ProFeatureReason?> = proAccessManager.promptReason
@@ -137,7 +140,7 @@ class PetProfileViewModel(
         proAccessManager.unlockAsSupporter()
         proAccessManager.dismissProPrompt()
         _operationIsError.value = false
-        _operationMessage.value = context.getString(R.string.pro_unlocked_toast)
+        _operationMessage.value = appContext.getString(R.string.pro_unlocked_toast)
     }
 
     fun resetSupporterPro() {
@@ -159,7 +162,7 @@ class PetProfileViewModel(
     fun canAddHealthEntry(existingCount: Int = petHealthEntries.value.size): Boolean =
         proAccessManager.canAddHealthEntry(existingCount)
 
-    fun selectPet(pet: PetProfileEntity) {
+    fun selectPet(pet: PetProfileEntity?) {
         _selectedPet.value = pet
     }
 
@@ -215,7 +218,7 @@ class PetProfileViewModel(
     fun deleteProfile(profile: PetProfileEntity) {
         viewModelScope.launch {
             val petEntries = petRepository.getHealthEntries(profile.id).first()
-            petEntries.forEach { HealthReminderScheduler.cancelReminder(context, it.id) }
+            petEntries.forEach { HealthReminderScheduler.cancelReminder(appContext, it.id) }
             withContext(Dispatchers.IO) {
                 petPhotoStore.deletePhoto(profile.id)
             }
@@ -235,12 +238,13 @@ class PetProfileViewModel(
                 return@launch
             }
             val newId = petRepository.saveHealthEntry(entry)
+            syncLatestWeightToPetProfile(entry)
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
                 ?: _selectedPet.value?.name
                 ?: "Dein Tier"
             if (entry.nextDueDate != null) {
                 HealthReminderScheduler.scheduleReminder(
-                    context = context,
+                    context = appContext,
                     entryId = newId,
                     petName = petName,
                     title = entry.title,
@@ -253,13 +257,14 @@ class PetProfileViewModel(
     fun updateHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
             petRepository.updateHealthEntry(entry)
-            HealthReminderScheduler.cancelReminder(context, entry.id)
+            syncLatestWeightToPetProfile(entry)
+            HealthReminderScheduler.cancelReminder(appContext, entry.id)
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
                 ?: _selectedPet.value?.name
                 ?: "Dein Tier"
             if (entry.nextDueDate != null) {
                 HealthReminderScheduler.scheduleReminder(
-                    context = context,
+                    context = appContext,
                     entryId = entry.id,
                     petName = petName,
                     title = entry.title,
@@ -269,9 +274,26 @@ class PetProfileViewModel(
         }
     }
 
+    private suspend fun syncLatestWeightToPetProfile(entry: HealthEntryEntity) {
+        if (entry.category != "GEWICHT" || entry.weightValue == null) return
+        val latestWeight = petRepository.getHealthEntries(entry.petId)
+            .first()
+            .filter { it.category == "GEWICHT" && it.weightValue != null }
+            .maxByOrNull { it.timestamp }
+            ?.weightValue ?: return
+        val currentPet = petRepository.allProfiles.first().firstOrNull { it.id == entry.petId } ?: return
+        if (currentPet.weightKg != latestWeight) {
+            val updatedPet = currentPet.copy(weightKg = latestWeight)
+            petRepository.updateProfile(updatedPet)
+            if (_selectedPet.value?.id == updatedPet.id) {
+                _selectedPet.value = updatedPet
+            }
+        }
+    }
+
     fun deleteHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
-            HealthReminderScheduler.cancelReminder(context, entry.id)
+            HealthReminderScheduler.cancelReminder(appContext, entry.id)
             petRepository.deleteHealthEntry(entry)
         }
     }
@@ -353,7 +375,7 @@ class PetProfileViewModel(
                 importedCount++
                 if (entity.nextDueDate != null) {
                     HealthReminderScheduler.scheduleReminder(
-                        context = context,
+                        context = appContext,
                         entryId = newEntryId,
                         petName = resolvedPetName,
                         title = entity.title,
@@ -377,7 +399,8 @@ class PetProfileViewModel(
             val result = backupManager.exportJsonBackup(targetUri)
             result.onSuccess { summary ->
                 _backupIsError.value = false
-                _backupMessage.value = "Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans)."
+                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                _backupMessage.value = "Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
             }.onFailure { err ->
                 _backupIsError.value = true
                 _backupMessage.value = err.message ?: "Backup konnte nicht exportiert werden."
@@ -395,7 +418,8 @@ class PetProfileViewModel(
             result.onSuccess { summary ->
                 _vetContact.value = vetStore.load()
                 _backupIsError.value = false
-                _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans)."
+                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
             }.onFailure { err ->
                 _backupIsError.value = true
                 _backupMessage.value = err.message ?: "Backup konnte nicht importiert werden."
@@ -425,15 +449,15 @@ class PetProfileViewModel(
     fun clearAllPersonalData() {
         viewModelScope.launch {
             val allEntries = petRepository.getAllEntriesOnce()
-            allEntries.forEach { HealthReminderScheduler.cancelReminder(context, it.id) }
+            allEntries.forEach { HealthReminderScheduler.cancelReminder(appContext, it.id) }
             petRepository.clearAllPersonalData()
             withContext(Dispatchers.IO) {
-                context.filesDir.resolve("photo_scans").deleteRecursively()
+                appContext.filesDir.resolve("photo_scans").deleteRecursively()
                 petPhotoStore.clearAll()
-                HeroBannerStore(context).clearAll()
-                LocalModelManager(context).removeImportedModel()
-                VisionSettingsStore(context).clearAll()
-                PrivacyPreferences(context).liveSearchEnabled = false
+                HeroBannerStore(appContext).clearAll()
+                LocalModelManager(appContext).removeImportedModel()
+                VisionSettingsStore(appContext).clearAll()
+                PrivacyPreferences(appContext).liveSearchEnabled = false
                 themeStore.clear()
                 vetStore.clear()
             }

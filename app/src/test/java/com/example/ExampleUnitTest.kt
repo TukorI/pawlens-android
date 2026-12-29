@@ -335,4 +335,38 @@ class ExampleUnitTest {
         val paws = repo.askPetAdvice(PetSpecies.DOG, "Warum leckt mein Hund die Pfoten?")
         assertTrue(paws.contains("Pfotenlecken") || paws.contains("Pfote"))
     }
+
+    @Test
+    fun testPetFoodCatalogAndFediafAnalyticsEstimator() {
+        val dogBrands = com.example.data.food.PetFoodCatalog.search("Josera", PetSpecies.DOG)
+        assertTrue(dogBrands.isNotEmpty())
+        assertTrue(dogBrands.all { it.species == PetSpecies.DOG })
+
+        val catWet = com.example.data.food.PetFoodCatalog.search("Carny", PetSpecies.CAT, "Nassfutter")
+        assertTrue(catWet.isNotEmpty())
+
+        // Typical dry dog food: 24% protein, 12% fat, 2.5% fiber, 7% ash, 9% moisture -> ~345 kcal/100g
+        val dryEst = com.example.data.food.PetFoodCatalog.estimateKcalPer100gFromAnalytics(
+            proteinPercent = 24.0,
+            fatPercent = 12.0,
+            fiberPercent = 2.5,
+            ashPercent = 7.0,
+            moisturePercent = 9.0
+        )
+        assertTrue(dryEst in 320.0..380.0)
+
+        // Typical wet cat food: 11% protein, 6% fat, 0.5% fiber, 2% ash, 79% moisture -> ~95 kcal/100g
+        val wetEst = com.example.data.food.PetFoodCatalog.estimateKcalPer100gFromAnalytics(
+            proteinPercent = 11.0,
+            fatPercent = 6.0,
+            fiberPercent = 0.5,
+            ashPercent = 2.0,
+            moisturePercent = 79.0
+        )
+        assertTrue(wetEst in 80.0..120.0)
+
+        // Portion calculation: 720 kcal daily with 360 kcal/100g -> 200 g
+        assertEquals(200, com.example.data.food.PetFoodCatalog.calculateDailyGrams(720, 360.0))
+        assertEquals(0, com.example.data.food.PetFoodCatalog.calculateDailyGrams(720, 0.0))
+    }
 }

@@ -87,10 +87,10 @@ internal fun computeDueCountdown(
 @Composable
 internal fun UpcomingRemindersCard(
     entries: List<HealthEntryEntity>,
-    isPro: Boolean = true,
-    onUnlockPro: () -> Unit = {},
     onEntryClick: (HealthEntryEntity) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPro: Boolean = true,
+    onUnlockPro: () -> Unit = {}
 ) {
     val upcoming = remember(entries) {
         entries
@@ -188,9 +188,10 @@ internal fun UpcomingRemindersCard(
             )
         }
 
+        val todayBucket = System.currentTimeMillis() / 86_400_000L
         upcoming.forEach { entry ->
             val dueMillis = entry.nextDueDate ?: return@forEach
-            val countdown = remember(dueMillis) { computeDueCountdown(dueMillis) }
+            val countdown = remember(dueMillis, todayBucket) { computeDueCountdown(dueMillis) }
             val badgeBg = when {
                 countdown.isOverdue || countdown.daysDelta == 0 -> semanticColors.statusDangerContainer
                 countdown.isDueSoon -> semanticColors.statusWarningContainer

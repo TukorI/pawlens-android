@@ -7,6 +7,12 @@
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
 
+# Keep Tesseract4Android / Leptonica JNI bridge classes
+-keep class com.googlecode.tesseract.android.** { *; }
+-keep class com.googlecode.leptonica.android.** { *; }
+-dontwarn com.googlecode.tesseract.android.**
+-dontwarn com.googlecode.leptonica.android.**
+
 # OkHttp optional platform classes
 -dontwarn okhttp3.internal.platform.**
 -dontwarn org.conscrypt.**

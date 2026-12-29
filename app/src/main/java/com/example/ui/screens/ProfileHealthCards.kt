@@ -143,8 +143,9 @@ internal fun PetProfileDetailCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val ageLabel = if (age == 1) "1 Jahr" else "$age Jahre"
                         Text(
-                            text = "${pet.breed.ifBlank { if (pet.species == "DOG") "Hund" else "Katze" }} • $age Jahre",
+                            text = "${pet.breed.ifBlank { if (pet.species == "DOG") "Hund" else "Katze" }} • $ageLabel",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.9f),
                             maxLines = 1,

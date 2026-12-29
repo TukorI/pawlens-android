@@ -16,6 +16,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -345,5 +346,242 @@ class ExampleRobolectricTest {
       store.clearAll()
       db.close()
     }
+  }
+
+  @Test
+  fun testOpenPetFoodFactsParsingAndCustomFoodCleanup() = runBlocking {
+    val sampleJson = """
+        {
+          "products": [
+            {
+              "code": "4032254745123",
+              "brands": "Josera",
+              "product_name_de": "SensiPlus",
+              "quantity": "15 kg",
+              "nutriments": { "energy-kcal_100g": 366 }
+            },
+            {
+              "code": "4017721837019",
+              "brands": "Animonda",
+              "product_name": "Carny Rind",
+              "categories_tags": ["en:wet-cat-food"],
+              "nutriments": { "proteins_100g": 11.5, "fat_100g": 6.5 }
+            },
+            {
+              "code": "1234567890123",
+              "brands": "TestMarke",
+              "product_name": "Ohne Kalorien",
+              "nutriments": {}
+            }
+          ]
+        }
+    """.trimIndent()
+
+    val parsed = com.example.data.network.OpenPetFoodFactsService.parseSearchResponse(sampleJson)
+    assertEquals(3, parsed.size)
+    assertEquals("Josera – SensiPlus", parsed[0].displayTitle)
+    assertEquals(366.0, parsed[0].kcalPer100g ?: 0.0, 0.1)
+    assertEquals(false, parsed[0].kcalEstimated)
+
+    assertEquals("Animonda – Carny Rind", parsed[1].displayTitle)
+    assertNotNull(parsed[1].kcalPer100g)
+    assertEquals(true, parsed[1].kcalEstimated)
+    assertEquals("Nassfutter", parsed[1].guessedFoodType)
+    assertNull(parsed[2].kcalPer100g)
+
+    // Verify clearAllPersonalData also wipes custom_foods
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao())
+      db.foodDao().insertCustomFood(
+        com.example.data.local.CustomFoodEntity(name = "Mein Spezialfutter", species = "DOG", kcalPer100g = 350.0)
+      )
+      assertEquals(1, db.foodDao().getAllCustomFoodsOnce().size)
+      repo.clearAllPersonalData()
+      assertEquals(0, db.foodDao().getAllCustomFoodsOnce().size)
+    } finally {
+      db.close()
+    }
+  }
+
+  @Test
+  fun `scannerViewModel prevents duplicate scan saves and resets state on data clear`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val store = com.example.data.pro.ProPreferencesStore(context)
+    store.clearAll()
+    val proManager = com.example.data.pro.ProAccessManager(context, isDebugBuild = true, store = store)
+
+    suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
+      val deadline = System.currentTimeMillis() + timeoutMs
+      while (!predicate() && System.currentTimeMillis() < deadline) {
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        kotlinx.coroutines.delay(25)
+      }
+      org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+    }
+
+    try {
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao())
+      val vm = com.example.ui.viewmodel.ScannerViewModel(
+        petRepository = repo,
+        aiRepository = com.example.data.ai.LocalEthologyAiRepository(context = null),
+        context = context,
+        proAccessManager = proManager
+      )
+      vm.setActivePet(PetProfileEntity(id = 1, name = "Bello", species = "DOG", breed = "Pudel"))
+      vm.runAnalysis()
+      awaitCondition { vm.analysisResult.value != null }
+
+      // Rapid double save must insert only one scan
+      vm.saveCurrentScan()
+      vm.saveCurrentScan()
+      awaitCondition { vm.savedScanSuccess.value }
+      assertEquals(1, repo.getAllScansOnce().size)
+
+      // Full data clear resets scanner state completely
+      vm.resetAfterDataClear()
+      assertNull(vm.activePet.value)
+      assertNull(vm.selectedBreed.value)
+      assertNull(vm.analysisResult.value)
+      assertEquals(false, vm.savedScanSuccess.value)
+    } finally {
+      store.clearAll()
+      db.close()
+    }
+  }
+
+  @Test
+  fun `petProfileViewModel syncs latest weight health entry to pet profile`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    val store = com.example.data.pro.ProPreferencesStore(context)
+    store.clearAll()
+    val proManager = com.example.data.pro.ProAccessManager(context, isDebugBuild = true, store = store)
+
+    suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
+      val deadline = System.currentTimeMillis() + timeoutMs
+      while (!predicate() && System.currentTimeMillis() < deadline) {
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        kotlinx.coroutines.delay(25)
+      }
+      org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+    }
+
+    try {
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao())
+      val petId = repo.saveProfile(PetProfileEntity(name = "Balou", species = "DOG", breed = "Labrador", weightKg = 28.0))
+      val vm = com.example.ui.viewmodel.PetProfileViewModel(repo, context, proManager)
+      vm.selectPet(repo.allProfiles.first().first { it.id == petId })
+
+      vm.addHealthEntry(
+        HealthEntryEntity(
+          petId = petId,
+          timestamp = 1_750_000_000_000L,
+          category = "GEWICHT",
+          title = "Wiegen",
+          weightValue = 29.4
+        )
+      )
+      awaitCondition { repo.allProfiles.first().first { it.id == petId }.weightKg == 29.4 }
+      assertEquals(29.4, repo.allProfiles.first().first { it.id == petId }.weightKg, 0.01)
+      assertEquals(29.4, vm.selectedPet.value?.weightKg ?: 0.0, 0.01)
+    } finally {
+      store.clearAll()
+      db.close()
+    }
+  }
+
+  @Test
+  fun `backup json roundtrip preserves customFoods and stays backwards compatible`() {
+    val customFoods = listOf(
+      com.example.data.local.CustomFoodEntity(
+        name = "Mein Spezialfutter",
+        species = "DOG",
+        kcalPer100g = 355.0,
+        foodType = "Trockenfutter",
+        notes = "Getreidefrei"
+      )
+    )
+    val json = com.example.data.backup.DataBackupManager.buildBackupJson(
+      profiles = emptyList(),
+      entries = emptyList(),
+      scans = emptyList(),
+      vetContact = com.example.data.privacy.VetContact(),
+      customFoods = customFoods
+    )
+    val parsed = com.example.data.backup.DataBackupManager.parseBackupJson(json.toString())
+    assertEquals(1, parsed.customFoods.size)
+    assertEquals("Mein Spezialfutter", parsed.customFoods.first().name)
+    assertEquals(355.0, parsed.customFoods.first().kcalPer100g, 0.01)
+
+    // Older v1 JSON without customFoods key must still parse cleanly
+    val legacyJson = """{"app":"PawLens","schemaVersion":1,"profiles":[],"healthEntries":[],"scans":[]}"""
+    val legacyParsed = com.example.data.backup.DataBackupManager.parseBackupJson(legacyJson)
+    assertTrue(legacyParsed.customFoods.isEmpty())
+  }
+
+  @Test
+  fun `encyclopediaViewModel assigns unique qa ids and resets cleanly`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val vm = com.example.ui.viewmodel.EncyclopediaViewModel(
+      aiRepository = com.example.data.ai.LocalEthologyAiRepository(context = null),
+      context = context
+    )
+
+    suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
+      val deadline = System.currentTimeMillis() + timeoutMs
+      while (!predicate() && System.currentTimeMillis() < deadline) {
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        kotlinx.coroutines.delay(25)
+      }
+      org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+    }
+
+    vm.askQuestion("Darf mein Hund Zitrone fressen?")
+    vm.askQuestion("Darf mein Hund Zitrone fressen?")
+    awaitCondition { vm.qaMessages.value.size >= 5 }
+
+    val ids = vm.qaMessages.value.map { it.id }
+    assertEquals("Expected all QaMessage IDs to be strictly unique", ids.size, ids.toSet().size)
+
+    vm.resetAfterDataClear()
+    assertEquals(1, vm.qaMessages.value.size)
+    assertEquals("AI", vm.qaMessages.value.first().sender)
+  }
+
+  @Test
+  fun `foodNutritionViewModel supports heavy dogs clears mismatched brand and honors privacy gate`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    com.example.data.privacy.PrivacyPreferences(context).liveSearchEnabled = false
+    val vm = com.example.ui.viewmodel.FoodNutritionViewModel(context = context)
+
+    // Select a dog brand food
+    val dogFood = com.example.data.food.PetFoodCatalog.items.first { it.species == com.example.model.PetSpecies.DOG }
+    vm.selectBrandFood(dogFood)
+    assertNotNull(vm.selectedFood.value)
+
+    // Apply heavy dog profile (72 kg) -> should NOT be clamped down to 60 kg
+    vm.applyPetProfile(PetProfileEntity(name = "Brutus", species = "DOG", weightKg = 72.0))
+    assertEquals(72.0, vm.calcWeightKg.value, 0.01)
+    assertNotNull(vm.selectedFood.value)
+
+    // Apply cat profile -> must clear dog brand food
+    vm.applyPetProfile(PetProfileEntity(name = "Minka", species = "CAT", weightKg = 5.2))
+    assertEquals(com.example.model.PetSpecies.CAT, vm.calcSpecies.value)
+    assertEquals(5.2, vm.calcWeightKg.value, 0.01)
+    assertNull("Dog brand food must be cleared when switching to CAT profile", vm.selectedFood.value)
+
+    // Live search disabled -> fetchOnlineKnowledge must not start a search
+    vm.fetchOnlineKnowledge("Schokolade")
+    assertNull(vm.activeWikiQuery.value)
+    assertEquals(false, vm.isWikiSearching.value)
   }
 }

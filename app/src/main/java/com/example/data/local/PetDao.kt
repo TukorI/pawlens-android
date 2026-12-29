@@ -82,9 +82,15 @@ interface FoodDao {
     @Query("SELECT * FROM custom_foods ORDER BY name ASC")
     fun getAllCustomFoods(): Flow<List<CustomFoodEntity>>
 
+    @Query("SELECT * FROM custom_foods ORDER BY name ASC")
+    suspend fun getAllCustomFoodsOnce(): List<CustomFoodEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCustomFood(food: CustomFoodEntity): Long
 
     @Delete
     suspend fun deleteCustomFood(food: CustomFoodEntity)
+
+    @Query("DELETE FROM custom_foods")
+    suspend fun clearCustomFoods()
 }

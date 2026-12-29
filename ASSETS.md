@@ -6,9 +6,9 @@ Dieses Dokument listet alle mitgelieferten Grafik- und Icon-Dateien von **PawLen
 
 | Datei | Zweck | Lizenz / Herkunft (vor Einreichung prüfen) |
 | --- | --- | --- |
-| `app/src/main/res/drawable/img_hero_dog_cat.jpg` | Dynamisches Titelbild (Hund & Katze) | **Bitte bestätigen:** Ersteller / Quelle / Lizenz (z. B. eigene Erstellung, CC0 oder Apache-2.0) eintragen |
-| `app/src/main/res/drawable/img_hero_dog.jpg` | Dynamisches Titelbild (Hund) | **Bitte bestätigen:** Ersteller / Quelle / Lizenz (z. B. eigene Erstellung, CC0 oder Apache-2.0) eintragen |
-| `app/src/main/res/drawable/img_hero_cat.jpg` | Dynamisches Titelbild (Katze) | **Bitte bestätigen:** Ersteller / Quelle / Lizenz (z. B. eigene Erstellung, CC0 oder Apache-2.0) eintragen |
+| `app/src/main/res/drawable/img_hero_dog_cat.jpg` | Dynamisches Titelbild (Hund & Katze) | Echtes Foto: *Cat and dog companions, Mosteiros, São Miguel Island, Azores, Portugal* von **Jules Verne Times Two** (Wikimedia Commons) – **CC BY-SA 4.0** |
+| `app/src/main/res/drawable/img_hero_dog.jpg` | Dynamisches Titelbild (Hund) | Echtes Foto: *Beagle in Viroinval (DSC04556)* von **Trougnouf (Benoit Brummer)** (Wikimedia Commons) – **CC BY 4.0** |
+| `app/src/main/res/drawable/img_hero_cat.jpg` | Dynamisches Titelbild (Katze) | Echtes Foto: *Calico cat, Assisi, Italy* von **Terragio67** (Wikimedia Commons) – **CC BY-SA 4.0** |
 | `app/src/main/res/drawable/ic_pawlens_icon.jpg` | App-Symbol / Grafik | **Bitte bestätigen:** Ersteller / Quelle / Lizenz (z. B. eigene Erstellung, CC0 oder Apache-2.0) eintragen |
 | `app/src/main/res/drawable/ic_launcher_background.xml` | Adaptive Launcher-Hintergrund (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |
 | `app/src/main/res/drawable/ic_launcher_foreground.xml` | Adaptive Launcher-Vordergrund (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |

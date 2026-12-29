@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,8 +71,8 @@ import java.util.Locale
 @Composable
 fun ProfileHealthScreen(
     viewModel: PetProfileViewModel,
-    onOpenScannerWithPet: (PetProfileEntity) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenScannerWithPet: (PetProfileEntity) -> Unit = {}
 ) {
     val context = LocalContext.current
     val petPhotoStore = remember(context) { PetPhotoStore(context) }
@@ -127,11 +128,18 @@ fun ProfileHealthScreen(
         )
     }
 
-    LaunchedEffect(profiles) {
-        if (selectedPet == null && profiles.isNotEmpty()) {
-            viewModel.selectPet(profiles.first())
-        } else if (selectedPet != null && profiles.none { it.id == selectedPet?.id } && profiles.isNotEmpty()) {
-            viewModel.selectPet(profiles.first())
+    LaunchedEffect(profiles, selectedPet) {
+        if (profiles.isEmpty()) {
+            if (selectedPet != null) {
+                viewModel.selectPet(null)
+            }
+        } else {
+            val current = selectedPet
+            val matching = current?.let { sel -> profiles.firstOrNull { it.id == sel.id } }
+            when {
+                matching == null -> viewModel.selectPet(profiles.first())
+                matching != current -> viewModel.selectPet(matching)
+            }
         }
     }
 
@@ -357,6 +365,7 @@ fun ProfileHealthScreen(
                                     color = if (isSelected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { viewModel.selectPet(pet) }
                             ) {
@@ -456,50 +465,52 @@ fun ProfileHealthScreen(
             }
 
             // Health Entries List Header
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column {
-                        PawEyebrow(text = "VERLAUF & IMPFUNGEN")
-                        Text(
-                            text = "Gesundheitseinträge (${healthEntries.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            if (healthEntries.isEmpty()) {
+            if (selectedPet != null) {
                 item {
-                    PawHairlineCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column {
+                            PawEyebrow(text = "VERLAUF & IMPFUNGEN")
                             Text(
-                                text = stringResource(R.string.profile_entries_empty),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Gesundheitseinträge (${healthEntries.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
-            } else {
-                items(healthEntries, key = { it.id }) { entry ->
-                    HealthEntryItemCard(
-                        entry = entry,
-                        dateFmt = entryDateFmt,
-                        onEdit = { entryToEdit = entry },
-                        onDelete = { viewModel.deleteHealthEntry(entry) }
-                    )
+
+                if (healthEntries.isEmpty()) {
+                    item {
+                        PawHairlineCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.profile_entries_empty),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(healthEntries, key = { it.id }) { entry ->
+                        HealthEntryItemCard(
+                            entry = entry,
+                            dateFmt = entryDateFmt,
+                            onEdit = { entryToEdit = entry },
+                            onDelete = { viewModel.deleteHealthEntry(entry) }
+                        )
+                    }
                 }
             }
         }

@@ -48,9 +48,9 @@ import java.util.Locale
 fun WeightChartCard(
     entries: List<HealthEntryEntity>,
     currentWeightKg: Double,
+    modifier: Modifier = Modifier,
     isPro: Boolean = true,
-    onUnlockPro: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onUnlockPro: () -> Unit = {}
 ) {
     if (!isPro) {
         PawHairlineCard(

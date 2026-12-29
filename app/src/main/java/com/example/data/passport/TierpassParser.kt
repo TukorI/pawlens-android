@@ -139,7 +139,7 @@ object TierpassParser {
         val visionWeight = jsonObj.optDouble("weightKg", Double.NaN)
             .takeIf { !it.isNaN() && it.isFinite() && it in 0.1..150.0 }
 
-        val parsedEntries = parseVisionEntries(jsonObj.optJSONArray("entries"), nowMillis)
+        val parsedEntries = parseVisionEntries(jsonObj.optJSONArray("entries"), nowMillis, currentYear)
         val mergedEntries = mergeHealthEntries(primary = parsedEntries, secondary = ocrFallback.entries)
 
         val resolvedName = visionName.ifBlank { ocrFallback.petName }
@@ -336,7 +336,11 @@ object TierpassParser {
         return results
     }
 
-    private fun parseVisionEntries(array: JSONArray?, nowMillis: Long): List<ParsedPassportEntry> {
+    private fun parseVisionEntries(
+        array: JSONArray?,
+        nowMillis: Long,
+        currentYear: Int
+    ): List<ParsedPassportEntry> {
         if (array == null) return emptyList()
         val validCategories = setOf("IMPFUNG", "WURMKUR", "GEWICHT", "TIERARZT")
         val list = mutableListOf<ParsedPassportEntry>()
@@ -348,8 +352,8 @@ object TierpassParser {
             val title = item.optString("title").trim()
             if (title.isBlank()) continue
 
-            val recordedMillis = parseFlexibleDate(item.optString("date")) ?: nowMillis
-            val dueMillis = parseFlexibleDate(item.optString("nextDueDate"))
+            val recordedMillis = parseFlexibleDate(item.optString("date"), currentYear) ?: nowMillis
+            val dueMillis = parseFlexibleDate(item.optString("nextDueDate"), currentYear)
                 ?.takeIf { it > recordedMillis }
                 ?.let(::normalizeMorningReminderTime)
             val notes = item.optString("notes").trim().take(160)

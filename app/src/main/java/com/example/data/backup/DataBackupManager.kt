@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.example.data.local.BehaviorScanEntity
+import com.example.data.local.CustomFoodEntity
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.PetPhotoStore
@@ -30,37 +31,40 @@ import java.util.Locale
 data class BackupSummary(
     val profileCount: Int,
     val healthEntryCount: Int,
-    val scanCount: Int
+    val scanCount: Int,
+    val customFoodCount: Int = 0
 )
 
 class DataBackupManager(
-    private val context: Context,
+    context: Context,
     private val petRepository: PetRepository
 ) {
-    private val vetStore = VetContactStore(context)
+    private val appContext: Context = context.applicationContext
+    private val vetStore = VetContactStore(appContext)
 
     suspend fun exportJsonBackup(targetUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
         runCatching {
             val profiles = petRepository.getAllProfilesOnce()
             val entries = petRepository.getAllEntriesOnce()
             val scans = petRepository.getAllScansOnce()
+            val customFoods = petRepository.getAllCustomFoodsOnce()
             val vet = vetStore.load()
 
-            val json = buildBackupJson(profiles, entries, scans, vet)
+            val json = buildBackupJson(profiles, entries, scans, vet, customFoods)
             val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
 
-            context.contentResolver.openOutputStream(targetUri)?.use { out ->
+            appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
                 out.write(bytes)
                 out.flush()
             } ?: error("Die Ausgabedatei konnte nicht geöffnet werden.")
 
-            BackupSummary(profiles.size, entries.size, scans.size)
+            BackupSummary(profiles.size, entries.size, scans.size, customFoods.size)
         }
     }
 
     suspend fun importJsonBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
         runCatching {
-            val rawJson = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            val rawJson = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
                 val out = ByteArrayOutputStream()
                 val buf = ByteArray(8 * 1024)
                 var total = 0
@@ -92,7 +96,7 @@ class DataBackupManager(
                 val newEntryId = petRepository.saveHealthEntry(entry.copy(id = 0, petId = mappedPetId))
                 if (entry.nextDueDate != null) {
                     HealthReminderScheduler.scheduleReminder(
-                        context = context,
+                        context = appContext,
                         entryId = newEntryId,
                         petName = newPetNames[mappedPetId].orEmpty().ifBlank { "Dein Tier" },
                         title = entry.title,
@@ -110,9 +114,15 @@ class DataBackupManager(
                 importedScans++
             }
 
+            var importedCustomFoods = 0
+            for (food in parsed.customFoods) {
+                petRepository.saveCustomFood(food.copy(id = 0))
+                importedCustomFoods++
+            }
+
             parsed.vetContact?.let { if (it.hasAnyInfo) vetStore.save(it) }
 
-            BackupSummary(parsed.profiles.size, importedEntries, importedScans)
+            BackupSummary(parsed.profiles.size, importedEntries, importedScans, importedCustomFoods)
         }
     }
 
@@ -175,7 +185,7 @@ class DataBackupManager(
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                 y += 24f
 
-                val petPhoto: Bitmap? = PetPhotoStore(context).loadBitmap(pet.id)
+                val petPhoto: Bitmap? = PetPhotoStore(appContext).loadBitmap(pet.id)
                 try {
                     val photoSize = 76f
                     val sectionTopY = y
@@ -283,7 +293,7 @@ class DataBackupManager(
 
                 document.finishPage(page)
 
-                context.contentResolver.openOutputStream(targetUri)?.use { out ->
+                appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
                     document.writeTo(out)
                     out.flush()
                 } ?: error("Die PDF-Datei konnte nicht geschrieben werden.")
@@ -297,7 +307,8 @@ class DataBackupManager(
         val profiles: List<Pair<Long, PetProfileEntity>>,
         val healthEntries: List<HealthEntryEntity>,
         val scans: List<BehaviorScanEntity>,
-        val vetContact: VetContact?
+        val vetContact: VetContact?,
+        val customFoods: List<CustomFoodEntity> = emptyList()
     )
 
     companion object {
@@ -306,12 +317,14 @@ class DataBackupManager(
         private const val MAX_PROFILES = 200
         private const val MAX_ENTRIES = 5000
         private const val MAX_SCANS = 5000
+        private const val MAX_CUSTOM_FOODS = 1000
 
         internal fun buildBackupJson(
             profiles: List<PetProfileEntity>,
             entries: List<HealthEntryEntity>,
             scans: List<BehaviorScanEntity>,
-            vetContact: VetContact
+            vetContact: VetContact,
+            customFoods: List<CustomFoodEntity> = emptyList()
         ): JSONObject {
             return JSONObject().apply {
                 put("app", "PawLens")
@@ -361,6 +374,17 @@ class DataBackupManager(
                             put("summary", s.summary)
                             put("detailedMeaning", s.detailedMeaning)
                             put("recommendations", s.recommendations)
+                        })
+                    }
+                })
+                put("customFoods", JSONArray().apply {
+                    customFoods.forEach { f ->
+                        put(JSONObject().apply {
+                            put("name", f.name)
+                            put("species", f.species)
+                            put("kcalPer100g", f.kcalPer100g)
+                            put("foodType", f.foodType)
+                            put("notes", f.notes)
                         })
                     }
                 })
@@ -467,6 +491,34 @@ class DataBackupManager(
                 }
             }
 
+            val validFoodSpecies = setOf("DOG", "CAT", "BOTH")
+            val foodsArr = root.optJSONArray("customFoods") ?: JSONArray()
+            if (foodsArr.length() > MAX_CUSTOM_FOODS) {
+                throw IllegalArgumentException("Zu viele eigene Futtermittel in der Backup-Datei.")
+            }
+            val customFoods = buildList {
+                for (i in 0 until foodsArr.length()) {
+                    val obj = foodsArr.optJSONObject(i) ?: continue
+                    val name = obj.optString("name").trim().take(120)
+                    if (name.isEmpty()) continue
+                    val rawSpecies = obj.optString("species", "BOTH").trim().uppercase(Locale.ROOT)
+                    val safeSpecies = if (rawSpecies in validFoodSpecies) rawSpecies else "BOTH"
+                    val kcal = obj.optDouble("kcalPer100g", 360.0).let {
+                        if (it.isFinite()) it.coerceIn(10.0, 1000.0) else 360.0
+                    }
+                    val foodType = obj.optString("foodType", "Trockenfutter").trim().take(40).ifEmpty { "Trockenfutter" }
+                    add(
+                        CustomFoodEntity(
+                            name = name,
+                            species = safeSpecies,
+                            kcalPer100g = kcal,
+                            foodType = foodType,
+                            notes = obj.optString("notes").trim().take(500)
+                        )
+                    )
+                }
+            }
+
             val vetObj = root.optJSONObject("vetContact")
             val vetContact = vetObj?.let {
                 VetContact(
@@ -476,7 +528,7 @@ class DataBackupManager(
                 )
             }
 
-            return ParsedBackup(profiles, entries, scans, vetContact)
+            return ParsedBackup(profiles, entries, scans, vetContact, customFoods)
         }
     }
 }

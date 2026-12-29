@@ -2,6 +2,8 @@ package com.example.data.repository
 
 import com.example.data.local.BehaviorScanDao
 import com.example.data.local.BehaviorScanEntity
+import com.example.data.local.CustomFoodEntity
+import com.example.data.local.FoodDao
 import com.example.data.local.HealthEntryDao
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetDao
@@ -11,7 +13,8 @@ import kotlinx.coroutines.flow.Flow
 class PetRepository(
     private val petDao: PetDao,
     private val scanDao: BehaviorScanDao,
-    private val healthDao: HealthEntryDao
+    private val healthDao: HealthEntryDao,
+    private val foodDao: FoodDao? = null
 ) {
     val allProfiles: Flow<List<PetProfileEntity>> = petDao.getAllProfiles()
     val allScans: Flow<List<BehaviorScanEntity>> = scanDao.getAllScans()
@@ -45,9 +48,14 @@ class PetRepository(
 
     suspend fun getAllScansOnce(): List<BehaviorScanEntity> = scanDao.getAllScansOnce()
 
+    suspend fun getAllCustomFoodsOnce(): List<CustomFoodEntity> = foodDao?.getAllCustomFoodsOnce().orEmpty()
+
+    suspend fun saveCustomFood(food: CustomFoodEntity): Long = foodDao?.insertCustomFood(food) ?: 0L
+
     suspend fun clearAllPersonalData() {
         healthDao.clearEntries()
         scanDao.clearScans()
         petDao.clearProfiles()
+        foodDao?.clearCustomFoods()
     }
 }

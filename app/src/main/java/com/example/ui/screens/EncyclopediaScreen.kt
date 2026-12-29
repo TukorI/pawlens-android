@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
@@ -41,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,7 +86,7 @@ fun EncyclopediaScreen(
         viewModel.refreshPrivacySettings()
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Signale, 1 = Rassen, 2 = Ratgeber
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Signale, 1 = Rassen, 2 = Ratgeber
     var questionInput by remember { mutableStateOf("") }
 
     selectedArticle?.let { article ->
@@ -165,6 +169,35 @@ fun EncyclopediaScreen(
             }
 
             val articles = viewModel.getFilteredArticles()
+            if (articles.isEmpty()) {
+                item(key = "empty_articles") {
+                    PawHairlineCard(cornerRadius = 14.dp) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Keine passenden Artikel gefunden",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Für „$searchQuery“ gibt es im aktuellen Tierart-Filter keine Treffer.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = {
+                                    viewModel.setSearchQuery("")
+                                    viewModel.setSpeciesFilter(null)
+                                }
+                            ) {
+                                Text("Filter zurücksetzen")
+                            }
+                        }
+                    }
+                }
+            }
             items(articles, key = { it.id }) { article ->
                 PawHairlineCard(
                     cornerRadius = 14.dp,
@@ -234,6 +267,35 @@ fun EncyclopediaScreen(
             }
 
             val breeds = viewModel.getFilteredBreeds()
+            if (breeds.isEmpty()) {
+                item(key = "empty_breeds") {
+                    PawHairlineCard(cornerRadius = 14.dp) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Keine passende Rasse gefunden",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Für „$breedSearchQuery“ gibt es im aktuellen Filter keinen Treffer. Versuche es mit „Alle“ oder einem anderen Namen.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = {
+                                    viewModel.setBreedSearchQuery("")
+                                    viewModel.setSpeciesFilter(null)
+                                }
+                            ) {
+                                Text("Filter zurücksetzen")
+                            }
+                        }
+                    }
+                }
+            }
             items(breeds, key = { it.id }) { breed ->
                 PawHairlineCard(
                     cornerRadius = 14.dp,
@@ -347,6 +409,7 @@ fun EncyclopediaScreen(
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     viewModel.askQuestion(suggestion)
@@ -370,7 +433,7 @@ fun EncyclopediaScreen(
                 Spacer(modifier = Modifier.height(4.dp))
             }
 
-            items(qaMessages) { msg ->
+            items(qaMessages, key = { it.id }) { msg ->
                 val isUser = msg.sender == "USER"
                 Row(
                     modifier = Modifier
@@ -419,6 +482,13 @@ fun EncyclopediaScreen(
 
             item {
                 Spacer(modifier = Modifier.height(12.dp))
+                val submitQuestion = {
+                    if (questionInput.isNotBlank()) {
+                        val text = questionInput
+                        questionInput = ""
+                        viewModel.askQuestion(text)
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -429,17 +499,13 @@ fun EncyclopediaScreen(
                         placeholder = { Text(stringResource(R.string.encyclopedia_qa_placeholder)) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
-                        singleLine = true
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { submitQuestion() })
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     IconButton(
-                        onClick = {
-                            if (questionInput.isNotBlank()) {
-                                val text = questionInput
-                                questionInput = ""
-                                viewModel.askQuestion(text)
-                            }
-                        },
+                        onClick = submitQuestion,
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)

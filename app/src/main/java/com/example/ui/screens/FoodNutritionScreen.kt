@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,45 +23,40 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -73,14 +66,12 @@ import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
 import com.example.model.ToxicityLevel
 import com.example.ui.components.PawCalloutStrip
-import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
 import com.example.ui.components.PawSegmentedTabs
 import com.example.ui.components.PawSpeciesTag
 import com.example.ui.theme.LocalPawSemanticColors
 import com.example.ui.viewmodel.FoodNutritionViewModel
-import java.util.Locale
 
 @Composable
 fun FoodNutritionScreen(
@@ -89,16 +80,18 @@ fun FoodNutritionScreen(
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val speciesFilter by viewModel.speciesFilter.collectAsStateWithLifecycle()
-    val calcSpecies by viewModel.calcSpecies.collectAsStateWithLifecycle()
-    val calcWeightKg by viewModel.calcWeightKg.collectAsStateWithLifecycle()
-    val calcActivityFactor by viewModel.calcActivityFactor.collectAsStateWithLifecycle()
-    val lifeStageFactor by viewModel.lifeStageFactor.collectAsStateWithLifecycle()
     val wikiResult by viewModel.wikiResult.collectAsStateWithLifecycle()
     val isWikiSearching by viewModel.isWikiSearching.collectAsStateWithLifecycle()
+    val wikiNoResult by viewModel.wikiNoResult.collectAsStateWithLifecycle()
     val activeWikiQuery by viewModel.activeWikiQuery.collectAsStateWithLifecycle()
+    val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
     val semanticColors = LocalPawSemanticColors.current
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futterrechner
+    LaunchedEffect(Unit) {
+        viewModel.refreshPrivacySettings()
+    }
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futterrechner
 
     LazyColumn(
         modifier = modifier
@@ -207,6 +200,7 @@ fun FoodNutritionScreen(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { viewModel.setSearchQuery(term) }
                         ) {
@@ -221,6 +215,23 @@ fun FoodNutritionScreen(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
+            }
+
+            // Show Wikipedia/DuckDuckGo panel at the top when explicitly triggered from a card while search is empty
+            val effectiveWikiQuery = activeWikiQuery ?: searchQuery.trim().takeIf { it.isNotEmpty() }
+            if (activeWikiQuery != null && searchQuery.isBlank()) {
+                item(key = "wiki_top_card") {
+                    OnlineFoodKnowledgeCard(
+                        searchQuery = activeWikiQuery!!,
+                        isLiveSearchEnabled = isLiveSearchEnabled,
+                        wikiResult = wikiResult,
+                        isSearching = isWikiSearching,
+                        noResult = wikiNoResult,
+                        onFetch = { viewModel.fetchOnlineKnowledge(activeWikiQuery!!) },
+                        onDismiss = { viewModel.clearOnlineKnowledge() }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
 
             val items = viewModel.getFilteredFoodItems()
@@ -244,258 +255,33 @@ fun FoodNutritionScreen(
                     FoodCard(
                         item = item,
                         forceExpanded = searchQuery.isNotBlank() && items.size == 1,
+                        isLiveSearchEnabled = isLiveSearchEnabled,
                         onFetchWiki = { viewModel.fetchOnlineKnowledge(it) }
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
             }
 
-            if (searchQuery.isNotBlank()) {
-                item {
+            if (effectiveWikiQuery != null && searchQuery.isNotBlank()) {
+                item(key = "wiki_bottom_card") {
                     Spacer(modifier = Modifier.height(6.dp))
                     OnlineFoodKnowledgeCard(
-                        searchQuery = searchQuery,
+                        searchQuery = effectiveWikiQuery,
+                        isLiveSearchEnabled = isLiveSearchEnabled,
                         wikiResult = wikiResult,
                         isSearching = isWikiSearching,
-                        onFetch = { viewModel.fetchOnlineKnowledge(searchQuery) }
+                        noResult = wikiNoResult,
+                        onFetch = { viewModel.fetchOnlineKnowledge(effectiveWikiQuery) },
+                        onDismiss = if (wikiResult != null || wikiNoResult) {
+                            { viewModel.clearOnlineKnowledge() }
+                        } else null
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
             }
         } else {
-            item {
-                val result = remember(calcSpecies, calcWeightKg, calcActivityFactor, lifeStageFactor) {
-                    viewModel.getNutritionCalculation()
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    PawHairlineCard(cornerRadius = 16.dp) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            PawEyebrow(text = "FEDIAF-BEDARFSRECHNER")
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.food_calc_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.food_calc_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = calcSpecies == PetSpecies.DOG,
-                                    onClick = { viewModel.setCalcSpecies(PetSpecies.DOG) },
-                                    label = { Text(stringResource(R.string.species_dog_chip)) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                FilterChip(
-                                    selected = calcSpecies == PetSpecies.CAT,
-                                    onClick = { viewModel.setCalcSpecies(PetSpecies.CAT) },
-                                    label = { Text(stringResource(R.string.species_cat_chip)) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            val maxWeight = if (calcSpecies == PetSpecies.DOG) 60f else 12f
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.food_calc_weight_label),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "${String.format(Locale.GERMANY, "%.1f", calcWeightKg)} kg",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-
-                            Slider(
-                                value = calcWeightKg.toFloat().coerceIn(1f, maxWeight),
-                                onValueChange = { raw ->
-                                    val snapped = kotlin.math.round(raw * 2.0) / 2.0
-                                    viewModel.setCalcWeight(snapped.coerceIn(1.0, maxWeight.toDouble()))
-                                },
-                                valueRange = 1f..maxWeight,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Text(
-                                text = stringResource(R.string.food_calc_lifestage),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                val stages = listOf(
-                                    "Wachstum" to 1.2,
-                                    "Erwachsen" to 1.0,
-                                    "Senior" to 0.9
-                                )
-                                stages.forEach { (label, factor) ->
-                                    FilterChip(
-                                        selected = kotlin.math.abs(lifeStageFactor - factor) < 0.05,
-                                        onClick = { viewModel.setLifeStageFactor(factor) },
-                                        label = { Text(label, maxLines = 1) }
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Text(
-                                text = stringResource(R.string.food_calc_activity),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            val activities = if (calcSpecies == PetSpecies.DOG) {
-                                listOf(
-                                    "Kastriert / Senior (Faktor 1.2)" to 1.2,
-                                    "Normal aktiv (Faktor 1.6)" to 1.6,
-                                    "Sport- / Arbeitshund (Faktor 2.0)" to 2.0
-                                )
-                            } else {
-                                listOf(
-                                    "Wohnungskatze kastriert (1.2)" to 1.2,
-                                    "Freigänger aktiv (1.4)" to 1.4,
-                                    "Seniorkatze ruhig (1.1)" to 1.1
-                                )
-                            }
-
-                            activities.forEach { (label, factor) ->
-                                val isSelected = kotlin.math.abs(calcActivityFactor - factor) < 0.05
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                    border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)) else null,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .minimumInteractiveComponentSize()
-                                        .clickable { viewModel.setCalcActivity(factor) }
-                                        .padding(vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Calculation Results Hairline Card
-                    PawHairlineCard(
-                        modifier = Modifier.testTag("nutrition_result_card"),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                        cornerRadius = 16.dp
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            PawEyebrow(text = "ENERGIEBEDARF")
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.food_calc_result_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "${result.totalDailyKcal} kcal / Tag",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Ruhebedarf (RER): ${result.rerKcal} kcal",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Spacer(modifier = Modifier.height(14.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.food_wet_title),
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "~${result.wetFoodGrams} g",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.food_wet_unit),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                VerticalDivider(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .padding(horizontal = 14.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.food_dry_title),
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "~${result.dryFoodGrams} g",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.food_dry_unit),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            item(key = "food_calculator_section") {
+                FoodCalculatorSection(viewModel = viewModel)
             }
         }
     }
@@ -505,6 +291,7 @@ fun FoodNutritionScreen(
 private fun FoodCard(
     item: ToxicFoodItem,
     forceExpanded: Boolean = false,
+    isLiveSearchEnabled: Boolean = false,
     onFetchWiki: (String) -> Unit = {}
 ) {
     var expanded by remember(item.id, forceExpanded) { mutableStateOf(forceExpanded) }
@@ -613,29 +400,31 @@ private fun FoodCard(
                             body = item.safeServingTip
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    if (isLiveSearchEnabled) {
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                    OutlinedButton(
-                        onClick = {
-                            val cleanTerm = item.nameGerman
-                                .substringBefore('(')
-                                .substringBefore('&')
-                                .substringBefore(',')
-                                .trim()
-                            onFetchWiki(cleanTerm)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Language,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Ausführliches Wikipedia-Wissen abrufen",
-                            style = MaterialTheme.typography.labelMedium
-                        )
+                        OutlinedButton(
+                            onClick = {
+                                val cleanTerm = item.nameGerman
+                                    .substringBefore('(')
+                                    .substringBefore('&')
+                                    .substringBefore(',')
+                                    .trim()
+                                onFetchWiki(cleanTerm)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Language,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Ausführliches Wikipedia-Wissen abrufen",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -653,9 +442,12 @@ private fun FoodCard(
 @Composable
 private fun OnlineFoodKnowledgeCard(
     searchQuery: String,
+    isLiveSearchEnabled: Boolean,
     wikiResult: OpenSearchResult?,
     isSearching: Boolean,
-    onFetch: () -> Unit
+    noResult: Boolean,
+    onFetch: () -> Unit,
+    onDismiss: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     PawHairlineCard(
@@ -672,7 +464,10 @@ private fun OnlineFoodKnowledgeCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Language,
                         contentDescription = null,
@@ -680,25 +475,29 @@ private fun OnlineFoodKnowledgeCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Enzyklopädie & Hintergrundwissen",
+                        text = "Wikipedia & DuckDuckGo",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)
-                ) {
-                    Text(
-                        text = "Wikipedia & DuckDuckGo",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                if (onDismiss != null) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = "Schließen",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
-            if (isSearching) {
+            if (!isLiveSearchEnabled) {
+                Text(
+                    text = stringResource(R.string.encyclopedia_live_search_disabled_notice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (isSearching) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -708,7 +507,7 @@ private fun OnlineFoodKnowledgeCard(
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Recherchiere freies Wissen zu „$searchQuery“...",
+                        text = "Recherchiere freies Wissen zu „$searchQuery“…",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -753,8 +552,10 @@ private fun OnlineFoodKnowledgeCard(
                     if (!wikiResult.webUrl.isNullOrBlank()) {
                         OutlinedButton(
                             onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(wikiResult.webUrl))
-                                context.startActivity(intent)
+                                runCatching {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(wikiResult.webUrl))
+                                    context.startActivity(intent)
+                                }
                             }
                         ) {
                             Icon(
@@ -763,9 +564,21 @@ private fun OnlineFoodKnowledgeCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Wikipedia öffnen", style = MaterialTheme.typography.labelSmall)
+                            Text("Artikel öffnen", style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                }
+            } else if (noResult) {
+                Text(
+                    text = "Kein Wikipedia- oder DuckDuckGo-Eintrag für „$searchQuery“ gefunden (oder offline). Versuche einen einfacheren Begriff wie „Zitrone“ oder „Avocado“.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = onFetch,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Erneut versuchen")
                 }
             } else {
                 Text(

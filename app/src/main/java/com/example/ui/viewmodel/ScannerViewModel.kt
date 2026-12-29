@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -40,9 +41,12 @@ import java.util.UUID
 class ScannerViewModel(
     private val petRepository: PetRepository,
     private val aiRepository: AiRepository,
-    private val context: Context,
+    context: Context,
     private val proAccessManager: ProAccessManager = ProAccessManager(context)
 ) : ViewModel() {
+
+    @SuppressLint("StaticFieldLeak")
+    private val appContext: Context = context.applicationContext
 
     val proState: StateFlow<ProAccessState> = proAccessManager.state
 
@@ -73,8 +77,9 @@ class ScannerViewModel(
     private var photoUri: Uri? = null
     private var lastSourcePhotoUri: String? = null
     private var photoSavedInScan = false
+    private var isSavingScan = false
 
-    private val heroBannerStore = HeroBannerStore(context)
+    private val heroBannerStore = HeroBannerStore(appContext)
 
     private val _heroBannerMode = MutableStateFlow(heroBannerStore.mode)
     val heroBannerMode: StateFlow<HeroBannerMode> = _heroBannerMode.asStateFlow()
@@ -141,6 +146,22 @@ class ScannerViewModel(
         _heroBannerMode.value = heroBannerStore.mode
         _hasCustomHeroPhoto.value = heroBannerStore.hasCustomPhoto()
         _heroPhotoVersion.value += 1
+    }
+
+    fun resetAfterDataClear() {
+        clearPickedPhoto()
+        _activePet.value = null
+        _selectedPetName.value = "Mein Haustier"
+        _selectedBreed.value = null
+        _species.value = PetSpecies.DOG
+        _observation.value = PostureObservation(species = PetSpecies.DOG)
+        _hasExplicitSpeciesSelection.value = false
+        _analysisResult.value = null
+        _savedScanSuccess.value = false
+        _heroMessage.value = null
+        aiRepository.close()
+        refreshHeroBanner()
+        refreshVisionStatus()
     }
 
     fun clearHeroMessage() {
@@ -210,6 +231,7 @@ class ScannerViewModel(
             _hasExplicitSpeciesSelection.value = false
             _observation.value = _observation.value.copy(breedName = null)
             _analysisResult.value = null
+            _savedScanSuccess.value = false
         }
     }
 
@@ -249,6 +271,7 @@ class ScannerViewModel(
             tail = if (newSpecies == PetSpecies.DOG) TailPosture.NEUTRAL_LOOSE else TailPosture.QUESTION_MARK_UP
         )
         _analysisResult.value = null
+        _savedScanSuccess.value = false
     }
 
     fun setPetName(name: String) {
@@ -385,37 +408,43 @@ class ScannerViewModel(
     }
 
     fun saveCurrentScan() {
+        if (_savedScanSuccess.value || isSavingScan) return
         val current = _analysisResult.value ?: return
+        isSavingScan = true
         viewModelScope.launch {
-            val existingCount = petRepository.allScans.first().size
-            if (!proAccessManager.canSaveBehaviorScan(existingCount)) {
-                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_SCAN_HISTORY)
-                return@launch
-            }
-            petRepository.saveScan(
-                BehaviorScanEntity(
-                    petId = _activePet.value?.id,
-                    species = _species.value.name,
-                    petName = _selectedPetName.value,
-                    emotionTitle = current.emotionTitle,
-                    stressLevel = current.stressLevel,
-                    summary = current.summaryGerman,
-                    detailedMeaning = current.detailedMeaning,
-                    recommendations = current.whatToDo.joinToString("\n• "),
-                    photoUri = photoUri?.toString()
+            try {
+                val existingCount = petRepository.allScans.first().size
+                if (!proAccessManager.canSaveBehaviorScan(existingCount)) {
+                    proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_SCAN_HISTORY)
+                    return@launch
+                }
+                petRepository.saveScan(
+                    BehaviorScanEntity(
+                        petId = _activePet.value?.id,
+                        species = _species.value.name,
+                        petName = _selectedPetName.value,
+                        emotionTitle = current.emotionTitle,
+                        stressLevel = current.stressLevel,
+                        summary = current.summaryGerman,
+                        detailedMeaning = current.detailedMeaning,
+                        recommendations = current.whatToDo.joinToString("\n• "),
+                        photoUri = photoUri?.toString()
+                    )
                 )
-            )
-            photoSavedInScan = true
-            _savedScanSuccess.value = true
+                photoSavedInScan = true
+                _savedScanSuccess.value = true
+            } finally {
+                isSavingScan = false
+            }
         }
     }
 
     private fun copySelectedImageToPrivateStorage(sourceUri: Uri): Uri? {
         return try {
-            val photoDirectory = File(context.filesDir, PHOTO_SCANS_DIR).apply { mkdirs() }
+            val photoDirectory = File(appContext.filesDir, PHOTO_SCANS_DIR).apply { mkdirs() }
             val target = File(photoDirectory, "${UUID.randomUUID()}.jpg")
             var totalBytes = 0L
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
                 FileOutputStream(target).use { output ->
                     val buffer = ByteArray(16 * 1024)
                     while (true) {
@@ -448,7 +477,7 @@ class ScannerViewModel(
             val uri = Uri.parse(uriString)
             if (uri.scheme != "file") return
             val path = uri.path ?: return
-            val photoDir = File(context.filesDir, PHOTO_SCANS_DIR).canonicalPath + File.separator
+            val photoDir = File(appContext.filesDir, PHOTO_SCANS_DIR).canonicalPath + File.separator
             val file = File(path)
             if (file.canonicalPath.startsWith(photoDir) && file.exists()) {
                 file.delete()

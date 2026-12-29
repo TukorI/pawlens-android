@@ -34,7 +34,8 @@ class MainActivity : ComponentActivity() {
         val petRepository = PetRepository(
             petDao = database.petDao(),
             scanDao = database.behaviorScanDao(),
-            healthDao = database.healthEntryDao()
+            healthDao = database.healthEntryDao(),
+            foodDao = database.foodDao()
         )
         val proAccessManager = ProAccessManager(appContext)
 
@@ -51,7 +52,11 @@ class MainActivity : ComponentActivity() {
                         ) as T
                     }
                     modelClass.isAssignableFrom(FoodNutritionViewModel::class.java) -> {
-                        FoodNutritionViewModel(foodDao = database.foodDao()) as T
+                        FoodNutritionViewModel(
+                            foodDao = database.foodDao(),
+                            petRepository = petRepository,
+                            context = appContext
+                        ) as T
                     }
                     modelClass.isAssignableFrom(PetProfileViewModel::class.java) -> {
                         PetProfileViewModel(

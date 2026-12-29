@@ -101,7 +101,18 @@ fun AppNavigation(
 
     LaunchedEffect(dataResetCount) {
         if (dataResetCount > 0) {
-            scannerViewModel.refreshHeroBanner()
+            scannerViewModel.resetAfterDataClear()
+            foodViewModel.resetAfterDataClear()
+            encyclopediaViewModel.resetAfterDataClear()
+        }
+    }
+
+    LaunchedEffect(currentDestination) {
+        when (currentDestination) {
+            NavDestination.SCANNER -> scannerViewModel.refreshVisionStatus()
+            NavDestination.FOOD -> foodViewModel.refreshPrivacySettings()
+            NavDestination.ENCYCLOPEDIA -> encyclopediaViewModel.refreshPrivacySettings()
+            else -> Unit
         }
     }
 
@@ -173,6 +184,7 @@ fun AppNavigation(
                             profileViewModel = profileViewModel,
                             encyclopediaViewModel = encyclopediaViewModel,
                             photoVersion = photoVersion,
+                            dataResetCount = dataResetCount,
                             onNavigateTo = { currentDestination = it },
                             modifier = Modifier.widthIn(max = 840.dp)
                         )
@@ -231,6 +243,7 @@ fun AppNavigation(
                     profileViewModel = profileViewModel,
                     encyclopediaViewModel = encyclopediaViewModel,
                     photoVersion = photoVersion,
+                    dataResetCount = dataResetCount,
                     onNavigateTo = { currentDestination = it },
                     modifier = Modifier
                         .padding(innerPadding)
@@ -260,6 +273,7 @@ private fun CurrentDestinationContent(
     profileViewModel: PetProfileViewModel,
     encyclopediaViewModel: EncyclopediaViewModel,
     photoVersion: Int,
+    dataResetCount: Int,
     onNavigateTo: (NavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -267,6 +281,7 @@ private fun CurrentDestinationContent(
         NavDestination.SCANNER -> ScannerScreen(
             viewModel = scannerViewModel,
             photoVersion = photoVersion,
+            dataResetCount = dataResetCount,
             onOpenTierpass = { pet ->
                 if (pet != null) {
                     profileViewModel.selectPet(pet)

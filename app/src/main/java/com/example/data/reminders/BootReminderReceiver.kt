@@ -21,7 +21,9 @@ class BootReminderReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                HealthReminderScheduler.rescheduleAllPendingReminders(appContext)
+                runCatching {
+                    HealthReminderScheduler.rescheduleAllPendingReminders(appContext)
+                }
             } finally {
                 pendingResult.finish()
             }

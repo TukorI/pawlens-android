@@ -65,8 +65,8 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun LocalModelSettingsCard(
-    resetVersion: Int = 0,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    resetVersion: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -209,8 +209,8 @@ fun LocalModelSettingsCard(
 
 @Composable
 fun RemoteVisionSettingsCard(
-    resetVersion: Int = 0,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    resetVersion: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -483,6 +483,11 @@ fun RemoteVisionSettingsCard(
                             if (check.normalizedUrl == null) {
                                 feedbackIsError = true
                                 feedbackText = check.errorGerman ?: "Ungültige URL."
+                                return@Button
+                            }
+                            if (modelName.isBlank()) {
+                                feedbackIsError = true
+                                feedbackText = "Bitte einen Modellnamen eingeben."
                                 return@Button
                             }
                             if (selectedProvider.requiresApiKey && apiKeyInput.isBlank() && !hasKeyForSelected) {

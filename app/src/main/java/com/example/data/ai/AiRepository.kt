@@ -1,11 +1,10 @@
 package com.example.data.ai
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import com.example.data.food.ToxicFoodDatabase
 import com.example.data.network.OpenVisionService
+import com.example.data.privacy.ImageProcessingUtils
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.BodyPosture
 import com.example.model.EarPosture
@@ -15,11 +14,11 @@ import com.example.model.PetSpecies
 import com.example.model.PostureObservation
 import com.example.model.TailPosture
 import com.example.model.ToxicityLevel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tensorflow.lite.support.image.TensorImage
 import org.tensorflow.lite.task.vision.classifier.ImageClassifier
-import java.io.IOException
 
 data class VisionStatus(
     val isLocalModelReady: Boolean = false,
@@ -52,7 +51,7 @@ interface AiRepository {
 }
 
 class LocalEthologyAiRepository(
-    private val context: Context? = null,
+    context: Context? = null,
     private val openVisionService: OpenVisionService = OpenVisionService()
 ) : AiRepository {
 
@@ -66,8 +65,10 @@ class LocalEthologyAiRepository(
         val score: Float
     )
 
-    private val localModelManager: LocalModelManager? = context?.let { LocalModelManager(it) }
-    private val visionSettingsStore: VisionSettingsStore? = context?.let { VisionSettingsStore(it) }
+    private val appContext: Context? = context?.applicationContext
+    private val localModelManager: LocalModelManager? = appContext?.let { LocalModelManager(it) }
+    private val visionSettingsStore: VisionSettingsStore? = appContext?.let { VisionSettingsStore(it) }
+    private val classifierLock = Any()
     private var imageClassifier: ImageClassifier? = null
     private var loadedModelKey: String? = null
 
@@ -87,7 +88,7 @@ class LocalEthologyAiRepository(
         )
     }
 
-    private fun getOrCreateClassifier(): Pair<LocalModelInfo, ImageClassifier>? {
+    private fun getOrCreateClassifierLocked(): Pair<LocalModelInfo, ImageClassifier>? {
         val manager = localModelManager ?: return null
         val activeInfo = manager.getActiveModel() ?: return null
         val cacheKey = "${activeInfo.source}:${activeInfo.modelPathOrAsset}:${activeInfo.displayName}"
@@ -104,9 +105,11 @@ class LocalEthologyAiRepository(
     }
 
     override fun close() {
-        imageClassifier?.close()
-        imageClassifier = null
-        loadedModelKey = null
+        synchronized(classifierLock) {
+            imageClassifier?.close()
+            imageClassifier = null
+            loadedModelKey = null
+        }
     }
 
     override suspend fun analyzePetBehavior(observation: PostureObservation): BehaviorAnalysisResult {
@@ -128,47 +131,40 @@ class LocalEthologyAiRepository(
     }
 
     private suspend fun classifyImageTopMatches(uri: Uri): Pair<LocalModelInfo, List<ImageLabel>>? = withContext(Dispatchers.IO) {
-        val appContext = context ?: return@withContext null
+        val ctx = appContext ?: return@withContext null
         if (!isLocalVisionModelAvailable()) return@withContext null
 
         try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            appContext.contentResolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input, null, bounds)
-            }
-            var sampleSize = 1
-            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
-            while (maxDim / sampleSize > 1024) {
-                sampleSize *= 2
-            }
-            val decodedBitmap: Bitmap = appContext.contentResolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
-            } ?: return@withContext null
+            val decodedBitmap = ImageProcessingUtils.decodeSampledOrientedBitmap(
+                context = ctx,
+                uri = uri,
+                maxDimensionPx = 1024
+            ) ?: return@withContext null
 
             try {
-                val pair = getOrCreateClassifier() ?: return@withContext null
-                val categories = pair.second
-                    .classify(TensorImage.fromBitmap(decodedBitmap))
-                    .firstOrNull()
-                    ?.categories
-                    ?.sortedByDescending { it.score }
-                    .orEmpty()
                 val externalLabels = localModelManager?.readImportedLabels().orEmpty()
-                val mapped = categories.map { cat ->
-                    val resolvedLabel = cat.label.trim().ifBlank {
-                        externalLabels.getOrNull(cat.index) ?: "Klasse ${cat.index}"
+                synchronized(classifierLock) {
+                    val pair = getOrCreateClassifierLocked() ?: return@withContext null
+                    val categories = pair.second
+                        .classify(TensorImage.fromBitmap(decodedBitmap))
+                        .firstOrNull()
+                        ?.categories
+                        ?.sortedByDescending { it.score }
+                        .orEmpty()
+                    val mapped = categories.map { cat ->
+                        val resolvedLabel = cat.label.trim().ifBlank {
+                            externalLabels.getOrNull(cat.index) ?: "Klasse ${cat.index}"
+                        }
+                        ImageLabel(label = resolvedLabel, score = cat.score)
                     }
-                    ImageLabel(label = resolvedLabel, score = cat.score)
+                    pair.first to mapped
                 }
-                pair.first to mapped
             } finally {
                 decodedBitmap.recycle()
             }
-        } catch (_: IOException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        } catch (_: IllegalStateException) {
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
             null
         }
     }
@@ -178,14 +174,14 @@ class LocalEthologyAiRepository(
         imageDescription: String,
         imageUri: Uri?
     ): BehaviorAnalysisResult {
-        val appContext = context
+        val ctx = appContext
         val remoteConfig = visionSettingsStore?.loadConfig()
 
         // 1) Opt-in external open Vision provider (Ollama, OpenRouter, Mistral Pixtral, Hugging Face, Custom)
-        if (imageUri != null && appContext != null && remoteConfig?.isReadyForRemoteAnalysis == true) {
+        if (imageUri != null && ctx != null && remoteConfig?.isReadyForRemoteAnalysis == true) {
             val apiKey = visionSettingsStore.loadApiKeyFor(remoteConfig.provider)
             val remoteOutcome = openVisionService.analyzePetImage(
-                context = appContext,
+                context = ctx,
                 config = remoteConfig,
                 apiKey = apiKey,
                 species = species,

@@ -40,8 +40,8 @@ import java.util.Locale
 @Composable
 fun PawEyebrow(
     text: String,
-    color: Color = MaterialTheme.colorScheme.primary,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary
 ) {
     Text(
         text = text.uppercase(Locale.GERMANY),
@@ -60,9 +60,9 @@ fun PawEyebrow(
 fun PawScreenHeader(
     eyebrow: String,
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    modifier: Modifier = Modifier
+    trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -101,8 +101,8 @@ fun PawSegmentedTabs(
     tabs: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    testTags: List<String> = emptyList(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    testTags: List<String> = emptyList()
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -179,8 +179,8 @@ fun PawCalloutStrip(
     containerColor: Color,
     title: String,
     body: String,
-    footer: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    footer: String? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),

@@ -147,8 +147,8 @@
     <string name="encyclopedia_tab_guide">Ratgeber</string>
     <string name="encyclopedia_back_overview">Zurück zur Übersicht</string>
     <string name="encyclopedia_back_breeds">Zurück zu allen Rassen</string>
-    <string name="encyclopedia_search_articles_hint">Artikel suchen (z.B. Schnurren, Gähnen...)</string>
-    <string name="encyclopedia_search_breeds_hint">Rasse suchen (z.B. Retriever, Schäferhund, BKH...)</string>
+    <string name="encyclopedia_search_articles_hint">Artikel suchen (z.B. Schnurren, Gähnen…)</string>
+    <string name="encyclopedia_search_breeds_hint">Rasse suchen (z.B. Retriever, Schäferhund, BKH…)</string>
     <string name="encyclopedia_wiki_title">Freie Online-Recherche (Wikipedia)</string>
     <string name="encyclopedia_wiki_disabled">Die Online-Suche ist aus Datenschutzgründen deaktiviert. Du kannst sie im Bereich „Privat“ bei Bedarf einschalten.</string>
     <string name="encyclopedia_wiki_fetch">Wikipedia-Auszug abrufen</string>

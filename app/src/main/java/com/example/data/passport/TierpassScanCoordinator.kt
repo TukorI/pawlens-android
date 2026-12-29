@@ -17,16 +17,18 @@ import kotlinx.coroutines.withContext
  * 3. Falls back seamlessly to local OCR if Vision is disabled or unreachable.
  */
 class TierpassScanCoordinator(
-    private val context: Context,
-    private val ocrEngine: PassportOcrEngine = TesseractOcrEngine(context),
-    private val visionSettingsStore: VisionSettingsStore = VisionSettingsStore(context),
+    context: Context,
+    private val ocrEngine: PassportOcrEngine = TesseractOcrEngine(context.applicationContext),
+    private val visionSettingsStore: VisionSettingsStore = VisionSettingsStore(context.applicationContext),
     private val openVisionService: OpenVisionService = OpenVisionService()
 ) {
+
+    private val appContext: Context = context.applicationContext
 
     suspend fun scanPassportPhoto(imageUri: Uri): Result<ParsedTierpassResult> = withContext(Dispatchers.IO) {
         val ocrBitmap = runCatching {
             ImageProcessingUtils.decodeSampledOrientedBitmapOrThrow(
-                context = context,
+                context = appContext,
                 uri = imageUri,
                 maxDimensionPx = OCR_MAX_DIMENSION_PX
             )
@@ -61,7 +63,7 @@ class TierpassScanCoordinator(
 
         val apiKey = visionSettingsStore.loadApiKeyFor(remoteConfig.provider)
         val visionJsonOutcome = openVisionService.analyzePetPassportRaw(
-            context = context,
+            context = appContext,
             config = remoteConfig,
             apiKey = apiKey,
             imageUri = imageUri,

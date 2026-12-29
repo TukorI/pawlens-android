@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,10 +77,11 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ScannerScreen(
     viewModel: ScannerViewModel,
+    modifier: Modifier = Modifier,
     photoVersion: Int = 0,
+    dataResetCount: Int = 0,
     onOpenTierpass: (PetProfileEntity?) -> Unit = {},
-    onSaveActivePetPhoto: (Long, Uri) -> Unit = { _, _ -> },
-    modifier: Modifier = Modifier
+    onSaveActivePetPhoto: (Long, Uri) -> Unit = { _, _ -> }
 ) {
     val species by viewModel.species.collectAsStateWithLifecycle()
     val observation by viewModel.observation.collectAsStateWithLifecycle()
@@ -97,7 +99,7 @@ fun ScannerScreen(
     val heroMessage by viewModel.heroMessage.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Merkmale, 1 = Foto & Text
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Merkmale, 1 = Foto & Text
     var showHistorySheet by remember { mutableStateOf(false) }
     var showBreedPickerSheet by remember { mutableStateOf(false) }
     var photoDescriptionInput by remember { mutableStateOf("") }
@@ -109,6 +111,17 @@ fun ScannerScreen(
 
     LaunchedEffect(Unit) {
         viewModel.refreshVisionStatus()
+    }
+
+    LaunchedEffect(dataResetCount) {
+        if (dataResetCount > 0) {
+            pickedImageUri = null
+            pickedPreviewBitmap = null
+            photoDescriptionInput = ""
+            breedSearchText = ""
+            showHistorySheet = false
+            showBreedPickerSheet = false
+        }
     }
 
     LaunchedEffect(pickedImageUri) {
@@ -461,9 +474,13 @@ fun ScannerScreen(
             onSearchTextChange = { breedSearchText = it },
             onSelectBreed = { breed ->
                 viewModel.setSelectedBreed(breed)
+                breedSearchText = ""
                 showBreedPickerSheet = false
             },
-            onDismiss = { showBreedPickerSheet = false }
+            onDismiss = {
+                breedSearchText = ""
+                showBreedPickerSheet = false
+            }
         )
     }
 

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 data class QaMessage(
+    val id: Long = 0L,
     val sender: String, // "USER" or "AI"
     val text: String,
     val timestamp: Long = System.currentTimeMillis()
@@ -30,7 +31,8 @@ class EncyclopediaViewModel(
     context: Context
 ) : ViewModel() {
 
-    private val privacyPreferences = PrivacyPreferences(context)
+    private val privacyPreferences = PrivacyPreferences(context.applicationContext)
+    private var nextMessageId = 1L
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -59,20 +61,21 @@ class EncyclopediaViewModel(
     private val _isLiveSearchEnabled = MutableStateFlow(privacyPreferences.liveSearchEnabled)
     val isLiveSearchEnabled: StateFlow<Boolean> = _isLiveSearchEnabled.asStateFlow()
 
-    private val _qaMessages = MutableStateFlow<List<QaMessage>>(
-        listOf(
-            QaMessage(
-                sender = "AI",
-                text = "Hallo! Ich beantworte Fragen zu Hunden und Katzen – offline aus der App und auf Wunsch zusätzlich über Wikipedia und DuckDuckGo."
-            )
-        )
-    )
+    private val _qaMessages = MutableStateFlow<List<QaMessage>>(initialGreetingMessages())
     val qaMessages: StateFlow<List<QaMessage>> = _qaMessages.asStateFlow()
 
     private val _isAnswering = MutableStateFlow(false)
     val isAnswering: StateFlow<Boolean> = _isAnswering.asStateFlow()
 
     private var liveSearchJob: Job? = null
+
+    private fun initialGreetingMessages(): List<QaMessage> = listOf(
+        QaMessage(
+            id = nextMessageId++,
+            sender = "AI",
+            text = "Hallo! Ich beantworte Fragen zu Hunden und Katzen – offline aus der App und auf Wunsch zusätzlich über Wikipedia und DuckDuckGo."
+        )
+    )
 
     fun refreshPrivacySettings() {
         val enabled = privacyPreferences.liveSearchEnabled
@@ -84,6 +87,21 @@ class EncyclopediaViewModel(
             _liveSearchNoResult.value = false
             _isSearchingLive.value = false
         }
+    }
+
+    fun resetAfterDataClear() {
+        liveSearchJob?.cancel()
+        liveSearchJob = null
+        _searchQuery.value = ""
+        _breedSearchQuery.value = ""
+        _speciesFilter.value = null
+        _selectedArticle.value = null
+        _selectedBreed.value = null
+        _liveSearchResult.value = null
+        _liveSearchNoResult.value = false
+        _isSearchingLive.value = false
+        _qaMessages.value = initialGreetingMessages()
+        refreshPrivacySettings()
     }
 
     fun setSearchQuery(q: String) {
@@ -151,7 +169,7 @@ class EncyclopediaViewModel(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
         val speciesSnapshot = _speciesFilter.value ?: PetSpecies.DOG
-        val userMsg = QaMessage(sender = "USER", text = trimmed)
+        val userMsg = QaMessage(id = nextMessageId++, sender = "USER", text = trimmed)
         _qaMessages.value = _qaMessages.value + userMsg
 
         activeQaRequests++
@@ -162,11 +180,20 @@ class EncyclopediaViewModel(
                     species = speciesSnapshot,
                     query = trimmed
                 )
-                _qaMessages.value = _qaMessages.value + QaMessage(sender = "AI", text = localAnswer)
+                _qaMessages.value = _qaMessages.value + QaMessage(
+                    id = nextMessageId++,
+                    sender = "AI",
+                    text = localAnswer
+                )
             } finally {
                 activeQaRequests = (activeQaRequests - 1).coerceAtLeast(0)
                 _isAnswering.value = activeQaRequests > 0
             }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        aiRepository.close()
     }
 }

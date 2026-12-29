@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.PetProfileEntity
@@ -353,6 +355,7 @@ private fun TierpassReviewContent(
                             },
                             label = { Text(stringResource(R.string.profile_birth_year_label)) },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
@@ -363,6 +366,7 @@ private fun TierpassReviewContent(
                             },
                             label = { Text("Gewicht (kg)") },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -371,6 +375,7 @@ private fun TierpassReviewContent(
                         onValueChange = { chipNumber = it },
                         label = { Text("Chip- / Transponder-Nr.") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -385,14 +390,15 @@ private fun TierpassReviewContent(
                     OutlinedTextField(
                         value = chipNumber,
                         onValueChange = { chipNumber = it },
-                        label = { Text("Chipnummer übernehmen (falls leer)") },
+                        label = { Text("Chipnummer übernehmen (leer = unverändert)") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = breed,
                         onValueChange = { breed = it },
-                        label = { Text("Rasse übernehmen (falls leer)") },
+                        label = { Text("Rasse übernehmen (leer = unverändert)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
