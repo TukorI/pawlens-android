@@ -145,7 +145,14 @@ fun LocalModelSettingsCard(
                         null -> "Kein lokales Modell installiert. Kompatibel sind Bildklassifikations-Modelle im .tflite-Format mit eingebetteten Metadaten (z. B. trainiert auf Stanford Dogs oder Oxford-IIIT Pet)."
                         else -> {
                             val origin = if (model.source == LocalModelSource.BUNDLED_ASSET) "integriert" else "importiert"
-                            "Aktiv ($origin): ${model.displayName}"
+                            val base = "Aktiv ($origin): ${model.displayName}"
+                            if (model.displayName.contains("efficientnet", ignoreCase = true) ||
+                                model.displayName.contains("imagenet", ignoreCase = true)
+                            ) {
+                                "$base\nHinweis: Dieses Modell ist allgemein trainiert (nicht speziell für Haustierrassen oder Mischlinge) und liefert daher oft ungenaue Treffer. Ein reines Rassenmodell oder ein optionaler Bilddienst liefert deutlich bessere Ergebnisse."
+                            } else {
+                                base
+                            }
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -153,6 +160,12 @@ fun LocalModelSettingsCard(
                     modifier = Modifier.padding(10.dp)
                 )
             }
+
+            Text(
+                text = "Lizenz-Tipp: Für öffentliche Apps eignen sich Modelle auf Basis von Oxford-IIIT Pet (CC BY-SA 4.0). Modelle aus Stanford Dogs sind nur für private/nicht-kommerzielle Tests gedacht.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             if (statusMessage != null) {
                 Text(

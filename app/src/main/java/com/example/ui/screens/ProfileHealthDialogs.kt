@@ -21,8 +21,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +60,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PetProfileEditorDialog(
     initial: PetProfileEntity?,
@@ -67,6 +72,7 @@ internal fun PetProfileEditorDialog(
     var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
     var species by remember(initial) { mutableStateOf(initial?.species ?: "DOG") }
     var breed by remember(initial) { mutableStateOf(initial?.breed.orEmpty()) }
+    var breedDropdownExpanded by remember { mutableStateOf(false) }
     var birthYear by remember(initial) { mutableStateOf((initial?.birthYear ?: (currentYear - 2).coerceAtLeast(1990)).toString()) }
     var weight by remember(initial) {
         mutableStateOf(
@@ -76,6 +82,19 @@ internal fun PetProfileEditorDialog(
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
     var chipNumber by remember(initial) { mutableStateOf(initial?.chipNumber.orEmpty()) }
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    val petSpeciesEnum = if (species == "DOG") PetSpecies.DOG else PetSpecies.CAT
+    val breedSuggestions = remember(breed, petSpeciesEnum) {
+        val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum)
+            .map { it.nameGerman }
+            .distinct()
+        val withMix = if (breed.isBlank() || "mischling".contains(breed.trim(), ignoreCase = true)) {
+            listOf("Mischling") + matches
+        } else {
+            matches
+        }
+        withMix.take(8)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -114,16 +133,50 @@ internal fun PetProfileEditorDialog(
                     )
                 }
 
-                OutlinedTextField(
-                    value = breed,
-                    onValueChange = { breed = it },
-                    label = { Text("Rasse") },
-                    singleLine = true,
+                ExposedDropdownMenuBox(
+                    expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty(),
+                    onExpandedChange = { breedDropdownExpanded = it },
                     modifier = Modifier.fillMaxWidth()
-                )
+                ) {
+                    OutlinedTextField(
+                        value = breed,
+                        onValueChange = {
+                            breed = it
+                            breedDropdownExpanded = true
+                        },
+                        label = { Text("Rasse") },
+                        placeholder = { Text("Tippen für Vorschläge …") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(
+                                expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty()
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryEditable, enabled = true)
+                            .fillMaxWidth()
+                            .testTag("pet_breed_input")
+                    )
 
-                val petSpeciesEnum = if (species == "DOG") PetSpecies.DOG else PetSpecies.CAT
-                val popularBreeds = BreedDatabase.breeds.filter { it.species == petSpeciesEnum }.take(4)
+                    ExposedDropdownMenu(
+                        expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty(),
+                        onDismissRequest = { breedDropdownExpanded = false }
+                    ) {
+                        breedSuggestions.forEach { suggestion ->
+                            DropdownMenuItem(
+                                text = { Text(suggestion) },
+                                onClick = {
+                                    breed = suggestion
+                                    breedDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                val popularBreeds = remember(petSpeciesEnum) {
+                    BreedDatabase.breeds.filter { it.species == petSpeciesEnum }.take(4)
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(popularBreeds) { b ->
                         Surface(

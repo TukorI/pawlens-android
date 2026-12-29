@@ -81,14 +81,14 @@ internal fun ScannerPhotoSituationTab(
             } else {
                 semanticColors.statusWarningContainer
             },
-            title = "Foto-Status: ${visionStatus.shortBadgeDe}",
+            title = visionStatus.shortBadgeDe,
             body = when {
                 visionStatus.isRemoteVisionReady ->
-                    "Gewählte Fotos werden verkleinert direkt an ${visionStatus.remoteProviderLabel} gesendet (nicht an Google). Mischlinge wie Cockapoo werden offen beschrieben."
+                    "Ausgewählte Fotos werden verkleinert direkt an ${visionStatus.remoteProviderLabel} gesendet. Mischlinge und Verhalten werden dort ausführlich beschrieben."
                 visionStatus.isLocalModelReady ->
-                    "Auswertung läuft vollständig offline mit ${visionStatus.localModelName}. Bei niedriger Sicherheit weist die App auf mögliche Mischlinge hin."
+                    "Fotos werden direkt auf deinem Gerät ausgewertet – ohne Internet. Bei unsicherer Erkennung weist die App offen auf mögliche Mischlinge hin."
                 else ->
-                    "In den Einstellungen kannst du ein lokales .tflite-Rassenmodell importieren (offline) oder optional Ollama, OpenRouter, Mistral Pixtral bzw. Hugging Face aktivieren."
+                    "Du kannst in den Einstellungen optional eine lokale Rassen-Erkennung einrichten oder einen eigenen Bilddienst verbinden. Bis dahin hilft dir der Tab „Merkmale“ sofort weiter."
             },
             modifier = Modifier.testTag("photo_status_notice")
         )
@@ -257,11 +257,11 @@ internal fun ScannerPhotoSituationTab(
         Text(
             text = when {
                 pickedImageUri != null && !visionStatus.hasAnyVisionEngine ->
-                    "Hinweis: Ohne lokales .tflite-Modell oder aktivierten Bilddienst in den Einstellungen wird keine automatische Bilderkennung durchgeführt. Entferne das Foto, um nur die Textbeschreibung einzuordnen."
+                    "Hinweis: Ohne eingerichtete Fotoerkennung in den Einstellungen wird das Foto nicht automatisch ausgewertet. Entferne das Foto, um nur deine Beschreibung einzuordnen."
                 pickedImageUri != null && visionStatus.isRemoteVisionReady ->
                     "Beim Tippen wird dein verkleinertes Foto direkt an ${visionStatus.remoteProviderLabel} gesendet."
                 pickedImageUri != null && visionStatus.isLocalModelReady ->
-                    "Die Bildprüfung läuft vollständig offline auf deinem Gerät."
+                    "Die Bildprüfung läuft vollständig offline auf deinem Gerät. Verhalten und Stimmung kannst du am besten im Tab „Merkmale“ einordnen."
                 else ->
                     "Die Verhaltensdeutung basiert auf deiner Situationsbeschreibung bzw. den Angaben im Tab „Merkmale“."
             },

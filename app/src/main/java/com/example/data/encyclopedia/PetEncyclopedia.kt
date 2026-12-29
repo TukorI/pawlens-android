@@ -11,9 +11,9 @@ data class EncyclopediaArticle(
     val summary: String,
     val fullExplanation: String,
     val practicalTip: String,
-    val sourceLabel: String = "Verhaltensbiologie & Veterinärmedizin",
-    val lastReviewed: String = "Fachlich geprüft",
-    val reviewStatus: String = "Freigegeben"
+    val sourceLabel: String = "Verhaltens- & Alltagswissen",
+    val lastReviewed: String = "Redaktionelle Zusammenstellung",
+    val reviewStatus: String = "Kein Tierarzt-Ersatz"
 )
 
 object PetEncyclopedia {

@@ -57,11 +57,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
+import coil.compose.SubcomposeAsyncImageContent
+import coil.request.ImageRequest
 import com.example.R
 import com.example.data.network.OpenSearchResult
+import com.example.data.network.OpenSearchService
 import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
 import com.example.model.ToxicityLevel
@@ -86,6 +90,10 @@ fun FoodNutritionScreen(
     val wikiNoResult by viewModel.wikiNoResult.collectAsStateWithLifecycle()
     val activeWikiQuery by viewModel.activeWikiQuery.collectAsStateWithLifecycle()
     val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
+    val petProfiles by viewModel.petProfiles.collectAsStateWithLifecycle()
+    val effectiveSpecies = remember(speciesFilter, petProfiles) {
+        viewModel.resolveEffectiveSpecies(petProfiles)
+    }
     val semanticColors = LocalPawSemanticColors.current
 
     LaunchedEffect(Unit) {
@@ -225,13 +233,14 @@ fun FoodNutritionScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Show Wikipedia/DuckDuckGo panel at the top when explicitly triggered from a card while search is empty
+            // Show online lookup panel at the top when explicitly triggered from a card while search is empty
             val effectiveWikiQuery = activeWikiQuery ?: searchQuery.trim().takeIf { it.isNotEmpty() }
             val pinnedWikiQuery = activeWikiQuery
             if (pinnedWikiQuery != null && searchQuery.isBlank()) {
                 item(key = "wiki_top_card") {
                     OnlineFoodKnowledgeCard(
                         searchQuery = pinnedWikiQuery,
+                        effectiveSpecies = effectiveSpecies,
                         isLiveSearchEnabled = isLiveSearchEnabled,
                         wikiResult = wikiResult,
                         isSearching = isWikiSearching,
@@ -254,7 +263,7 @@ fun FoodNutritionScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Kein lokales Lebensmittel gefunden für '$searchQuery'.\nNutze unten die Online-Suche oder frage im Zweifel den Tierarzt!",
+                            text = "Kein lokales Lebensmittel gefunden für '$searchQuery'.\nNutze unten die DuckDuckGo-Suche oder frage im Zweifel den Tierarzt!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -264,6 +273,8 @@ fun FoodNutritionScreen(
                 items(items, key = { it.id }) { item ->
                     FoodCard(
                         item = item,
+                        effectiveSpecies = effectiveSpecies,
+                        preferredSearchTerm = searchQuery.trim().takeIf { it.isNotEmpty() },
                         forceExpanded = searchQuery.isNotBlank() && items.size == 1,
                         isLiveSearchEnabled = isLiveSearchEnabled,
                         onFetchWiki = { viewModel.fetchOnlineKnowledge(it) }
@@ -277,6 +288,7 @@ fun FoodNutritionScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     OnlineFoodKnowledgeCard(
                         searchQuery = effectiveWikiQuery,
+                        effectiveSpecies = effectiveSpecies,
                         isLiveSearchEnabled = isLiveSearchEnabled,
                         wikiResult = wikiResult,
                         isSearching = isWikiSearching,
@@ -304,10 +316,13 @@ fun FoodNutritionScreen(
 @Composable
 private fun FoodCard(
     item: ToxicFoodItem,
+    effectiveSpecies: PetSpecies?,
+    preferredSearchTerm: String? = null,
     forceExpanded: Boolean = false,
     isLiveSearchEnabled: Boolean = false,
     onFetchWiki: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     var expanded by remember(item.id, forceExpanded) { mutableStateOf(forceExpanded) }
 
     val semanticColors = LocalPawSemanticColors.current
@@ -414,18 +429,52 @@ private fun FoodCard(
                             body = item.safeServingTip
                         )
                     }
-                    if (isLiveSearchEnabled) {
-                        Spacer(modifier = Modifier.height(10.dp))
+                    val cleanTerm = remember(item.nameGerman) {
+                        item.nameGerman
+                            .substringBefore('(')
+                            .substringBefore('&')
+                            .substringBefore(',')
+                            .trim()
+                    }
+                    val ddgTerm = preferredSearchTerm?.takeIf { it.length >= 2 } ?: cleanTerm
+                    val cardSpecies = effectiveSpecies ?: item.appliesTo
+                    val ddgLabel = speciesDuckDuckGoLabel(cardSpecies)
+                    val ddgUrl = remember(ddgTerm, cardSpecies) {
+                        OpenSearchService.buildDuckDuckGoPetSearchUrl(ddgTerm, cardSpecies)
+                    }
 
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (ddgUrl != null) {
                         OutlinedButton(
                             onClick = {
-                                val cleanTerm = item.nameGerman
-                                    .substringBefore('(')
-                                    .substringBefore('&')
-                                    .substringBefore(',')
-                                    .trim()
-                                onFetchWiki(cleanTerm)
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ddgUrl)))
+                                }
                             },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = ddgLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (isLiveSearchEnabled) {
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        OutlinedButton(
+                            onClick = { onFetchWiki(cleanTerm) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(
@@ -435,15 +484,18 @@ private fun FoodCard(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Ausführliches Wikipedia-Wissen abrufen",
-                                style = MaterialTheme.typography.labelMedium
+                                text = "Zutat allgemein nachschlagen (Wikipedia)",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Medizinischer Hinweis: Kein Ersatz für einen Tierarzt. ${item.sourceLabel}; ${item.lastReviewed}; ${item.reviewStatus}.",
+                        text = "Hinweis: Kein Ersatz für eine tierärztliche Beratung.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -497,9 +549,16 @@ internal fun OnlineServicesStatusStrip(
     }
 }
 
+private fun speciesDuckDuckGoLabel(species: PetSpecies?): String = when (species) {
+    PetSpecies.DOG -> "Für Hund bei DuckDuckGo suchen"
+    PetSpecies.CAT -> "Für Katze bei DuckDuckGo suchen"
+    null -> "Für Hund & Katze bei DuckDuckGo suchen"
+}
+
 @Composable
 private fun OnlineFoodKnowledgeCard(
     searchQuery: String,
+    effectiveSpecies: PetSpecies?,
     isLiveSearchEnabled: Boolean,
     wikiResult: OpenSearchResult?,
     isSearching: Boolean,
@@ -509,6 +568,14 @@ private fun OnlineFoodKnowledgeCard(
     onDismiss: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val ddgQueryText = remember(searchQuery, effectiveSpecies) {
+        OpenSearchService.buildDuckDuckGoFoodQuery(searchQuery, effectiveSpecies)
+    }
+    val ddgUrl = remember(searchQuery, effectiveSpecies) {
+        OpenSearchService.buildDuckDuckGoPetSearchUrl(searchQuery, effectiveSpecies)
+    }
+    val ddgButtonLabel = speciesDuckDuckGoLabel(effectiveSpecies)
+
     PawHairlineCard(
         cornerRadius = 16.dp,
         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
@@ -534,9 +601,11 @@ private fun OnlineFoodKnowledgeCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Wikipedia & DuckDuckGo",
+                        text = if (wikiResult != null) "Allgemeine Info (Wikipedia)" else "Online nachschlagen",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (onDismiss != null) {
@@ -550,6 +619,37 @@ private fun OnlineFoodKnowledgeCard(
                 }
             }
 
+            if (ddgUrl != null && wikiResult == null) {
+                Text(
+                    text = "Passende Suche im Browser: „$ddgQueryText“",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ddgUrl)))
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("duckduckgo_pet_search_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = ddgButtonLabel,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             if (!isLiveSearchEnabled) {
                 Text(
                     text = stringResource(R.string.encyclopedia_live_search_disabled_notice),
@@ -560,19 +660,24 @@ private fun OnlineFoodKnowledgeCard(
                     onClick = onOpenSettings,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.action_open_settings))
+                    Text(
+                        text = stringResource(R.string.action_open_settings),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             } else if (isSearching) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Recherchiere freies Wissen zu „$searchQuery“…",
+                        text = "Lade allgemeine Infos zu „$searchQuery“…",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -585,15 +690,29 @@ private fun OnlineFoodKnowledgeCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                if (!wikiResult.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = wikiResult.imageUrl,
+                val imageUrl = wikiResult.imageUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                if (imageUrl != null) {
+                    val imageRequest = remember(imageUrl, context) {
+                        ImageRequest.Builder(context)
+                            .data(imageUrl)
+                            .setHeader("User-Agent", OpenSearchService.USER_AGENT)
+                            .crossfade(true)
+                            .build()
+                    }
+                    SubcomposeAsyncImage(
+                        model = imageRequest,
                         contentDescription = wikiResult.title,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 160.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Crop,
+                        loading = {},
+                        error = {},
+                        success = {
+                            SubcomposeAsyncImageContent(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 160.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
+                        }
                     )
                 }
 
@@ -603,15 +722,50 @@ private fun OnlineFoodKnowledgeCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
+                Text(
+                    text = "Hinweis: Wikipedia beschreibt nur die Zutat allgemein – nicht, ob sie für dein Tier verträglich ist. Für echte Tier-Ratgeber nutze die DuckDuckGo-Suche.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (ddgUrl != null) {
+                    Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ddgUrl)))
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("duckduckgo_pet_search_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = ddgButtonLabel,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Quelle: ${wikiResult.sourceName}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
 
                     val safeWebUrl = wikiResult.webUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
@@ -619,8 +773,7 @@ private fun OnlineFoodKnowledgeCard(
                         OutlinedButton(
                             onClick = {
                                 runCatching {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeWebUrl))
-                                    context.startActivity(intent)
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safeWebUrl)))
                                 }
                             }
                         ) {
@@ -630,13 +783,19 @@ private fun OnlineFoodKnowledgeCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Artikel öffnen", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                text = "Artikel öffnen",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
             } else if (noResult) {
                 Text(
-                    text = "Kein Wikipedia- oder DuckDuckGo-Eintrag für „$searchQuery“ gefunden (oder offline). Versuche einen einfacheren Begriff wie „Zitrone“ oder „Avocado“.",
+                    text = "Kein Wikipedia-Eintrag für „$searchQuery“ gefunden (oder offline). Nutze oben die DuckDuckGo-Suche für tierbezogene Treffer.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -644,16 +803,15 @@ private fun OnlineFoodKnowledgeCard(
                     onClick = onFetch,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Erneut versuchen")
+                    Text(
+                        text = "Wikipedia erneut prüfen",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             } else {
-                Text(
-                    text = "Möchtest du detaillierte botanische und chemische Informationen zu „$searchQuery“ aus Wikipedia und DuckDuckGo nachschlagen?",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Button(
+                OutlinedButton(
                     onClick = onFetch,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -663,7 +821,12 @@ private fun OnlineFoodKnowledgeCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Jetzt aus Wikipedia & DuckDuckGo laden")
+                    Text(
+                        text = "Zutat allgemein bei Wikipedia laden",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

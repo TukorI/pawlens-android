@@ -1,6 +1,7 @@
 package com.example.data.network
 
 import android.util.Log
+import com.example.model.PetSpecies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,7 +36,7 @@ class OpenSearchService {
             val url = "https://de.wikipedia.org/api/rest_v1/page/summary/$encoded"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "PawLensAndroid/1.0 (Privacy-First OpenSource Pet Companion)")
+                .header("User-Agent", USER_AGENT)
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -80,7 +81,7 @@ class OpenSearchService {
             val url = "https://api.duckduckgo.com/?q=$encoded&format=json&no_html=1&skip_disambig=1"
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "PawLensAndroid/1.0 (Privacy-First DuckDuckGo API)")
+                .header("User-Agent", USER_AGENT)
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -117,8 +118,25 @@ class OpenSearchService {
     }
 
     companion object {
+        const val USER_AGENT = "PawLensAndroid/1.0 (Privacy-First OpenSource Pet Companion)"
         private const val MAX_RESPONSE_BYTES = 512 * 1024
         private const val MAX_QUERY_CHARS = 120
+
+        fun buildDuckDuckGoFoodQuery(rawTerm: String, species: PetSpecies?): String {
+            val cleaned = sanitizeQuery(rawTerm).ifBlank { return "" }
+            return when (species) {
+                PetSpecies.DOG -> "dürfen Hunde $cleaned essen"
+                PetSpecies.CAT -> "dürfen Katzen $cleaned essen"
+                null -> "dürfen Hunde Katzen $cleaned essen"
+            }
+        }
+
+        fun buildDuckDuckGoPetSearchUrl(rawTerm: String, species: PetSpecies?): String? {
+            val petQuery = buildDuckDuckGoFoodQuery(rawTerm, species)
+            if (petQuery.isBlank()) return null
+            val encoded = URLEncoder.encode(petQuery, "UTF-8")
+            return "https://duckduckgo.com/?q=$encoded"
+        }
 
         internal fun sanitizeQuery(raw: String): String {
             return raw

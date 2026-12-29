@@ -675,4 +675,61 @@ class ExampleRobolectricTest {
     val bytes = context.assets.open("tessdata/deu.traineddata").use { it.readBytes() }
     assertTrue("Expected tessdata/deu.traineddata > 100 KB, got ${bytes.size}", bytes.size > 100_000)
   }
+
+  @Test
+  fun `visionStatus hides raw tflite filenames and breed mapper filters non-pet objects`() {
+    val status = com.example.data.ai.VisionStatus(
+      isLocalModelReady = true,
+      localModelName = "efficientnet_lite0_fp32.tflite"
+    )
+    assertTrue(!status.shortBadgeDe.contains("tflite", ignoreCase = true))
+    assertTrue(!status.shortBadgeDe.contains("efficientnet", ignoreCase = true))
+    assertEquals("Offline-Fotoerkennung aktiv", status.shortBadgeDe)
+
+    assertTrue(com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("golden_retriever"))
+    assertTrue(com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("egyptian_cat"))
+    assertTrue(com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("bombay_cat"))
+    assertTrue(com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("pomeranian"))
+    assertTrue(com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("havanese"))
+    assertTrue(com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("dalmatian"))
+    assertTrue(com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("japanese_chin"))
+    assertTrue(!com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("studio_couch"))
+    assertTrue(!com.example.data.ai.BreedLabelMapper.isLikelyPetLabel("coffee_mug"))
+    // Short alias "dsh" must not match unrelated substring "bloodshed"
+    assertNull(com.example.data.ai.BreedLabelMapper.matchBreed("bloodshed"))
+  }
+
+  @Test
+  fun `duckDuckGo food query and species resolution adapt to profile and explicit filter`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val vm = com.example.ui.viewmodel.FoodNutritionViewModel(context = context)
+
+    // No filter, no profiles -> both species
+    assertNull(vm.resolveEffectiveSpecies(emptyList()))
+    assertEquals(
+      "dürfen Hunde Katzen Käse essen",
+      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Käse", null)
+    )
+
+    // Dog-only profile -> DOG
+    val dogsOnly = listOf(PetProfileEntity(name = "Bello", species = "DOG", weightKg = 14.0))
+    assertEquals(com.example.model.PetSpecies.DOG, vm.resolveEffectiveSpecies(dogsOnly))
+    val dogUrl = com.example.data.network.OpenSearchService.buildDuckDuckGoPetSearchUrl("Käse", com.example.model.PetSpecies.DOG)
+    assertNotNull(dogUrl)
+    assertTrue(dogUrl!!.startsWith("https://duckduckgo.com/?q="))
+    assertTrue(dogUrl.contains("Hunde"))
+
+    // Mixed household -> null (both), unless explicit chip selected
+    val mixed = listOf(
+      PetProfileEntity(name = "Bello", species = "DOG", weightKg = 14.0),
+      PetProfileEntity(name = "Minka", species = "CAT", weightKg = 4.2)
+    )
+    assertNull(vm.resolveEffectiveSpecies(mixed))
+    vm.setSpeciesFilter(com.example.model.PetSpecies.CAT)
+    assertEquals(com.example.model.PetSpecies.CAT, vm.resolveEffectiveSpecies(mixed))
+    assertEquals(
+      "dürfen Katzen Käse essen",
+      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Käse", com.example.model.PetSpecies.CAT)
+    )
+  }
 }

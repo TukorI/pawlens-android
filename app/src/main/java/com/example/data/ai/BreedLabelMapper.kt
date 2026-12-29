@@ -89,7 +89,13 @@ object BreedLabelMapper {
 
         val partialAlias = aliasToBreedId.entries
             .sortedByDescending { it.key.length }
-            .firstOrNull { normalized.contains(it.key) }
+            .firstOrNull { (alias, _) ->
+                if (alias.length <= 4) {
+                    Regex("\\b${Regex.escape(alias)}\\b").containsMatchIn(normalized)
+                } else {
+                    normalized.contains(alias)
+                }
+            }
             ?.value
         if (partialAlias != null) {
             BreedDatabase.breeds.firstOrNull { it.id == partialAlias }?.let { return it }
@@ -103,10 +109,24 @@ object BreedLabelMapper {
         val matched = matchBreed(norm)
         if (matched != null) return matched.species == PetSpecies.DOG
         return listOf(
-            "dog", "hound", "retriever", "terrier", "spaniel", "poodle",
-            "shepherd", "collie", "bulldog", "husky", "mastiff", "schnauzer",
-            "pointer", "setter", "spitz", "corgi", "chihuahua", "beagle",
-            "pug", "rottweiler", "boxer", "dachshund", "samoyed", "malinois", "doodle"
+            "dog", "puppy", "hound", "retriever", "terrier", "spaniel", "poodle",
+            "shepherd", "sheepdog", "collie", "bulldog", "husky", "malamute", "mastiff",
+            "schnauzer", "pointer", "setter", "spitz", "corgi", "pembroke", "cardigan",
+            "chihuahua", "beagle", "pug", "rottweiler", "boxer", "dachshund", "samoyed",
+            "malinois", "doodle", "pomeranian", "bernese", "appenzeller", "entlebucher",
+            "saint bernard", "doberman", "great dane", "akita", "shiba", "weimaraner",
+            "vizsla", "whippet", "basset", "maltese", "pinscher", "chow", "newfoundland",
+            "leonberg", "bichon", "pekingese", "papillon", "greyhound", "basenji",
+            "borzoi", "kelpie", "kuvasz", "schipperke", "saluki", "brittany", "lhasa",
+            "elkhound", "springer", "chesapeake", "komondor", "briard", "affenpinscher",
+            "groenendael", "blenheim", "rhodesian", "ridgeback", "labrador", "golden",
+            "bluetick", "redbone", "walker", "coonhound", "cairn", "norwich", "norfolk",
+            "lakeland", "sealyham", "dandie", "bedlington", "kerry", "airedale", "tibetan",
+            "clumber", "bouvier", "dalmatian", "boston bull", "pekinese", "mexican hairless",
+            "brabancon", "griffon", "havanese", "keeshond", "japanese chin", "pyrenees",
+            "wheaten", "eskimo", "fox", "deerhound", "wolfhound", "otterhound", "pit bull",
+            "leonberger", "shorthaired", "wire haired", "soft coated", "flat coated",
+            "curly coated", "scotch", "silky", "dingo", "dhole", "bernard", "dane"
         ).any { norm.contains(it) }
     }
 
@@ -116,8 +136,15 @@ object BreedLabelMapper {
         if (matched != null) return matched.species == PetSpecies.CAT
         return listOf(
             "cat", "kitten", "tabby", "siamese", "persian", "ragdoll",
-            "bengal", "maine coon", "shorthair", "birman", "sphynx", "abyssinian", "mau"
+            "bengal", "maine coon", "shorthair", "birman", "sphynx", "abyssinian",
+            "mau", "egyptian cat", "tiger cat", "turkish", "chartreux", "burmese",
+            "ocicat", "korat", "balinese", "savannah", "calico", "tortoiseshell",
+            "bombay"
         ).any { norm.contains(it) }
+    }
+
+    fun isLikelyPetLabel(rawLabel: String): Boolean {
+        return looksLikeDog(rawLabel) || looksLikeCat(rawLabel)
     }
 
     fun displayNameForLabel(rawLabel: String): String {

@@ -31,9 +31,9 @@ data class VisionStatus(
 
     val shortBadgeDe: String
         get() = when {
-            isRemoteVisionReady -> "Externe Bilderkennung aktiv: ${remoteProviderLabel.orEmpty()}"
-            isLocalModelReady -> "Lokales Bildmodell aktiv: ${localModelName.orEmpty()}"
-            else -> "Kein Bildmodell aktiv"
+            isRemoteVisionReady -> "Externe Bilderkennung aktiv"
+            isLocalModelReady -> "Offline-Fotoerkennung aktiv"
+            else -> "Ohne automatische Fotoerkennung"
         }
 }
 
@@ -98,7 +98,7 @@ class LocalEthologyAiRepository(
         }
         imageClassifier?.close()
         imageClassifier = null
-        val created = manager.createClassifier(maxResults = 3, scoreThreshold = 0.08f) ?: return null
+        val created = manager.createClassifier(maxResults = 5, scoreThreshold = 0.05f) ?: return null
         loadedModelKey = cacheKey
         imageClassifier = created.second
         return created
@@ -257,40 +257,70 @@ class LocalEthologyAiRepository(
         }
 
         if (localResult != null) {
-            val (modelInfo, matches) = localResult
-            val topMatch = matches.firstOrNull()
+            val (_, rawMatches) = localResult
+            val petMatches = rawMatches.filter { BreedLabelMapper.isLikelyPetLabel(it.label) }
+            val speciesMatches = petMatches.filter {
+                if (species == PetSpecies.DOG) BreedLabelMapper.looksLikeDog(it.label)
+                else BreedLabelMapper.looksLikeCat(it.label)
+            }
+            val relevantMatches = speciesMatches.ifEmpty { petMatches }
+            val topMatch = relevantMatches.firstOrNull()
+
             if (topMatch == null) {
                 return BehaviorAnalysisResult(
-                    emotionTitle = "Kein eindeutiger Treffer im Modell",
+                    emotionTitle = "Kein Tier eindeutig im Bild erkannt",
                     emotionCategory = "UNKLAR",
                     confidencePercent = 0,
                     stressLevel = 0,
-                    summaryGerman = "Das lokale Modell (${modelInfo.displayName}) hat kein passendes Tiermerkmal mit ausreichender Sicherheit erkannt.",
-                    detailedMeaning = "Sorge für gutes Licht, einen ruhigen Hintergrund und eine klare Aufnahme von Kopf oder Körper.",
+                    summaryGerman = "Auf dem Foto konnte keine Hunde- oder Katzenrasse zuverlässig erkannt werden. Oft passiert das bei ungünstigem Licht, großer Entfernung oder wenn viel Hintergrund (z. B. Sofa oder Decke) zu sehen ist.",
+                    detailedMeaning = "Allgemeine Offline-Bildmodelle kennen nur typische Fotos reinrassiger Tiere und verwechseln Alltagsgegenstände leicht mit dem Hintergrund. Stimmung oder Verhalten lassen sich daraus ohnehin nicht ablesen.",
                     whatToDo = listOf(
-                        "Ein schärferes, gut beleuchtetes Foto wählen.",
-                        "Die Körpermerkmale im ersten Tab manuell eintragen."
+                        "Ein näheres, helles Foto von Kopf und Körper vor ruhigem Hintergrund wählen.",
+                        "Im Tab „Merkmale“ die Körperhaltung deines Tieres direkt einordnen.",
+                        "Für bessere Rasse- und Verhaltenserkennung optional einen Bilddienst in den Einstellungen aktivieren."
                     ),
                     whatToAvoid = listOf(
-                        "Bei unsicherem Modellergebnis keine Rasse unterstellen."
+                        "Aus einem unsicheren Foto keine voreilige Rasse- oder Verhaltenseinschätzung ableiten."
                     ),
-                    expertBioInsight = "Lokales Modell: ${modelInfo.displayName}",
+                    expertBioInsight = "Die Prüfung lief vollständig offline auf deinem Gerät.",
                     isOfflineEngine = true
                 )
             }
 
             val topPercent = (topMatch.score * 100).toInt().coerceIn(1, 99)
+            if (topPercent < 20) {
+                return BehaviorAnalysisResult(
+                    emotionTitle = "Erkennung zu unsicher",
+                    emotionCategory = "UNKLAR",
+                    confidencePercent = topPercent,
+                    stressLevel = 0,
+                    summaryGerman = "Die Ähnlichkeit im Foto war zu gering, um seriös eine Rasse vorzuschlagen.",
+                    detailedMeaning = "Bei Mischlingen, Welpen, seitlichen Aufnahmen oder unruhigem Hintergrund verteilt sich die Wahrscheinlichkeit auf zu viele ähnliche Klassen.",
+                    whatToDo = listOf(
+                        "Ein schärferes Foto von vorne bei Tageslicht probieren.",
+                        "Die Rasse bei Bedarf manuell oben im Profil auswählen.",
+                        "Die aktuelle Stimmung einfach im Tab „Merkmale“ einschätzen."
+                    ),
+                    whatToAvoid = listOf(
+                        "Niedrige Prozentwerte nicht als Rassen-Nachweis werten."
+                    ),
+                    expertBioInsight = "Vollständig offline verarbeitet – ohne Datenübertragung.",
+                    isOfflineEngine = true
+                )
+            }
+
             val matchedBreed = BreedLabelMapper.matchBreed(topMatch.label)
             val topDisplayName = BreedLabelMapper.displayNameForLabel(topMatch.label)
-            val formattedAlternatives = matches.take(3).joinToString(" • ") {
+            val formattedAlternatives = relevantMatches.take(3).joinToString(" • ") {
                 "${BreedLabelMapper.displayNameForLabel(it.label)} (${(it.score * 100).toInt()} %)"
             }
-            val isMixedHint = topPercent < 70 || matches.size >= 2 && (topMatch.score - matches[1].score) < 0.2f
+            val isMixedHint = topPercent < 70 ||
+                (relevantMatches.size >= 2 && (topMatch.score - relevantMatches[1].score) < 0.2f)
 
             val summaryText = buildString {
-                append("Mögliche Einordnung laut lokalem Modell (${modelInfo.displayName}): $topDisplayName ($topPercent %).")
+                append("Mögliche Ähnlichkeit: $topDisplayName ($topPercent %).")
                 if (isMixedHint) {
-                    append("\nHinweis: Da die Wahrscheinlichkeit nicht eindeutig hoch ist, könnte es sich auch um einen Mischling (z. B. Cockapoo oder andere Kreuzung) handeln.")
+                    append("\nHinweis: Weil das Ergebnis nicht eindeutig ist, könnte es sich auch um einen Mischling oder eine ähnliche Rasse handeln.")
                 }
                 if (matchedBreed != null) {
                     append("\n\nRasse-Hinweis (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}")
@@ -298,21 +328,21 @@ class LocalEthologyAiRepository(
             }
 
             return BehaviorAnalysisResult(
-                emotionTitle = "Lokale Rassen-Vermutung – Verhalten offen",
+                emotionTitle = "Rassen-Vermutung – Verhalten bitte manuell prüfen",
                 emotionCategory = "UNKLAR",
                 confidencePercent = topPercent,
                 stressLevel = 0,
                 summaryGerman = summaryText,
-                detailedMeaning = "Top-Treffer: $formattedAlternatives.\n\nEin lokales Rassenmodell erkennt nur visuelle Ähnlichkeiten zu seinen trainierten Rassen – nicht das Verhalten und keine Mischlinge, die nicht als eigene Klasse trainiert wurden.",
+                detailedMeaning = "Mögliche Treffer: $formattedAlternatives.\n\nHinweis: Ein lokales Offline-Modell vergleicht nur das Aussehen mit bekannten Rassen – es erkennt weder Mischlinge noch Gefühle oder Stress.",
                 whatToDo = listOf(
                     "Nutze den Tab „Merkmale“, um die aktuelle Stimmung deines Tieres einzuordnen.",
-                    "Für Mischlinge und eine feinere Beschreibung kannst du in den Einstellungen optional Ollama, OpenRouter, Mistral Pixtral oder Hugging Face aktivieren."
+                    "Für Mischlinge oder eine echte Beschreibung des Verhaltens kannst du in den Einstellungen optional einen eigenen Bilddienst aktivieren."
                 ),
                 whatToAvoid = listOf(
                     "Die Prozentzahl nicht als gesicherten Rassennachweis werten.",
                     "Nicht allein aus einem Standbild auf Stress oder Wohlbefinden schließen."
                 ),
-                expertBioInsight = "Vollständig offline verarbeitet mit ${modelInfo.displayName}.",
+                expertBioInsight = "Vollständig offline auf deinem Gerät ausgewertet.",
                 isOfflineEngine = true,
                 breedName = matchedBreed?.nameGerman ?: topDisplayName,
                 breedQuirks = matchedBreed?.typicalBodyLanguageQuirks

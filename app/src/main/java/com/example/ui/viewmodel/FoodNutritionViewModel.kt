@@ -319,6 +319,14 @@ class FoodNutritionViewModel(
         }
     }
 
+    fun resolveEffectiveSpecies(profiles: List<PetProfileEntity> = petProfiles.value): PetSpecies? {
+        _speciesFilter.value?.let { return it }
+        val distinctSpecies = profiles
+            .map { if (it.species == "CAT") PetSpecies.CAT else PetSpecies.DOG }
+            .distinct()
+        return distinctSpecies.singleOrNull()
+    }
+
     fun fetchOnlineKnowledge(query: String) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
@@ -333,7 +341,7 @@ class FoodNutritionViewModel(
             _wikiNoResult.value = false
             _wikiResult.value = null
             try {
-                val res = openSearchService.searchWikipedia(trimmed) ?: openSearchService.searchDuckDuckGo(trimmed)
+                val res = openSearchService.searchWikipedia(trimmed)
                 _wikiResult.value = res
                 _wikiNoResult.value = res == null
             } finally {
