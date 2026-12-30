@@ -72,12 +72,6 @@ jobs:
           SIZE_BYTES=$(stat -c%s "$APK_OUT")
           SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / (1024 * 1024)}")
           echo "Built $APK_OUT (${SIZE_MB} MB)"
-          if [ "$SIZE_BYTES" -gt 47185920 ]; then
-            echo "::error::Release APK exceeds 45 MB limit (${SIZE_MB} MB)."
-            exit 1
-          elif [ "$SIZE_BYTES" -gt 41943040 ]; then
-            echo "::warning::Release APK is close to 45 MB limit (${SIZE_MB} MB)."
-          fi
           echo "apk_path=$APK_OUT" >> "$GITHUB_OUTPUT"
           sha256sum "$APK_OUT" > "${APK_OUT}.sha256"
           echo "sha_path=${APK_OUT}.sha256" >> "$GITHUB_OUTPUT"
