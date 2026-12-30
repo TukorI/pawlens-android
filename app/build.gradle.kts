@@ -29,7 +29,7 @@ android {
       if (releaseKeystore.exists()) {
         storeFile = releaseKeystore
         storePassword = System.getenv("STORE_PASSWORD")
-        keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
+        keyAlias = System.getenv("KEY_ALIAS") ?: "pawlens-key"
         keyPassword = System.getenv("KEY_PASSWORD")
       }
     }
