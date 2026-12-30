@@ -34,10 +34,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,7 @@ import com.example.R
 import com.example.data.breed.BreedInfo
 import com.example.data.encyclopedia.EncyclopediaArticle
 import com.example.data.network.OpenSearchResult
+import com.example.data.privacy.AppLanguageStore
 import com.example.ui.components.PawCalloutStrip
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
@@ -59,6 +62,8 @@ internal fun ArticleDetailView(
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val semanticColors = LocalPawSemanticColors.current
 
     LazyColumn(
@@ -117,7 +122,7 @@ internal fun ArticleDetailView(
 
             PawHairlineCard(cornerRadius = 16.dp) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    PawEyebrow(text = "BIOLOGISCHER HINTERGRUND")
+                    PawEyebrow(text = if (isGerman) "BIOLOGISCHER HINTERGRUND" else "BIOLOGICAL BACKGROUND")
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = article.fullExplanation,
@@ -130,7 +135,7 @@ internal fun ArticleDetailView(
                     PawCalloutStrip(
                         accentColor = semanticColors.statusSafeBar,
                         containerColor = semanticColors.statusSafeContainer.copy(alpha = 0.7f),
-                        title = "Praxistipp für Halter",
+                        title = if (isGerman) "Praxistipp für Halter" else "Practical tip for owners",
                         body = article.practicalTip
                     )
 
@@ -139,8 +144,12 @@ internal fun ArticleDetailView(
                     PawCalloutStrip(
                         accentColor = semanticColors.statusDangerBar,
                         containerColor = semanticColors.statusDangerContainer.copy(alpha = 0.65f),
-                        title = "Medizinischer Hinweis",
-                        body = "Dieser Artikel ersetzt keine tierärztliche Diagnose oder Behandlung.",
+                        title = if (isGerman) "Medizinischer Hinweis" else "Medical notice",
+                        body = if (isGerman) {
+                            "Dieser Artikel ersetzt keine tierärztliche Diagnose oder Behandlung."
+                        } else {
+                            "This article does not replace veterinary diagnosis or treatment."
+                        },
                         footer = "${article.sourceLabel} • ${article.lastReviewed} • ${article.reviewStatus}"
                     )
                 }
@@ -161,6 +170,8 @@ internal fun BreedDetailView(
     onOpenSettings: () -> Unit = {}
 ) {
     BackHandler { onBack() }
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -212,7 +223,7 @@ internal fun BreedDetailView(
 
             PawHairlineCard(cornerRadius = 16.dp) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    PawEyebrow(text = "CHARAKTER & WESEN")
+                    PawEyebrow(text = if (isGerman) "CHARAKTER & WESEN" else "TEMPERAMENT & CHARACTER")
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = breed.temperamentDescription,
@@ -222,7 +233,7 @@ internal fun BreedDetailView(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "Haupteigenschaften: ${breed.characterTraits.joinToString(" • ")}",
+                        text = "${if (isGerman) "Haupteigenschaften" else "Key traits"}: ${breed.characterTraits.joinToString(" • ")}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -241,7 +252,7 @@ internal fun BreedDetailView(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Energielevel", style = MaterialTheme.typography.labelSmall)
+                                Text(if (isGerman) "Energielevel" else "Energy level", style = MaterialTheme.typography.labelSmall)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 LinearProgressIndicator(
                                     progress = { breed.energyLevel / 5f },
@@ -251,7 +262,10 @@ internal fun BreedDetailView(
                                         .clip(RoundedCornerShape(3.dp))
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("${breed.energyLevel} von 5", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    if (isGerman) "${breed.energyLevel} von 5" else "${breed.energyLevel} of 5",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
                         Surface(
@@ -261,7 +275,7 @@ internal fun BreedDetailView(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Fellverlust", style = MaterialTheme.typography.labelSmall)
+                                Text(if (isGerman) "Fellverlust" else "Shedding", style = MaterialTheme.typography.labelSmall)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 LinearProgressIndicator(
                                     progress = { breed.sheddingLevel / 5f },
@@ -271,7 +285,10 @@ internal fun BreedDetailView(
                                         .clip(RoundedCornerShape(3.dp))
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("${breed.sheddingLevel} von 5", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    if (isGerman) "${breed.sheddingLevel} von 5" else "${breed.sheddingLevel} of 5",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
                     }
@@ -281,7 +298,7 @@ internal fun BreedDetailView(
                     PawCalloutStrip(
                         accentColor = MaterialTheme.colorScheme.primary,
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        title = "Typische Körpersprache-Eigenheiten",
+                        title = if (isGerman) "Typische Körpersprache-Eigenheiten" else "Typical body-language traits",
                         body = breed.typicalBodyLanguageQuirks
                     )
 
@@ -291,19 +308,19 @@ internal fun BreedDetailView(
 
                     BreedDetailFactRow(
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
-                        label = "Typische Lautäußerungen",
+                        label = if (isGerman) "Typische Lautäußerungen" else "Typical vocalizations",
                         value = breed.typicalVocalizations
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     BreedDetailFactRow(
                         icon = Icons.AutoMirrored.Filled.DirectionsRun,
-                        label = "Auslastung & Bewegung",
+                        label = if (isGerman) "Auslastung & Bewegung" else "Exercise & activity",
                         value = breed.exerciseNeedsGerman
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     BreedDetailFactRow(
                         icon = Icons.Default.ContentCut,
-                        label = "Fellpflege",
+                        label = if (isGerman) "Fellpflege" else "Grooming",
                         value = breed.groomingNeedsGerman
                     )
 
@@ -320,7 +337,7 @@ internal fun BreedDetailView(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Gesundheitliche Prädispositionen",
+                            text = if (isGerman) "Gesundheitliche Prädispositionen" else "Health predispositions",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -373,7 +390,11 @@ internal fun BreedDetailView(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Quelle: ${liveSearchResult.sourceName} (frei und ohne Tracking)",
+                            text = if (isGerman) {
+                                "Quelle: ${liveSearchResult.sourceName} (frei und ohne Tracking)"
+                            } else {
+                                "Source: ${liveSearchResult.sourceName} (free & tracking-free)"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )

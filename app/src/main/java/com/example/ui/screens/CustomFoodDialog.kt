@@ -35,13 +35,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.food.PetFoodCatalog
+import com.example.data.privacy.AppLanguageStore
 import com.example.model.PetSpecies
-import java.util.Locale
 
 data class CustomFoodDraft(
     val name: String = "",
@@ -60,14 +63,18 @@ internal fun AddCustomFoodDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, species: String, kcalPer100g: Double, foodType: String, notes: String) -> Unit
 ) {
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
+
     var name by remember(initialDraft) { mutableStateOf(initialDraft.name) }
     var species by remember(initialDraft) {
         mutableStateOf(initialDraft.species.ifBlank { defaultSpecies.name })
     }
     var foodType by remember(initialDraft) { mutableStateOf(initialDraft.foodType) }
-    var kcalText by remember(initialDraft) {
+    var kcalText by remember(initialDraft, locale) {
         mutableStateOf(
-            initialDraft.kcalPer100g?.let { String.format(Locale.GERMANY, "%.0f", it) }.orEmpty()
+            initialDraft.kcalPer100g?.let { String.format(locale, "%.0f", it) }.orEmpty()
         )
     }
     var notes by remember(initialDraft) { mutableStateOf(initialDraft.notes) }
@@ -76,20 +83,20 @@ internal fun AddCustomFoodDialog(
     var showAnalyticsEstimator by remember(initialDraft) {
         mutableStateOf(initialDraft.kcalPer100g == null && initialDraft.proteinPercent != null)
     }
-    var proteinText by remember(initialDraft) {
-        mutableStateOf(initialDraft.proteinPercent?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty())
+    var proteinText by remember(initialDraft, locale) {
+        mutableStateOf(initialDraft.proteinPercent?.let { String.format(locale, "%.1f", it) }.orEmpty())
     }
-    var fatText by remember(initialDraft) {
-        mutableStateOf(initialDraft.fatPercent?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty())
+    var fatText by remember(initialDraft, locale) {
+        mutableStateOf(initialDraft.fatPercent?.let { String.format(locale, "%.1f", it) }.orEmpty())
     }
-    var fiberText by remember(initialDraft) {
-        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "0,5" else "2,5")
+    var fiberText by remember(initialDraft, locale) {
+        mutableStateOf(String.format(locale, "%.1f", if (initialDraft.foodType == "Nassfutter") 0.5 else 2.5))
     }
-    var ashText by remember(initialDraft) {
-        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "2,2" else "7,0")
+    var ashText by remember(initialDraft, locale) {
+        mutableStateOf(String.format(locale, "%.1f", if (initialDraft.foodType == "Nassfutter") 2.2 else 7.0))
     }
-    var moistureText by remember(initialDraft) {
-        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "79,0" else "9,0")
+    var moistureText by remember(initialDraft, locale) {
+        mutableStateOf(String.format(locale, "%.1f", if (initialDraft.foodType == "Nassfutter") 79.0 else 9.0))
     }
 
     val parsedKcal = kcalText.replace(',', '.').toDoubleOrNull()
@@ -99,7 +106,7 @@ internal fun AddCustomFoodDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Eigenes Futter speichern",
+                text = if (isGerman) "Eigenes Futter speichern" else "Save custom food",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -114,8 +121,8 @@ internal fun AddCustomFoodDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Marke & Sorte") },
-                    placeholder = { Text("z. B. Josera SensiPlus") },
+                    label = { Text(if (isGerman) "Marke & Sorte" else "Brand & variety") },
+                    placeholder = { Text(if (isGerman) "z. B. Josera SensiPlus" else "e.g. Josera SensiPlus") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -123,7 +130,7 @@ internal fun AddCustomFoodDialog(
                 )
 
                 Text(
-                    text = "Tierart",
+                    text = if (isGerman) "Tierart" else "Species",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -131,7 +138,11 @@ internal fun AddCustomFoodDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("DOG" to "Hund", "CAT" to "Katze", "BOTH" to "Beide").forEach { (key, label) ->
+                    listOf(
+                        "DOG" to stringResource(R.string.species_dog_chip),
+                        "CAT" to stringResource(R.string.species_cat_chip),
+                        "BOTH" to stringResource(R.string.species_both_chip)
+                    ).forEach { (key, label) ->
                         FilterChip(
                             selected = species == key,
                             onClick = { species = key },
@@ -141,7 +152,7 @@ internal fun AddCustomFoodDialog(
                 }
 
                 Text(
-                    text = "Futterart",
+                    text = if (isGerman) "Futterart" else "Food type",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -149,22 +160,26 @@ internal fun AddCustomFoodDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("Trockenfutter", "Nassfutter", "Snack").forEach { type ->
+                    listOf(
+                        "Trockenfutter" to if (isGerman) "Trockenfutter" else "Dry food",
+                        "Nassfutter" to if (isGerman) "Nassfutter" else "Wet food",
+                        "Snack" to "Snack"
+                    ).forEach { (type, label) ->
                         FilterChip(
                             selected = foodType == type,
                             onClick = {
                                 foodType = type
                                 if (type == "Nassfutter") {
-                                    moistureText = "79,0"
-                                    ashText = "2,2"
-                                    fiberText = "0,5"
+                                    moistureText = String.format(locale, "%.1f", 79.0)
+                                    ashText = String.format(locale, "%.1f", 2.2)
+                                    fiberText = String.format(locale, "%.1f", 0.5)
                                 } else if (type == "Trockenfutter") {
-                                    moistureText = "9,0"
-                                    ashText = "7,0"
-                                    fiberText = "2,5"
+                                    moistureText = String.format(locale, "%.1f", 9.0)
+                                    ashText = String.format(locale, "%.1f", 7.0)
+                                    fiberText = String.format(locale, "%.1f", 2.5)
                                 }
                             },
-                            label = { Text(type, maxLines = 1) }
+                            label = { Text(label, maxLines = 1) }
                         )
                     }
                 }
@@ -172,12 +187,23 @@ internal fun AddCustomFoodDialog(
                 OutlinedTextField(
                     value = kcalText,
                     onValueChange = { kcalText = it },
-                    label = { Text("Energie (kcal pro 100 g)") },
-                    placeholder = { Text(if (foodType == "Nassfutter") "z. B. 105" else "z. B. 365") },
+                    label = { Text(if (isGerman) "Energie (kcal pro 100 g)" else "Energy (kcal per 100 g)") },
+                    placeholder = {
+                        Text(
+                            if (foodType == "Nassfutter") {
+                                if (isGerman) "z. B. 105" else "e.g. 105"
+                            } else {
+                                if (isGerman) "z. B. 365" else "e.g. 365"
+                            }
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     supportingText = {
-                        Text("Richtwert: Nassfutter ~80–120 kcal, Trockenfutter ~320–420 kcal")
+                        Text(
+                            if (isGerman) "Richtwert: Nassfutter ~80–120 kcal, Trockenfutter ~320–420 kcal"
+                            else "Typical: wet food ~80–120 kcal, dry food ~320–420 kcal"
+                        )
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -196,9 +222,10 @@ internal fun AddCustomFoodDialog(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (showAnalyticsEstimator) {
-                            "Analytik-Rechner ausblenden"
+                            if (isGerman) "Analytik-Rechner ausblenden" else "Hide guaranteed-analysis estimator"
                         } else {
-                            "Keine kcal auf Packung? Aus Rohprotein/Fett berechnen"
+                            if (isGerman) "Keine kcal auf Packung? Aus Rohprotein/Fett berechnen"
+                            else "No kcal on label? Estimate from protein/fat"
                         },
                         style = MaterialTheme.typography.labelMedium
                     )
@@ -215,7 +242,8 @@ internal fun AddCustomFoodDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "FEDIAF-Formel aus analytischen Bestandteilen (%)",
+                                text = if (isGerman) "FEDIAF-Formel aus analytischen Bestandteilen (%)"
+                                else "FEDIAF formula from analytical constituents (%)",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -227,7 +255,7 @@ internal fun AddCustomFoodDialog(
                                 OutlinedTextField(
                                     value = proteinText,
                                     onValueChange = { proteinText = it },
-                                    label = { Text("Rohprotein %") },
+                                    label = { Text(if (isGerman) "Rohprotein %" else "Crude protein %") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -235,7 +263,7 @@ internal fun AddCustomFoodDialog(
                                 OutlinedTextField(
                                     value = fatText,
                                     onValueChange = { fatText = it },
-                                    label = { Text("Rohfett %") },
+                                    label = { Text(if (isGerman) "Rohfett %" else "Crude fat %") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -248,7 +276,7 @@ internal fun AddCustomFoodDialog(
                                 OutlinedTextField(
                                     value = fiberText,
                                     onValueChange = { fiberText = it },
-                                    label = { Text("Rohfaser %") },
+                                    label = { Text(if (isGerman) "Rohfaser %" else "Crude fiber %") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -256,7 +284,7 @@ internal fun AddCustomFoodDialog(
                                 OutlinedTextField(
                                     value = ashText,
                                     onValueChange = { ashText = it },
-                                    label = { Text("Rohasche %") },
+                                    label = { Text(if (isGerman) "Rohasche %" else "Crude ash %") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -265,7 +293,12 @@ internal fun AddCustomFoodDialog(
                             OutlinedTextField(
                                 value = moistureText,
                                 onValueChange = { moistureText = it },
-                                label = { Text("Feuchtigkeit % (Trocken ~9 %, Nass ~79 %)") },
+                                label = {
+                                    Text(
+                                        if (isGerman) "Feuchtigkeit % (Trocken ~9 %, Nass ~79 %)"
+                                        else "Moisture % (Dry ~9%, Wet ~79%)"
+                                    )
+                                },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -288,13 +321,16 @@ internal fun AddCustomFoodDialog(
                                             ashPercent = ash,
                                             moisturePercent = moist
                                         )
-                                        kcalText = String.format(Locale.GERMANY, "%.0f", est)
+                                        kcalText = String.format(locale, "%.0f", est)
                                     }
                                 },
                                 enabled = p != null && f != null,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("kcal / 100 g berechnen & übernehmen")
+                                Text(
+                                    if (isGerman) "kcal / 100 g berechnen & übernehmen"
+                                    else "Calculate & apply kcal / 100 g"
+                                )
                             }
                         }
                     }
@@ -303,8 +339,8 @@ internal fun AddCustomFoodDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notiz (optional)") },
-                    placeholder = { Text("z. B. 400 g Dose, gut verträglich") },
+                    label = { Text(if (isGerman) "Notiz (optional)" else "Notes (optional)") },
+                    placeholder = { Text(if (isGerman) "z. B. 400 g Dose, gut verträglich" else "e.g. 400 g can, well tolerated") },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -319,12 +355,12 @@ internal fun AddCustomFoodDialog(
                 enabled = isValid,
                 modifier = Modifier.testTag("save_custom_food_button")
             ) {
-                Text("Speichern")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Abbrechen")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )

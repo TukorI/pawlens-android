@@ -110,11 +110,17 @@ class FeaturesEnhancementTest {
             )
         )
 
-        val summary = computeVaccinationTrafficLight(entries, nowMillis = now)
-        assertEquals(TrafficLightLevel.RED, summary.overallLevel)
-        assertEquals(TrafficLightLevel.GREEN, summary.rows.first { it.label == "Tollwut" }.level)
-        assertEquals(TrafficLightLevel.RED, summary.rows.first { it.label == "Leptospirose" }.level)
-        assertEquals(TrafficLightLevel.AMBER, summary.rows.first { it.label == "Wurmkur & Parasiten" }.level)
+        val summaryDe = computeVaccinationTrafficLight(entries, nowMillis = now, isGerman = true)
+        assertEquals(TrafficLightLevel.RED, summaryDe.overallLevel)
+        assertEquals(TrafficLightLevel.GREEN, summaryDe.rows.first { it.label == "Tollwut" }.level)
+        assertEquals(TrafficLightLevel.RED, summaryDe.rows.first { it.label == "Leptospirose" }.level)
+        assertEquals(TrafficLightLevel.AMBER, summaryDe.rows.first { it.label == "Wurmkur & Parasiten" }.level)
+
+        val summaryEn = computeVaccinationTrafficLight(entries, nowMillis = now, isGerman = false)
+        assertEquals(TrafficLightLevel.RED, summaryEn.overallLevel)
+        assertEquals(TrafficLightLevel.GREEN, summaryEn.rows.first { it.label == "Rabies" }.level)
+        assertEquals(TrafficLightLevel.RED, summaryEn.rows.first { it.label == "Leptospirosis" }.level)
+        assertEquals(TrafficLightLevel.AMBER, summaryEn.rows.first { it.label == "Deworming & Parasites" }.level)
     }
 
     @Test

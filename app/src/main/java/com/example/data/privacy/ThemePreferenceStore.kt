@@ -2,10 +2,12 @@ package com.example.data.privacy
 
 import android.content.Context
 
-enum class AppThemeMode(val storageKey: String, val labelGerman: String) {
-    SYSTEM("SYSTEM", "System"),
-    LIGHT("LIGHT", "Hell"),
-    DARK("DARK", "Dunkel");
+enum class AppThemeMode(val storageKey: String, val labelGerman: String, val labelEnglish: String) {
+    SYSTEM("SYSTEM", "System", "System"),
+    LIGHT("LIGHT", "Hell", "Light"),
+    DARK("DARK", "Dunkel", "Dark");
+
+    fun label(isGerman: Boolean): String = if (isGerman) labelGerman else labelEnglish
 
     companion object {
         fun fromKey(key: String?): AppThemeMode =

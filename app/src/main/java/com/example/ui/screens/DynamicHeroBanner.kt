@@ -54,6 +54,7 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.data.breed.BreedInfo
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.HeroBannerMode
 import com.example.data.privacy.HeroBannerStore
 import com.example.data.privacy.PetPhotoStore
@@ -101,6 +102,7 @@ internal fun DynamicHeroBanner(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val petPhotoStore = remember(context) { PetPhotoStore(context) }
     val heroBannerStore = remember(context) { HeroBannerStore(context) }
     var showPickerSheet by remember { mutableStateOf(false) }
@@ -140,7 +142,8 @@ internal fun DynamicHeroBanner(
         activePetPhotoFile,
         petPhotoVersion,
         customHeroFileState,
-        heroPhotoVersion
+        heroPhotoVersion,
+        isGerman
     ) {
         resolveHeroVisual(
             mode = mode,
@@ -151,7 +154,8 @@ internal fun DynamicHeroBanner(
             activePetPhotoFile = activePetPhotoFile,
             petPhotoVersion = petPhotoVersion,
             customHeroPhotoFile = customHeroFileState,
-            heroPhotoVersion = heroPhotoVersion
+            heroPhotoVersion = heroPhotoVersion,
+            isGerman = isGerman
         )
     }
 
@@ -172,7 +176,13 @@ internal fun DynamicHeroBanner(
                 if (success) {
                     onSelectMode(HeroBannerMode.DYNAMIC)
                 } else {
-                    onHeroError(errorMessage ?: "Das Tierfoto konnte nicht gespeichert werden.")
+                    onHeroError(
+                        errorMessage ?: if (isGerman) {
+                            "Das Tierfoto konnte nicht gespeichert werden."
+                        } else {
+                            "Could not save the pet photo."
+                        }
+                    )
                 }
             }
         }
@@ -351,7 +361,10 @@ internal fun DynamicHeroBanner(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 } catch (_: ActivityNotFoundException) {
-                    onHeroError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+                    onHeroError(
+                        if (isGerman) "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
+                        else "No photo picker is available on this device."
+                    )
                 }
             },
             onRemoveCustomHeroPhoto = onRemoveCustomHeroPhoto,
@@ -361,7 +374,10 @@ internal fun DynamicHeroBanner(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 } catch (_: ActivityNotFoundException) {
-                    onHeroError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+                    onHeroError(
+                        if (isGerman) "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
+                        else "No photo picker is available on this device."
+                    )
                 }
             }
         )
@@ -377,7 +393,8 @@ private fun resolveHeroVisual(
     activePetPhotoFile: File?,
     petPhotoVersion: Int,
     customHeroPhotoFile: File?,
-    heroPhotoVersion: Int
+    heroPhotoVersion: Int,
+    isGerman: Boolean
 ): ResolvedHeroVisual {
     return when (mode) {
         HeroBannerMode.CUSTOM_PHOTO -> {
@@ -385,8 +402,8 @@ private fun resolveHeroVisual(
                 ResolvedHeroVisual.LocalFile(
                     file = customHeroPhotoFile,
                     cacheKey = "hero_custom_$heroPhotoVersion",
-                    badgeLabel = "Eigenes Foto",
-                    contentDescription = "Eigenes PawLens Titelbild"
+                    badgeLabel = if (isGerman) "Eigenes Foto" else "Custom photo",
+                    contentDescription = if (isGerman) "Eigenes PawLens Titelbild" else "Custom PawLens header photo"
                 )
             } else {
                 resolveDynamicHeroVisual(
@@ -395,24 +412,37 @@ private fun resolveHeroVisual(
                     selectedBreed = selectedBreed,
                     hasExplicitSpeciesSelection = hasExplicitSpeciesSelection,
                     activePetPhotoFile = activePetPhotoFile,
-                    petPhotoVersion = petPhotoVersion
+                    petPhotoVersion = petPhotoVersion,
+                    isGerman = isGerman
                 )
             }
         }
         HeroBannerMode.DOG_AND_CAT -> ResolvedHeroVisual.BundledDrawable(
             resId = R.drawable.img_hero_dog_cat,
-            badgeLabel = "Hund & Katze",
-            contentDescription = "Hund und Katze ruhen friedlich nebeneinander"
+            badgeLabel = if (isGerman) "Hund & Katze" else "Dog & Cat",
+            contentDescription = if (isGerman) {
+                "Hund und Katze ruhen friedlich nebeneinander"
+            } else {
+                "Dog and cat resting peacefully side by side"
+            }
         )
         HeroBannerMode.DOG -> ResolvedHeroVisual.BundledDrawable(
             resId = R.drawable.img_hero_dog,
-            badgeLabel = "Hund",
-            contentDescription = "Entspannter Hund im warmen Sonnenlicht"
+            badgeLabel = if (isGerman) "Hund" else "Dog",
+            contentDescription = if (isGerman) {
+                "Entspannter Hund im warmen Sonnenlicht"
+            } else {
+                "Relaxed dog in warm sunlight"
+            }
         )
         HeroBannerMode.CAT -> ResolvedHeroVisual.BundledDrawable(
             resId = R.drawable.img_hero_cat,
-            badgeLabel = "Katze",
-            contentDescription = "Ruhige Katze am sonnigen Fensterplatz"
+            badgeLabel = if (isGerman) "Katze" else "Cat",
+            contentDescription = if (isGerman) {
+                "Ruhige Katze am sonnigen Fensterplatz"
+            } else {
+                "Calm cat resting by a sunny window"
+            }
         )
         HeroBannerMode.DYNAMIC -> resolveDynamicHeroVisual(
             species = species,
@@ -420,7 +450,8 @@ private fun resolveHeroVisual(
             selectedBreed = selectedBreed,
             hasExplicitSpeciesSelection = hasExplicitSpeciesSelection,
             activePetPhotoFile = activePetPhotoFile,
-            petPhotoVersion = petPhotoVersion
+            petPhotoVersion = petPhotoVersion,
+            isGerman = isGerman
         )
     }
 }
@@ -431,34 +462,47 @@ private fun resolveDynamicHeroVisual(
     selectedBreed: BreedInfo?,
     hasExplicitSpeciesSelection: Boolean,
     activePetPhotoFile: File?,
-    petPhotoVersion: Int
+    petPhotoVersion: Int,
+    isGerman: Boolean
 ): ResolvedHeroVisual {
     if (activePet != null && activePetPhotoFile != null) {
         return ResolvedHeroVisual.LocalFile(
             file = activePetPhotoFile,
             cacheKey = "hero_pet_${activePet.id}_$petPhotoVersion",
             badgeLabel = activePet.name,
-            contentDescription = "Tierfoto von ${activePet.name}"
+            contentDescription = if (isGerman) "Tierfoto von ${activePet.name}" else "Pet photo of ${activePet.name}"
         )
     }
     if (hasExplicitSpeciesSelection || activePet != null || selectedBreed != null) {
         return if (species == PetSpecies.DOG) {
             ResolvedHeroVisual.BundledDrawable(
                 resId = R.drawable.img_hero_dog,
-                badgeLabel = activePet?.name ?: "Hund",
-                contentDescription = "Entspannter Hund im warmen Sonnenlicht"
+                badgeLabel = activePet?.name ?: if (isGerman) "Hund" else "Dog",
+                contentDescription = if (isGerman) {
+                    "Entspannter Hund im warmen Sonnenlicht"
+                } else {
+                    "Relaxed dog in warm sunlight"
+                }
             )
         } else {
             ResolvedHeroVisual.BundledDrawable(
                 resId = R.drawable.img_hero_cat,
-                badgeLabel = activePet?.name ?: "Katze",
-                contentDescription = "Ruhige Katze am sonnigen Fensterplatz"
+                badgeLabel = activePet?.name ?: if (isGerman) "Katze" else "Cat",
+                contentDescription = if (isGerman) {
+                    "Ruhige Katze am sonnigen Fensterplatz"
+                } else {
+                    "Calm cat resting by a sunny window"
+                }
             )
         }
     }
     return ResolvedHeroVisual.BundledDrawable(
         resId = R.drawable.img_hero_dog_cat,
-        badgeLabel = "Hund & Katze",
-        contentDescription = "Hund und Katze ruhen friedlich nebeneinander"
+        badgeLabel = if (isGerman) "Hund & Katze" else "Dog & Cat",
+        contentDescription = if (isGerman) {
+            "Hund und Katze ruhen friedlich nebeneinander"
+        } else {
+            "Dog and cat resting peacefully side by side"
+        }
     )
 }

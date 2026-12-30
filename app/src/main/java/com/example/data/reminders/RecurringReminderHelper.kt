@@ -41,9 +41,20 @@ object RecurringReminderHelper {
         return targetCal.timeInMillis
     }
 
-    fun formatIntervalLabel(months: Int): String = when (months) {
-        1 -> "+1 Monat"
-        12 -> "+1 Jahr"
-        else -> "+$months Monate"
+    fun formatIntervalLabel(
+        months: Int,
+        isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
+    ): String = if (isGerman) {
+        when (months) {
+            1 -> "+1 Monat"
+            12 -> "+1 Jahr"
+            else -> "+$months Monate"
+        }
+    } else {
+        when (months) {
+            1 -> "+1 month"
+            12 -> "+1 year"
+            else -> "+$months months"
+        }
     }
 }

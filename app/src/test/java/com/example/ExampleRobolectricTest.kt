@@ -404,7 +404,9 @@ class ExampleRobolectricTest {
       vm.searchNearbyPlaces("10117")
       assertTrue(vm.nearbyPlaces.value.isEmpty())
       assertNotNull(vm.nearbyError.value)
-      assertTrue(vm.nearbyError.value!!.contains("Einstellungen"))
+      assertTrue(
+        vm.nearbyError.value!!.contains("Settings") || vm.nearbyError.value!!.contains("Einstellungen")
+      )
 
       // Regression checks: malformed HTML/JSON never throws, multi-number phone tags split cleanly
       assertNull(com.example.data.network.OpenStreetMapService.parseNominatimJson("<html>503</html>"))
@@ -667,7 +669,10 @@ class ExampleRobolectricTest {
     vm.searchOpenPetFoodFacts("Josera")
     assertEquals(false, vm.isOpffSearching.value)
     assertTrue(vm.opffResults.value.isEmpty())
-    assertTrue(vm.opffStatusMessage.value?.contains("Einstellungen") == true)
+    assertTrue(
+      vm.opffStatusMessage.value?.contains("Settings") == true ||
+        vm.opffStatusMessage.value?.contains("Einstellungen") == true
+    )
   }
 
   @Test
@@ -708,17 +713,33 @@ class ExampleRobolectricTest {
     // No filter, no profiles -> both species
     assertNull(vm.resolveEffectiveSpecies(emptyList()))
     assertEquals(
-      "dürfen Hunde Katzen Käse essen",
-      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Käse", null)
+      "Dürfen Hunde und Katzen Käse essen?",
+      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Käse", null, isGerman = true)
+    )
+    assertEquals(
+      "Can dogs and cats eat Cheese?",
+      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Cheese", null, isGerman = false)
     )
 
     // Dog-only profile -> DOG
     val dogsOnly = listOf(PetProfileEntity(name = "Bello", species = "DOG", weightKg = 14.0))
     assertEquals(com.example.model.PetSpecies.DOG, vm.resolveEffectiveSpecies(dogsOnly))
-    val dogUrl = com.example.data.network.OpenSearchService.buildDuckDuckGoPetSearchUrl("Käse", com.example.model.PetSpecies.DOG)
+    val dogUrl = com.example.data.network.OpenSearchService.buildDuckDuckGoPetSearchUrl(
+      "Käse",
+      com.example.model.PetSpecies.DOG,
+      isGerman = true
+    )
     assertNotNull(dogUrl)
     assertTrue(dogUrl!!.startsWith("https://duckduckgo.com/?q="))
     assertTrue(dogUrl.contains("Hunde"))
+
+    val dogUrlEn = com.example.data.network.OpenSearchService.buildDuckDuckGoPetSearchUrl(
+      "Cheese",
+      com.example.model.PetSpecies.DOG,
+      isGerman = false
+    )
+    assertNotNull(dogUrlEn)
+    assertTrue(dogUrlEn!!.contains("dogs"))
 
     // Mixed household -> null (both), unless explicit chip selected
     val mixed = listOf(
@@ -729,8 +750,12 @@ class ExampleRobolectricTest {
     vm.setSpeciesFilter(com.example.model.PetSpecies.CAT)
     assertEquals(com.example.model.PetSpecies.CAT, vm.resolveEffectiveSpecies(mixed))
     assertEquals(
-      "dürfen Katzen Käse essen",
-      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Käse", com.example.model.PetSpecies.CAT)
+      "Dürfen Katzen Käse essen?",
+      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Käse", com.example.model.PetSpecies.CAT, isGerman = true)
+    )
+    assertEquals(
+      "Can cats eat Cheese?",
+      com.example.data.network.OpenSearchService.buildDuckDuckGoFoodQuery("Cheese", com.example.model.PetSpecies.CAT, isGerman = false)
     )
   }
 
@@ -854,9 +879,13 @@ class ExampleRobolectricTest {
     val warmEval = com.example.data.network.WalkWeatherService.evaluateWalkSafety(temperatureC = 26.0)
     assertEquals(com.example.data.network.WalkSafetyLevel.CAUTION, warmEval.level)
 
-    val frostEval = com.example.data.network.WalkWeatherService.evaluateWalkSafety(temperatureC = 1.0)
-    assertEquals(com.example.data.network.WalkSafetyLevel.CAUTION, frostEval.level)
-    assertTrue(frostEval.warningsDe.any { it.contains("Streusalz", ignoreCase = true) })
+    val frostEvalDe = com.example.data.network.WalkWeatherService.evaluateWalkSafety(temperatureC = 1.0, isGerman = true)
+    assertEquals(com.example.data.network.WalkSafetyLevel.CAUTION, frostEvalDe.level)
+    assertTrue(frostEvalDe.warningsDe.any { it.contains("Streusalz", ignoreCase = true) })
+
+    val frostEvalEn = com.example.data.network.WalkWeatherService.evaluateWalkSafety(temperatureC = 1.0, isGerman = false)
+    assertEquals(com.example.data.network.WalkSafetyLevel.CAUTION, frostEvalEn.level)
+    assertTrue(frostEvalEn.warningsDe.any { it.contains("road salt", ignoreCase = true) })
 
     val deepFrostEval = com.example.data.network.WalkWeatherService.evaluateWalkSafety(temperatureC = -7.0)
     assertEquals(com.example.data.network.WalkSafetyLevel.DANGER, deepFrostEval.level)

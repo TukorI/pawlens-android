@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import com.example.R
 import com.example.data.breed.BreedDatabase
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.reminders.RecurringReminderHelper
 import com.example.model.PetSpecies
 import java.text.SimpleDateFormat
@@ -68,6 +70,9 @@ internal fun PetProfileEditorDialog(
     onDismiss: () -> Unit,
     onSave: (PetProfileEntity) -> Unit
 ) {
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val isEditing = initial != null
     val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
@@ -75,9 +80,9 @@ internal fun PetProfileEditorDialog(
     var breed by remember(initial) { mutableStateOf(initial?.breed.orEmpty()) }
     var breedDropdownExpanded by remember { mutableStateOf(false) }
     var birthYear by remember(initial) { mutableStateOf((initial?.birthYear ?: (currentYear - 2).coerceAtLeast(1990)).toString()) }
-    var weight by remember(initial) {
+    var weight by remember(initial, locale) {
         mutableStateOf(
-            if (initial != null) String.format(Locale.GERMANY, "%.1f", initial.weightKg) else "10,0"
+            String.format(locale, "%.1f", initial?.weightKg ?: 10.0)
         )
     }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
@@ -85,12 +90,17 @@ internal fun PetProfileEditorDialog(
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val petSpeciesEnum = if (species == "DOG") PetSpecies.DOG else PetSpecies.CAT
-    val breedSuggestions = remember(breed, petSpeciesEnum) {
+    val mixLabel = if (isGerman) "Mischling" else "Mixed breed"
+    val breedSuggestions = remember(breed, petSpeciesEnum, isGerman) {
         val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum)
             .map { it.nameGerman }
             .distinct()
-        val withMix = if (breed.isBlank() || "mischling".contains(breed.trim(), ignoreCase = true)) {
-            listOf("Mischling") + matches
+        val withMix = if (
+            breed.isBlank() ||
+            "mischling".contains(breed.trim(), ignoreCase = true) ||
+            "mixed breed".contains(breed.trim(), ignoreCase = true)
+        ) {
+            listOf(mixLabel) + matches
         } else {
             matches
         }
@@ -101,7 +111,11 @@ internal fun PetProfileEditorDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (isEditing) "Tierprofil bearbeiten" else "Neues Haustier anlegen",
+                if (isEditing) {
+                    if (isGerman) "Tierprofil bearbeiten" else "Edit pet profile"
+                } else {
+                    if (isGerman) "Neues Haustier anlegen" else "Add new pet"
+                },
                 fontWeight = FontWeight.Bold
             )
         },
@@ -116,7 +130,7 @@ internal fun PetProfileEditorDialog(
                         name = it
                         validationError = null
                     },
-                    label = { Text("Name des Tieres*") },
+                    label = { Text(if (isGerman) "Name des Tieres*" else "Pet name*") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -145,8 +159,8 @@ internal fun PetProfileEditorDialog(
                             breed = it
                             breedDropdownExpanded = true
                         },
-                        label = { Text("Rasse") },
-                        placeholder = { Text("Tippen für Vorschläge …") },
+                        label = { Text(if (isGerman) "Rasse" else "Breed") },
+                        placeholder = { Text(if (isGerman) "Tippen für Vorschläge …" else "Type for suggestions…") },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(
                                 expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty()
@@ -215,7 +229,7 @@ internal fun PetProfileEditorDialog(
                             weight = it
                             validationError = null
                         },
-                        label = { Text("Gewicht (kg)") },
+                        label = { Text(if (isGerman) "Gewicht (kg)" else "Weight (kg)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
@@ -225,13 +239,13 @@ internal fun PetProfileEditorDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Besonderheiten / Notizen") },
+                    label = { Text(if (isGerman) "Besonderheiten / Notizen" else "Notes / Special details") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = chipNumber,
                     onValueChange = { chipNumber = it },
-                    label = { Text("Chipnummer") },
+                    label = { Text(stringResource(R.string.profile_chip_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -253,13 +267,25 @@ internal fun PetProfileEditorDialog(
                     val parsedWeight = weight.trim().replace(',', '.').toDoubleOrNull()
                     when {
                         trimmedName.isEmpty() -> {
-                            validationError = "Bitte einen Namen für das Tier eingeben."
+                            validationError = if (isGerman) {
+                                "Bitte einen Namen für das Tier eingeben."
+                            } else {
+                                "Please enter a name for your pet."
+                            }
                         }
                         parsedYear == null || parsedYear !in 1990..currentYear -> {
-                            validationError = "Bitte ein gültiges Geburtsjahr (1990–$currentYear) eingeben."
+                            validationError = if (isGerman) {
+                                "Bitte ein gültiges Geburtsjahr (1990–$currentYear) eingeben."
+                            } else {
+                                "Please enter a valid birth year (1990–$currentYear)."
+                            }
                         }
                         parsedWeight == null || !parsedWeight.isFinite() || parsedWeight !in 0.1..150.0 -> {
-                            validationError = "Bitte ein gültiges Gewicht zwischen 0,1 und 150 kg eingeben."
+                            validationError = if (isGerman) {
+                                "Bitte ein gültiges Gewicht zwischen 0,1 und 150 kg eingeben."
+                            } else {
+                                "Please enter a valid weight between 0.1 and 150 kg."
+                            }
                         }
                         else -> {
                             onSave(
@@ -298,13 +324,18 @@ internal fun HealthEntryEditorDialog(
     onDismiss: () -> Unit,
     onSave: (HealthEntryEntity) -> Unit
 ) {
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val isEditing = initial != null
-    val displayDateFmt = remember { SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY) }
+    val displayDateFmt = remember(isGerman, locale) {
+        SimpleDateFormat(if (isGerman) "dd. MMMM yyyy" else "MMM d, yyyy", locale)
+    }
     var category by remember(initial) { mutableStateOf(initial?.category ?: "IMPFUNG") }
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
-    var weightVal by remember(initial) {
+    var weightVal by remember(initial, locale) {
         mutableStateOf(
-            initial?.weightValue?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty()
+            initial?.weightValue?.let { String.format(locale, "%.1f", it) }.orEmpty()
         )
     }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
@@ -316,7 +347,11 @@ internal fun HealthEntryEditorDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (isEditing) "Eintrag bearbeiten" else "Eintrag für $petName",
+                if (isEditing) {
+                    if (isGerman) "Eintrag bearbeiten" else "Edit entry"
+                } else {
+                    if (isGerman) "Eintrag für $petName" else "Entry for $petName"
+                },
                 fontWeight = FontWeight.Bold
             )
         },
@@ -328,10 +363,10 @@ internal fun HealthEntryEditorDialog(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(
                         listOf(
-                            "IMPFUNG" to "Impfung",
-                            "GEWICHT" to "Gewicht",
-                            "TIERARZT" to "Tierarzt",
-                            "WURMKUR" to "Wurmkur"
+                            "IMPFUNG" to if (isGerman) "Impfung" else "Vaccination",
+                            "GEWICHT" to if (isGerman) "Gewicht" else "Weight",
+                            "TIERARZT" to if (isGerman) "Tierarzt" else "Vet visit",
+                            "WURMKUR" to if (isGerman) "Wurmkur" else "Deworming"
                         )
                     ) { (key, label) ->
                         FilterChip(
@@ -351,7 +386,7 @@ internal fun HealthEntryEditorDialog(
                         title = it
                         entryError = null
                     },
-                    label = { Text("Titel (z. B. Tollwut-Impfung)") },
+                    label = { Text(if (isGerman) "Titel (z. B. Tollwut-Impfung)" else "Title (e.g. Rabies vaccine)") },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -362,7 +397,7 @@ internal fun HealthEntryEditorDialog(
                             weightVal = it
                             entryError = null
                         },
-                        label = { Text("Gewicht in kg") },
+                        label = { Text(if (isGerman) "Gewicht in kg" else "Weight in kg") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
@@ -372,7 +407,7 @@ internal fun HealthEntryEditorDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notizen / Befund") },
+                    label = { Text(if (isGerman) "Notizen / Befund" else "Notes / Findings") },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -402,13 +437,13 @@ internal fun HealthEntryEditorDialog(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Erinnerung / Nächster Termin",
+                                    text = if (isGerman) "Erinnerung / Nächster Termin" else "Reminder / Next due date",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     text = selectedDueDateMillis?.let { displayDateFmt.format(Date(it)) }
-                                        ?: "Datum per Kalender wählen",
+                                        ?: if (isGerman) "Datum per Kalender wählen" else "Pick date from calendar",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (selectedDueDateMillis != null) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (selectedDueDateMillis != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
@@ -422,7 +457,7 @@ internal fun HealthEntryEditorDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Termin entfernen"
+                                    contentDescription = if (isGerman) "Termin entfernen" else "Clear due date"
                                 )
                             }
                         }
@@ -444,7 +479,7 @@ internal fun HealthEntryEditorDialog(
                                     intervalMonths = months
                                 )
                             },
-                            label = { Text(RecurringReminderHelper.formatIntervalLabel(months), maxLines = 1) },
+                            label = { Text(RecurringReminderHelper.formatIntervalLabel(months, isGerman), maxLines = 1) },
                             modifier = Modifier.testTag("quick_interval_${months}m_chip")
                         )
                     }
@@ -464,7 +499,7 @@ internal fun HealthEntryEditorDialog(
                 onClick = {
                     val trimmedTitle = title.trim()
                     if (trimmedTitle.isEmpty() && category != "GEWICHT") {
-                        entryError = "Bitte einen Titel eingeben."
+                        entryError = if (isGerman) "Bitte einen Titel eingeben." else "Please enter a title."
                         return@Button
                     }
                     val weightInput = weightVal.trim().replace(',', '.')
@@ -472,16 +507,21 @@ internal fun HealthEntryEditorDialog(
                         weightInput.toDoubleOrNull()
                     } else null
                     if (category == "GEWICHT" && (parsedWeight == null || !parsedWeight.isFinite() || parsedWeight !in 0.1..150.0)) {
-                        entryError = "Bitte ein gültiges Gewicht zwischen 0,1 und 150 kg eingeben."
+                        entryError = if (isGerman) {
+                            "Bitte ein gültiges Gewicht zwischen 0,1 und 150 kg eingeben."
+                        } else {
+                            "Please enter a valid weight between 0.1 and 150 kg."
+                        }
                         return@Button
                     }
+                    val defaultWeightTitle = if (isGerman) "Gewichtsmessung" else "Weight check"
                     onSave(
                         HealthEntryEntity(
                             id = initial?.id ?: 0L,
                             petId = initial?.petId ?: petId,
                             timestamp = initial?.timestamp ?: System.currentTimeMillis(),
                             category = category,
-                            title = if (trimmedTitle.isEmpty() && category == "GEWICHT") "Gewichtsmessung" else trimmedTitle,
+                            title = if (trimmedTitle.isEmpty() && category == "GEWICHT") defaultWeightTitle else trimmedTitle,
                             weightValue = parsedWeight,
                             notes = notes.trim(),
                             nextDueDate = selectedDueDateMillis

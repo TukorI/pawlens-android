@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +60,7 @@ import com.example.data.food.BrandFoodItem
 import com.example.data.food.PetFoodCatalog
 import com.example.data.local.CustomFoodEntity
 import com.example.data.network.OpenPetFoodProduct
+import com.example.data.privacy.AppLanguageStore
 import com.example.model.PetSpecies
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
@@ -72,6 +74,10 @@ internal fun FoodCalculatorSection(
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
+
     val calcSpecies by viewModel.calcSpecies.collectAsStateWithLifecycle()
     val calcWeightKg by viewModel.calcWeightKg.collectAsStateWithLifecycle()
     val calcActivityFactor by viewModel.calcActivityFactor.collectAsStateWithLifecycle()
@@ -105,7 +111,7 @@ internal fun FoodCalculatorSection(
         // 1. FEDIAF Parameter Card
         PawHairlineCard(cornerRadius = 16.dp) {
             Column(modifier = Modifier.padding(18.dp)) {
-                PawEyebrow(text = "FEDIAF-BEDARFSRECHNER")
+                PawEyebrow(text = if (isGerman) "FEDIAF-BEDARFSRECHNER" else "FEDIAF NUTRITION CALCULATOR")
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.food_calc_title),
@@ -122,7 +128,7 @@ internal fun FoodCalculatorSection(
                 if (petProfiles.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Aus Tierpass übernehmen",
+                        text = if (isGerman) "Aus Tierpass übernehmen" else "Apply from pet passport",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
@@ -145,7 +151,7 @@ internal fun FoodCalculatorSection(
                                 },
                                 label = {
                                     Text(
-                                        text = "${pet.name} (${String.format(Locale.GERMANY, "%.1f", pet.weightKg)} kg)",
+                                        text = "${pet.name} (${String.format(locale, "%.1f", pet.weightKg)} kg)",
                                         maxLines = 1
                                     )
                                 }
@@ -187,7 +193,7 @@ internal fun FoodCalculatorSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${String.format(Locale.GERMANY, "%.1f", calcWeightKg)} kg",
+                        text = "${String.format(locale, "%.1f", calcWeightKg)} kg",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -216,7 +222,12 @@ internal fun FoodCalculatorSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("Wachstum" to 1.2, "Erwachsen" to 1.0, "Senior" to 0.9).forEach { (label, factor) ->
+                    val stages = if (isGerman) {
+                        listOf("Wachstum" to 1.2, "Erwachsen" to 1.0, "Senior" to 0.9)
+                    } else {
+                        listOf("Growth" to 1.2, "Adult" to 1.0, "Senior" to 0.9)
+                    }
+                    stages.forEach { (label, factor) ->
                         FilterChip(
                             selected = kotlin.math.abs(lifeStageFactor - factor) < 0.05,
                             onClick = { viewModel.setLifeStageFactor(factor) },
@@ -235,17 +246,33 @@ internal fun FoodCalculatorSection(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 val activities = if (calcSpecies == PetSpecies.DOG) {
-                    listOf(
-                        "Kastriert / Senior (Faktor 1,2)" to 1.2,
-                        "Normal aktiv (Faktor 1,6)" to 1.6,
-                        "Sport- / Arbeitshund (Faktor 2,0)" to 2.0
-                    )
+                    if (isGerman) {
+                        listOf(
+                            "Kastriert / Senior (Faktor 1,2)" to 1.2,
+                            "Normal aktiv (Faktor 1,6)" to 1.6,
+                            "Sport- / Arbeitshund (Faktor 2,0)" to 2.0
+                        )
+                    } else {
+                        listOf(
+                            "Neutered / Senior (factor 1.2)" to 1.2,
+                            "Normal activity (factor 1.6)" to 1.6,
+                            "Active / Working dog (factor 2.0)" to 2.0
+                        )
+                    }
                 } else {
-                    listOf(
-                        "Wohnungskatze kastriert (1,2)" to 1.2,
-                        "Freigänger aktiv (1,4)" to 1.4,
-                        "Seniorkatze ruhig (1,1)" to 1.1
-                    )
+                    if (isGerman) {
+                        listOf(
+                            "Wohnungskatze kastriert (1,2)" to 1.2,
+                            "Freigänger aktiv (1,4)" to 1.4,
+                            "Seniorkatze ruhig (1,1)" to 1.1
+                        )
+                    } else {
+                        listOf(
+                            "Indoor cat neutered (1.2)" to 1.2,
+                            "Active outdoor cat (1.4)" to 1.4,
+                            "Calm senior cat (1.1)" to 1.1
+                        )
+                    }
                 }
 
                 activities.forEach { (label, factor) ->
@@ -273,7 +300,7 @@ internal fun FoodCalculatorSection(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Mahlzeiten pro Tag",
+                    text = if (isGerman) "Mahlzeiten pro Tag" else "Meals per day",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -283,7 +310,7 @@ internal fun FoodCalculatorSection(
                         FilterChip(
                             selected = mealsPerDay == count,
                             onClick = { viewModel.setMealsPerDay(count) },
-                            label = { Text("${count}x täglich", maxLines = 1) }
+                            label = { Text(if (isGerman) "${count}x täglich" else "${count}x / day", maxLines = 1) }
                         )
                     }
                 }
@@ -298,7 +325,7 @@ internal fun FoodCalculatorSection(
             cornerRadius = 16.dp
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                PawEyebrow(text = "ENERGIEBEDARF")
+                PawEyebrow(text = if (isGerman) "ENERGIEBEDARF" else "DAILY ENERGY")
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.food_calc_result_title),
@@ -307,13 +334,13 @@ internal fun FoodCalculatorSection(
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    text = "${result.totalDailyKcal} kcal / Tag",
+                    text = if (isGerman) "${result.totalDailyKcal} kcal / Tag" else "${result.totalDailyKcal} kcal / day",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Ruhebedarf (RER): ${result.rerKcal} kcal",
+                    text = if (isGerman) "Ruhebedarf (RER): ${result.rerKcal} kcal" else "Resting energy (RER): ${result.rerKcal} kcal",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -339,7 +366,11 @@ internal fun FoodCalculatorSection(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     PawEyebrow(
-                                        text = "GEWÄHLTES FUTTER • ${food.foodType.uppercase()}",
+                                        text = if (isGerman) {
+                                            "GEWÄHLTES FUTTER • ${food.foodType.uppercase(locale)}"
+                                        } else {
+                                            "SELECTED FOOD • ${localizedFoodType(food.foodType, false).uppercase(locale)}"
+                                        },
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
@@ -353,7 +384,7 @@ internal fun FoodCalculatorSection(
                                 IconButton(onClick = { viewModel.clearSelectedFood() }) {
                                     Icon(
                                         imageVector = Icons.Default.Clear,
-                                        contentDescription = "Futterauswahl entfernen",
+                                        contentDescription = stringResource(R.string.action_clear),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -367,12 +398,12 @@ internal fun FoodCalculatorSection(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Tagesportion",
+                                        text = if (isGerman) "Tagesportion" else "Daily portion",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = "~$dailyGrams g / Tag",
+                                        text = if (isGerman) "~$dailyGrams g / Tag" else "~$dailyGrams g / day",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.primary
@@ -386,7 +417,7 @@ internal fun FoodCalculatorSection(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Pro Mahlzeit (${mealsPerDay}x)",
+                                        text = if (isGerman) "Pro Mahlzeit (${mealsPerDay}x)" else "Per meal (${mealsPerDay}x)",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -400,7 +431,7 @@ internal fun FoodCalculatorSection(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Basis: ${String.format(Locale.GERMANY, "%.0f", food.kcalPer100g)} kcal / 100 g (${food.sourceLabel})",
+                                text = "${if (isGerman) "Basis" else "Basis"}: ${String.format(locale, "%.0f", food.kcalPer100g)} kcal / 100 g (${food.sourceLabel})",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -482,9 +513,9 @@ internal fun FoodCalculatorSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        PawEyebrow(text = "EIGENE FUTTERMITTEL")
+                        PawEyebrow(text = if (isGerman) "EIGENE FUTTERMITTEL" else "CUSTOM FOODS")
                         Text(
-                            text = "Mein Futter (${customFoods.size})",
+                            text = if (isGerman) "Mein Futter (${customFoods.size})" else "My foods (${customFoods.size})",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -500,13 +531,17 @@ internal fun FoodCalculatorSection(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Anlegen")
+                        Text(stringResource(R.string.action_add))
                     }
                 }
 
                 if (customFoods.isEmpty()) {
                     Text(
-                        text = "Lege das genaue Futter deines Tieres an (inkl. kcal/100 g oder berechnet aus Rohprotein & Rohfett) – oder wähle unten direkt eine Marke aus dem Katalog.",
+                        text = if (isGerman) {
+                            "Lege das genaue Futter deines Tieres an (inkl. kcal/100 g oder berechnet aus Rohprotein & Rohfett) – oder wähle unten direkt eine Marke aus dem Katalog."
+                        } else {
+                            "Add your pet's exact food (with kcal/100 g or estimated from crude protein & fat) — or pick a brand from the catalog below."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -514,6 +549,8 @@ internal fun FoodCalculatorSection(
                     customFoods.forEach { customFood ->
                         CustomFoodRow(
                             food = customFood,
+                            isGerman = isGerman,
+                            locale = locale,
                             dailyKcal = result.totalDailyKcal,
                             mealsPerDay = mealsPerDay,
                             isSelected = selectedFood?.id == "custom_${customFood.id}",
@@ -531,14 +568,18 @@ internal fun FoodCalculatorSection(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                PawEyebrow(text = "MARKENKATALOG & OPEN PET FOOD FACTS")
+                PawEyebrow(text = if (isGerman) "MARKENKATALOG & OPEN PET FOOD FACTS" else "BRAND CATALOG & OPEN PET FOOD FACTS")
                 Text(
-                    text = "Futtermarke auswählen oder suchen",
+                    text = if (isGerman) "Futtermarke auswählen oder suchen" else "Pick or search a food brand",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Wähle eine Marke aus dem Offline-Katalog oder suche zusätzlich in der freien Open-Pet-Food-Facts-Datenbank nach Namen oder EAN-Barcode.",
+                    text = if (isGerman) {
+                        "Wähle eine Marke aus dem Offline-Katalog oder suche zusätzlich in der freien Open-Pet-Food-Facts-Datenbank nach Namen oder EAN-Barcode."
+                    } else {
+                        "Select a brand from the offline catalog or search the open Open Pet Food Facts database by name or EAN/UPC barcode."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -575,7 +616,12 @@ internal fun FoodCalculatorSection(
                             }
                         }
                     },
-                    placeholder = { Text("Marke, Sorte oder Barcode (z. B. Josera, Carny)") },
+                    placeholder = {
+                        Text(
+                            if (isGerman) "Marke, Sorte oder Barcode (z. B. Josera, Carny)"
+                            else "Brand, variety, or barcode (e.g. Josera, Carny)"
+                        )
+                    },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
                 )
@@ -592,7 +638,12 @@ internal fun FoodCalculatorSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf(null to "Alle", "Trockenfutter" to "Trocken", "Nassfutter" to "Nass", "Halbfeucht" to "Halbfeucht").forEach { (type, label) ->
+                    val typeChips = if (isGerman) {
+                        listOf(null to "Alle", "Trockenfutter" to "Trocken", "Nassfutter" to "Nass", "Halbfeucht" to "Halbfeucht")
+                    } else {
+                        listOf(null to "All", "Trockenfutter" to "Dry", "Nassfutter" to "Wet", "Halbfeucht" to "Semi-moist")
+                    }
+                    typeChips.forEach { (type, label) ->
                         FilterChip(
                             selected = brandTypeFilter == type,
                             onClick = { viewModel.setBrandTypeFilter(type) },
@@ -614,11 +665,14 @@ internal fun FoodCalculatorSection(
                             if (isOpffSearching) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Suche in Open Pet Food Facts…")
+                                Text(if (isGerman) "Suche in Open Pet Food Facts…" else "Searching Open Pet Food Facts…")
                             } else {
                                 Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Online bei Open Pet Food Facts nach „${brandSearchQuery.trim()}“ suchen")
+                                Text(
+                                    if (isGerman) "Online bei Open Pet Food Facts nach „${brandSearchQuery.trim()}“ suchen"
+                                    else "Search Open Pet Food Facts for “${brandSearchQuery.trim()}”"
+                                )
                             }
                         }
                     } else {
@@ -630,7 +684,10 @@ internal fun FoodCalculatorSection(
                         ) {
                             Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Online-Suche (Open Pet Food Facts) in Einstellungen aktivieren")
+                            Text(
+                                if (isGerman) "Online-Suche (Open Pet Food Facts) in den Einstellungen aktivieren"
+                                else "Enable online search (Open Pet Food Facts) in Settings"
+                            )
                         }
                     }
                 }
@@ -659,7 +716,7 @@ internal fun FoodCalculatorSection(
                                     color = MaterialTheme.colorScheme.secondary
                                 )
                                 TextButton(onClick = { viewModel.clearOpffResults() }) {
-                                    Text("Schließen")
+                                    Text(stringResource(R.string.action_clear))
                                 }
                             }
                             opffStatusMessage?.let { msg ->
@@ -672,6 +729,8 @@ internal fun FoodCalculatorSection(
                             opffResults.take(6).forEach { product ->
                                 OpenPetFoodResultRow(
                                     product = product,
+                                    isGerman = isGerman,
+                                    locale = locale,
                                     dailyKcal = result.totalDailyKcal,
                                     onAdopt = {
                                         dialogDraft = CustomFoodDraft(
@@ -682,8 +741,13 @@ internal fun FoodCalculatorSection(
                                             proteinPercent = product.proteinPercent,
                                             fatPercent = product.fatPercent,
                                             notes = listOfNotNull(
-                                                product.quantity?.let { "Packung: $it" },
-                                                if (product.kcalEstimated) "kcal geschätzt aus Protein/Fett – bitte Packung prüfen" else null,
+                                                product.quantity?.let {
+                                                    if (isGerman) "Packung: $it" else "Pack: $it"
+                                                },
+                                                if (product.kcalEstimated) {
+                                                    if (isGerman) "kcal geschätzt aus Protein/Fett – bitte Packung prüfen"
+                                                    else "kcal estimated from protein/fat – please verify label"
+                                                } else null,
                                                 if (product.code.isNotBlank()) "EAN: ${product.code}" else null
                                             ).joinToString(" • ")
                                         )
@@ -698,9 +762,9 @@ internal fun FoodCalculatorSection(
 
                 Text(
                     text = if (calcSpecies == PetSpecies.DOG) {
-                        "Beliebte Hundemarken (${filteredBrands.size})"
+                        if (isGerman) "Beliebte Hundemarken (${filteredBrands.size})" else "Popular dog brands (${filteredBrands.size})"
                     } else {
-                        "Beliebte Katzenmarken (${filteredBrands.size})"
+                        if (isGerman) "Beliebte Katzenmarken (${filteredBrands.size})" else "Popular cat brands (${filteredBrands.size})"
                     },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
@@ -708,7 +772,11 @@ internal fun FoodCalculatorSection(
 
                 if (filteredBrands.isEmpty()) {
                     Text(
-                        text = "Kein Katalogeintrag für „$brandSearchQuery“ gefunden. Nutze oben die Open-Pet-Food-Facts-Suche oder lege das Futter direkt selbst an.",
+                        text = if (isGerman) {
+                            "Kein Katalogeintrag für „$brandSearchQuery“ gefunden. Nutze oben die Open-Pet-Food-Facts-Suche oder lege das Futter direkt selbst an."
+                        } else {
+                            "No catalog entry found for “$brandSearchQuery”. Use Open Pet Food Facts search above or add your own custom food."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -716,6 +784,8 @@ internal fun FoodCalculatorSection(
                     filteredBrands.forEach { item ->
                         BrandFoodRow(
                             item = item,
+                            isGerman = isGerman,
+                            locale = locale,
                             dailyKcal = result.totalDailyKcal,
                             isSelected = selectedFood?.id == "brand_${item.id}",
                             onSelect = { viewModel.selectBrandFood(item) },
@@ -733,7 +803,11 @@ internal fun FoodCalculatorSection(
                 }
 
                 Text(
-                    text = "Hinweis: Katalogwerte sind typische Richtwerte laut Herstellerdeklaration. Rezepturen können sich ändern – bei Abweichungen einfach als eigenes Futter mit dem exakten Packungswert speichern.",
+                    text = if (isGerman) {
+                        "Hinweis: Katalogwerte sind typische Richtwerte laut Herstellerdeklaration. Rezepturen können sich ändern – bei Abweichungen einfach als eigenes Futter mit dem exakten Packungswert speichern."
+                    } else {
+                        "Note: Catalog values are typical manufacturer declarations. Formulas may change — save as a custom food with the exact label value if needed."
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -770,9 +844,22 @@ internal fun FoodCalculatorSection(
     }
 }
 
+private fun localizedFoodType(foodType: String, isGerman: Boolean): String = if (isGerman) {
+    foodType
+} else {
+    when (foodType) {
+        "Trockenfutter" -> "Dry food"
+        "Nassfutter" -> "Wet food"
+        "Halbfeucht" -> "Semi-moist"
+        else -> foodType
+    }
+}
+
 @Composable
 private fun CustomFoodRow(
     food: CustomFoodEntity,
+    isGerman: Boolean,
+    locale: Locale,
     dailyKcal: Int,
     mealsPerDay: Int,
     isSelected: Boolean,
@@ -818,17 +905,17 @@ private fun CustomFoodRow(
                     )
                 }
                 val speciesLabel = when (food.species) {
-                    "DOG" -> "Hund"
-                    "CAT" -> "Katze"
-                    else -> "Hund & Katze"
+                    "DOG" -> stringResource(R.string.species_dog_chip)
+                    "CAT" -> stringResource(R.string.species_cat_chip)
+                    else -> if (isGerman) "Hund & Katze" else "Dog & Cat"
                 }
                 Text(
-                    text = "$speciesLabel • ${food.foodType} • ${String.format(Locale.GERMANY, "%.0f", food.kcalPer100g)} kcal/100 g",
+                    text = "$speciesLabel • ${localizedFoodType(food.foodType, isGerman)} • ${String.format(locale, "%.0f", food.kcalPer100g)} kcal/100 g",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "~$dailyGrams g/Tag (~$perMeal g pro Mahlzeit)",
+                    text = if (isGerman) "~$dailyGrams g/Tag (~$perMeal g pro Mahlzeit)" else "~$dailyGrams g/day (~$perMeal g per meal)",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
@@ -846,7 +933,7 @@ private fun CustomFoodRow(
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "Futter löschen",
+                    contentDescription = stringResource(R.string.action_delete),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp)
                 )
@@ -858,6 +945,8 @@ private fun CustomFoodRow(
 @Composable
 private fun BrandFoodRow(
     item: BrandFoodItem,
+    isGerman: Boolean,
+    locale: Locale,
     dailyKcal: Int,
     isSelected: Boolean,
     onSelect: () -> Unit,
@@ -890,10 +979,14 @@ private fun BrandFoodRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 val macros = buildList {
-                    add(item.foodType)
-                    add("${String.format(Locale.GERMANY, "%.0f", item.kcalPer100g)} kcal/100 g")
-                    item.proteinPercent?.let { add("Prot ${String.format(Locale.GERMANY, "%.0f", it)} %") }
-                    item.fatPercent?.let { add("Fett ${String.format(Locale.GERMANY, "%.0f", it)} %") }
+                    add(localizedFoodType(item.foodType, isGerman))
+                    add("${String.format(locale, "%.0f", item.kcalPer100g)} kcal/100 g")
+                    item.proteinPercent?.let {
+                        add("${if (isGerman) "Prot" else "Protein"} ${String.format(locale, "%.0f", it)}%")
+                    }
+                    item.fatPercent?.let {
+                        add("${if (isGerman) "Fett" else "Fat"} ${String.format(locale, "%.0f", it)}%")
+                    }
                 }.joinToString(" • ")
                 Text(
                     text = macros,
@@ -901,7 +994,7 @@ private fun BrandFoodRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Ration: ~$dailyGrams g / Tag",
+                    text = if (isGerman) "Ration: ~$dailyGrams g / Tag" else "Ration: ~$dailyGrams g / day",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
@@ -910,7 +1003,7 @@ private fun BrandFoodRow(
             IconButton(onClick = onSaveAsCustom) {
                 Icon(
                     imageVector = Icons.Default.BookmarkAdd,
-                    contentDescription = "Zu meinem Futter speichern",
+                    contentDescription = if (isGerman) "Zu meinem Futter speichern" else "Save to my foods",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -922,6 +1015,8 @@ private fun BrandFoodRow(
 @Composable
 private fun OpenPetFoodResultRow(
     product: OpenPetFoodProduct,
+    isGerman: Boolean,
+    locale: Locale,
     dailyKcal: Int,
     onAdopt: () -> Unit
 ) {
@@ -947,10 +1042,17 @@ private fun OpenPetFoodResultRow(
                 val infoLine = when {
                     product.kcalPer100g != null -> {
                         val grams = PetFoodCatalog.calculateDailyGrams(dailyKcal, product.kcalPer100g)
-                        val suffix = if (product.kcalEstimated) " (geschätzt)" else ""
-                        "${String.format(Locale.GERMANY, "%.0f", product.kcalPer100g)} kcal/100 g$suffix • ~$grams g/Tag"
+                        val suffix = if (product.kcalEstimated) {
+                            if (isGerman) " (geschätzt)" else " (est.)"
+                        } else ""
+                        val perDay = if (isGerman) "g/Tag" else "g/day"
+                        "${String.format(locale, "%.0f", product.kcalPer100g)} kcal/100 g$suffix • ~$grams $perDay"
                     }
-                    else -> "Keine kcal in Open Pet Food Facts hinterlegt – beim Übernehmen eintragbar"
+                    else -> if (isGerman) {
+                        "Keine kcal in Open Pet Food Facts hinterlegt – beim Übernehmen eintragbar"
+                    } else {
+                        "No kcal listed on Open Pet Food Facts – enter manually after applying"
+                    }
                 }
                 Text(
                     text = infoLine,
@@ -959,7 +1061,7 @@ private fun OpenPetFoodResultRow(
                 )
             }
             OutlinedButton(onClick = onAdopt) {
-                Text("Übernehmen", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.action_apply), style = MaterialTheme.typography.labelSmall)
             }
         }
     }

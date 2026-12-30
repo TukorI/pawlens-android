@@ -37,12 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.BehaviorScanEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawSpeciesTag
@@ -55,13 +57,18 @@ internal fun ScanHistorySheetContent(
     scanHistory: List<BehaviorScanEntity>,
     onDeleteScan: (BehaviorScanEntity) -> Unit
 ) {
-    val dateFmt = remember { SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.GERMANY) }
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val locale = remember(context) { AppLanguageStore.resolveLocale(context) }
+    val dateFmt = remember(isGerman, locale) {
+        SimpleDateFormat(if (isGerman) "dd.MM.yyyy, HH:mm" else "MMM d, yyyy, HH:mm", locale)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        PawEyebrow(text = "VERLAUF")
+        PawEyebrow(text = if (isGerman) "VERLAUF" else "HISTORY")
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = stringResource(R.string.scanner_history_title),
@@ -69,7 +76,11 @@ internal fun ScanHistorySheetContent(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "${scanHistory.size} gespeicherte Einträge auf diesem Gerät",
+            text = if (isGerman) {
+                "${scanHistory.size} gespeicherte Einträge auf diesem Gerät"
+            } else {
+                "${scanHistory.size} saved entries on this device"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -209,7 +220,7 @@ internal fun PostureChecklistRow(
             Spacer(modifier = Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = if (expanded) "Einklappen" else "Auswählen",
+                contentDescription = stringResource(if (expanded) R.string.action_collapse else R.string.action_expand),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .size(22.dp)

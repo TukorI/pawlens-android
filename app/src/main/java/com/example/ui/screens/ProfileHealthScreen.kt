@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PetPhotoStore
 import com.example.data.reminders.RecurringReminderHelper
 import com.example.ui.components.PawEyebrow
@@ -70,7 +71,6 @@ import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
 import com.example.ui.viewmodel.PetProfileViewModel
 import java.text.SimpleDateFormat
-import java.util.Locale
 
 @Composable
 fun ProfileHealthScreen(
@@ -81,6 +81,8 @@ fun ProfileHealthScreen(
     onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val petPhotoStore = remember(context) { PetPhotoStore(context) }
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val selectedPet by viewModel.selectedPet.collectAsStateWithLifecycle()
@@ -115,7 +117,9 @@ fun ProfileHealthScreen(
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
     var showEmergencySheet by remember { mutableStateOf(false) }
     var showVetEditorDialog by remember { mutableStateOf(false) }
-    val entryDateFmt = remember { SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY) }
+    val entryDateFmt = remember(isGerman, locale) {
+        SimpleDateFormat(if (isGerman) "dd. MMMM yyyy" else "MMM d, yyyy", locale)
+    }
 
     LaunchedEffect(openVetEditorRequest) {
         if (openVetEditorRequest) {
@@ -159,7 +163,10 @@ fun ProfileHealthScreen(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         } catch (_: ActivityNotFoundException) {
-            viewModel.showOperationError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+            viewModel.showOperationError(
+                if (isGerman) "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
+                else "No photo picker is available on this device."
+            )
         }
     }
 
@@ -301,7 +308,7 @@ fun ProfileHealthScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PawEyebrow(
-                            text = "OFFLINE-OCR + VISION-KOMBI",
+                            text = if (isGerman) "OFFLINE-OCR + VISION-KOMBI" else "OFFLINE OCR + VISION HYBRID",
                             color = MaterialTheme.colorScheme.tertiary
                         )
                         Text(
@@ -421,8 +428,11 @@ fun ProfileHealthScreen(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isSelected) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface
                                         )
+                                        val speciesFallback = stringResource(
+                                            if (pet.species == "DOG") R.string.species_dog_chip else R.string.species_cat_chip
+                                        )
                                         Text(
-                                            text = pet.breed.ifBlank { if (pet.species == "DOG") "Hund" else "Katze" },
+                                            text = pet.breed.ifBlank { speciesFallback },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -449,7 +459,10 @@ fun ProfileHealthScreen(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             } catch (_: ActivityNotFoundException) {
-                                viewModel.showOperationError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+                                viewModel.showOperationError(
+                                    if (isGerman) "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
+                                    else "No photo picker is available on this device."
+                                )
                             }
                         },
                         onRemovePhoto = { viewModel.removePetPhoto(pet.id) },
@@ -459,11 +472,15 @@ fun ProfileHealthScreen(
                         onExportPdf = {
                             val safeFileName = pet.name
                                 .replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                .ifBlank { "Tier" }
+                                .ifBlank { if (isGerman) "Tier" else "Pet" }
                             try {
-                                pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
+                                val prefix = if (isGerman) "PawLens_Tierpass_" else "PawLens_Passport_"
+                                pdfExportLauncher.launch("$prefix$safeFileName.pdf")
                             } catch (_: ActivityNotFoundException) {
-                                viewModel.showOperationError("Auf diesem Gerät wurde kein Dateimanager zum Speichern gefunden.")
+                                viewModel.showOperationError(
+                                    if (isGerman) "Auf diesem Gerät wurde kein Dateimanager zum Speichern gefunden."
+                                    else "No file manager was found on this device to save the PDF."
+                                )
                             }
                         }
                     )
@@ -554,7 +571,11 @@ fun ProfileHealthScreen(
                         Column {
                             PawEyebrow(text = stringResource(R.string.profile_history_eyebrow))
                             Text(
-                                text = "Gesundheitseinträge (${healthEntries.size})",
+                                text = if (isGerman) {
+                                    "Gesundheitseinträge (${healthEntries.size})"
+                                } else {
+                                    "Health entries (${healthEntries.size})"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -655,7 +676,12 @@ fun ProfileHealthScreen(
     petToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { petToDelete = null },
-            title = { Text("Profil „${target.name}“ löschen?") },
+            title = {
+                Text(
+                    if (isGerman) "Profil „${target.name}“ löschen?"
+                    else "Delete profile “${target.name}”?"
+                )
+            },
             text = { Text(stringResource(R.string.profile_delete_confirm_body)) },
             confirmButton = {
                 TextButton(
@@ -733,7 +759,7 @@ fun ProfileHealthScreen(
                                 .testTag("repeat_interval_${months}m_button")
                         ) {
                             Text(
-                                text = RecurringReminderHelper.formatIntervalLabel(months),
+                                text = RecurringReminderHelper.formatIntervalLabel(months, isGerman),
                                 fontWeight = FontWeight.SemiBold
                             )
                         }

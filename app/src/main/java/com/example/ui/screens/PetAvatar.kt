@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PetPhotoStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -91,9 +92,14 @@ internal fun PetAvatar(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
+                val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
                 Icon(
                     imageVector = Icons.Rounded.Pets,
-                    contentDescription = if (isDog) "Hund" else "Katze",
+                    contentDescription = if (isDog) {
+                        if (isGerman) "Hund" else "Dog"
+                    } else {
+                        if (isGerman) "Katze" else "Cat"
+                    },
                     tint = iconTint,
                     modifier = Modifier.size((size * 0.54f).coerceIn(12.dp, 28.dp))
                 )

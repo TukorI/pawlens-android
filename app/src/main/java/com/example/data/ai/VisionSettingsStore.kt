@@ -12,60 +12,77 @@ import javax.crypto.spec.GCMParameterSpec
 
 enum class VisionProvider(
     val labelDe: String,
+    val labelEn: String,
     val defaultEndpoint: String,
     val defaultModel: String,
     val requiresApiKey: Boolean,
     val supportsLocalHttp: Boolean,
-    val helperHintDe: String
+    val helperHintDe: String,
+    val helperHintEn: String
 ) {
     NONE(
         labelDe = "Aus (nur lokal)",
+        labelEn = "Off (local only)",
         defaultEndpoint = "",
         defaultModel = "",
         requiresApiKey = false,
         supportsLocalHttp = false,
-        helperHintDe = "Es werden keine Fotos an externe Dienste gesendet."
+        helperHintDe = "Es werden keine Fotos an externe Dienste gesendet.",
+        helperHintEn = "No photos are sent to external services."
     ),
     OLLAMA(
         labelDe = "Ollama (selbst gehostet)",
+        labelEn = "Ollama (self-hosted)",
         defaultEndpoint = "http://127.0.0.1:11434/api/chat",
         defaultModel = "qwen2.5vl",
         requiresApiKey = false,
         supportsLocalHttp = true,
-        helperHintDe = "Für lokalen Betrieb (z. B. LLaVA oder Qwen2.5-VL). Für Zugriff über das Internet bitte HTTPS (z. B. Reverse Proxy oder Tailscale) nutzen."
+        helperHintDe = "Für lokalen Betrieb (z. B. LLaVA oder Qwen2.5-VL). Für Zugriff über das Internet bitte HTTPS (z. B. Reverse Proxy oder Tailscale) nutzen.",
+        helperHintEn = "For local operation (e.g. LLaVA or Qwen2.5-VL). Use HTTPS (e.g. reverse proxy or Tailscale) for internet access."
     ),
     OPENROUTER(
         labelDe = "OpenRouter",
+        labelEn = "OpenRouter",
         defaultEndpoint = "https://openrouter.ai/api/v1/chat/completions",
         defaultModel = "qwen/qwen2.5-vl-32b-instruct:free",
         requiresApiKey = true,
         supportsLocalHttp = false,
-        helperHintDe = "Eigener OpenRouter-Schlüssel erforderlich. Fotos gehen direkt an OpenRouter und den dort gewählten Modellanbieter."
+        helperHintDe = "Eigener OpenRouter-Schlüssel erforderlich. Fotos gehen direkt an OpenRouter und den dort gewählten Modellanbieter.",
+        helperHintEn = "Your own OpenRouter key is required. Photos are sent directly to OpenRouter and the selected model provider."
     ),
     MISTRAL(
         labelDe = "Mistral Pixtral",
+        labelEn = "Mistral Pixtral",
         defaultEndpoint = "https://api.mistral.ai/v1/chat/completions",
         defaultModel = "pixtral-12b-2409",
         requiresApiKey = true,
         supportsLocalHttp = false,
-        helperHintDe = "Eigener Mistral-Schlüssel erforderlich. Modell aus Europa (Pixtral)."
+        helperHintDe = "Eigener Mistral-Schlüssel erforderlich. Modell aus Europa (Pixtral).",
+        helperHintEn = "Your own Mistral key is required. European vision model (Pixtral)."
     ),
     HUGGINGFACE(
         labelDe = "Hugging Face",
+        labelEn = "Hugging Face",
         defaultEndpoint = "https://router.huggingface.co/v1/chat/completions",
         defaultModel = "Qwen/Qwen2.5-VL-7B-Instruct",
         requiresApiKey = true,
         supportsLocalHttp = false,
-        helperHintDe = "Eigener Hugging-Face-Token erforderlich (OpenAI-kompatibler Inference-Router)."
+        helperHintDe = "Eigener Hugging-Face-Token erforderlich (OpenAI-kompatibler Inference-Router).",
+        helperHintEn = "Your own Hugging Face token is required (OpenAI-compatible inference router)."
     ),
     CUSTOM(
         labelDe = "Eigener Endpunkt",
+        labelEn = "Custom endpoint",
         defaultEndpoint = "https://",
         defaultModel = "",
         requiresApiKey = false,
         supportsLocalHttp = true,
-        helperHintDe = "Für OpenAI-kompatible Dienste wie LM Studio, vLLM, LocalAI oder llama.cpp."
-    )
+        helperHintDe = "Für OpenAI-kompatible Dienste wie LM Studio, vLLM, LocalAI oder llama.cpp.",
+        helperHintEn = "For OpenAI-compatible services such as LM Studio, vLLM, LocalAI, or llama.cpp."
+    );
+
+    fun label(isGerman: Boolean): String = if (isGerman) labelDe else labelEn
+    fun helperHint(isGerman: Boolean): String = if (isGerman) helperHintDe else helperHintEn
 }
 
 data class VisionConfig(

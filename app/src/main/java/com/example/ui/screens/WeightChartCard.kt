@@ -32,12 +32,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.HealthEntryEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import java.text.SimpleDateFormat
@@ -59,10 +61,15 @@ fun WeightChartCard(
             .sortedBy { it.timestamp }
     }
 
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     val pointCenterColor = MaterialTheme.colorScheme.surface
-    val dateFmt = remember { SimpleDateFormat("dd.MM.", Locale.GERMANY) }
+    val dateFmt = remember(isGerman, locale) {
+        SimpleDateFormat(if (isGerman) "dd.MM." else "MMM d", locale)
+    }
 
     PawHairlineCard(
         modifier = modifier.testTag("weight_chart_card"),
@@ -75,10 +82,10 @@ fun WeightChartCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    PawEyebrow(text = "KÖRPERGEWICHT")
+                    PawEyebrow(text = stringResource(R.string.weight_chart_eyebrow))
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Gewichtsverlauf",
+                        text = stringResource(R.string.weight_chart_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -93,7 +100,7 @@ fun WeightChartCard(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                     ) {
                         Text(
-                            text = "$sign${String.format(Locale.GERMANY, "%.1f", delta)} kg",
+                            text = "$sign${String.format(locale, "%.1f", delta)} kg",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -109,7 +116,10 @@ fun WeightChartCard(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Aktuell hinterlegt: ${String.format(Locale.GERMANY, "%.1f", currentWeightKg)} kg. Erfasse mindestens zwei Gewichtsmessungen, um den Verlauf als Kurve zu sehen.",
+                    text = stringResource(
+                        R.string.weight_chart_empty,
+                        String.format(locale, "%.1f", currentWeightKg)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -124,12 +134,12 @@ fun WeightChartCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Min: ${String.format(Locale.GERMANY, "%.1f", minVal)} kg",
+                        text = "Min: ${String.format(locale, "%.1f", minVal)} kg",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Max: ${String.format(Locale.GERMANY, "%.1f", maxVal)} kg",
+                        text = "Max: ${String.format(locale, "%.1f", maxVal)} kg",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

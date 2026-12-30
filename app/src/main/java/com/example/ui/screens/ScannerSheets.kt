@@ -37,9 +37,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.breed.BreedDatabase
 import com.example.data.breed.BreedInfo
+import com.example.data.privacy.AppLanguageStore
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.PetSpecies
 import com.example.ui.components.PawCalloutStrip
@@ -61,6 +64,8 @@ internal fun ScannerAnalysisResultCard(
     savedScanSuccess: Boolean,
     onSaveScan: () -> Unit
 ) {
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val semanticColors = LocalPawSemanticColors.current
     val isUnclear = result.emotionCategory == "UNKLAR"
     val badgeBg = when {
@@ -91,7 +96,7 @@ internal fun ScannerAnalysisResultCard(
             cornerRadius = 16.dp
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                PawEyebrow(text = "EINSCHÄTZUNG")
+                PawEyebrow(text = if (isGerman) "EINSCHÄTZUNG" else "ASSESSMENT")
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Row(
@@ -125,7 +130,11 @@ internal fun ScannerAnalysisResultCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isUnclear) "${result.confidencePercent}% Tierklasse" else "${result.confidencePercent}% Sicherheit",
+                                text = if (isUnclear) {
+                                    if (isGerman) "${result.confidencePercent}% Tierklasse" else "${result.confidencePercent}% species match"
+                                } else {
+                                    if (isGerman) "${result.confidencePercent}% Sicherheit" else "${result.confidencePercent}% confidence"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -137,7 +146,11 @@ internal fun ScannerAnalysisResultCard(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "Stress- und Erregungspegel: ${result.stressLevel} / 10",
+                        text = if (isGerman) {
+                            "Stress- und Erregungspegel: ${result.stressLevel} / 10"
+                        } else {
+                            "Stress & arousal level: ${result.stressLevel} / 10"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -267,6 +280,8 @@ internal fun BreedPickerBottomSheet(
     onSelectBreed: (BreedInfo) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -277,7 +292,7 @@ internal fun BreedPickerBottomSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
-            PawEyebrow(text = "RASSEPROFIL")
+            PawEyebrow(text = if (isGerman) "RASSEPROFIL" else "BREED PROFILE")
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = stringResource(R.string.scanner_breed_picker_title),
@@ -319,7 +334,11 @@ internal fun BreedPickerBottomSheet(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                 ) {
                     Text(
-                        text = "Keine passende Rasse für „$breedSearchText“ in dieser Tierart gefunden.",
+                        text = if (isGerman) {
+                            "Keine passende Rasse für „$breedSearchText“ in dieser Tierart gefunden."
+                        } else {
+                            "No matching breed found for \"$breedSearchText\" in this species."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(14.dp)
@@ -370,7 +389,7 @@ internal fun BreedPickerBottomSheet(
                             }
                             PawEyebrow(text = breed.category, color = MaterialTheme.colorScheme.primary)
                             Text(
-                                text = "Charakter: ${breed.characterTraits.joinToString(", ")}",
+                                text = "${if (isGerman) "Charakter" else "Temperament"}: ${breed.characterTraits.joinToString(", ")}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

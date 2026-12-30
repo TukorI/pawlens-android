@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.breed.BreedDatabase
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.ImageProcessingUtils
 import com.example.model.BodyPosture
 import com.example.model.EarPosture
@@ -101,6 +102,7 @@ fun ScannerScreen(
     val heroMessage by viewModel.heroMessage.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Merkmale, 1 = Foto & Text
     var showHistorySheet by remember { mutableStateOf(false) }
     var showBreedPickerSheet by remember { mutableStateOf(false) }
@@ -146,7 +148,10 @@ fun ScannerScreen(
         }
         pickedPreviewBitmap = decoded.getOrNull()
         pickedPreviewError = decoded.exceptionOrNull()?.message
-            ?: if (decoded.isFailure) "Die Vorschau für dieses Foto konnte nicht geladen werden." else null
+            ?: if (decoded.isFailure) {
+                if (isGerman) "Die Vorschau für dieses Foto konnte nicht geladen werden."
+                else "Could not load the preview for this photo."
+            } else null
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -253,8 +258,9 @@ fun ScannerScreen(
                                 )
                             },
                             label = {
+                                val fallbackBreed = if (isGerman) "Mischling" else "Mixed breed"
                                 Text(
-                                    text = "${pet.name} (${pet.breed.ifBlank { "Mischling" }})",
+                                    text = "${pet.name} (${pet.breed.ifBlank { fallbackBreed }})",
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -284,16 +290,20 @@ fun ScannerScreen(
                     PawCalloutStrip(
                         accentColor = MaterialTheme.colorScheme.secondary,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        title = "${currentBreed.species.germanName} • ${currentBreed.nameGerman}",
+                        title = "${currentBreed.species.localizedName(isGerman)} • ${currentBreed.nameGerman}",
                         body = currentBreed.typicalBodyLanguageQuirks,
-                        footer = "Manuell gewähltes Rasseprofil (nicht automatisch aus Foto erkannt)"
+                        footer = if (isGerman) {
+                            "Manuell gewähltes Rasseprofil (nicht automatisch aus Foto erkannt)"
+                        } else {
+                            "Manually selected breed profile (not automatically detected from photo)"
+                        }
                     )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 PawScreenHeader(
-                    eyebrow = "VERHALTENSANALYSE",
+                    eyebrow = if (isGerman) "VERHALTENSANALYSE" else "BEHAVIOR ANALYSIS",
                     title = stringResource(R.string.scanner_title),
                     subtitle = stringResource(R.string.scanner_subtitle)
                 )
@@ -357,46 +367,46 @@ fun ScannerScreen(
                     PawHairlineCard(cornerRadius = 16.dp) {
                         PostureChecklistRow(
                             stepNumber = 1,
-                            title = "OHRENSTELLUNG",
-                            selectedLabel = observation.ears.labelDe,
-                            description = observation.ears.descriptionDe,
-                            options = EarPosture.entries.map { it.labelDe to it.descriptionDe },
+                            title = if (isGerman) "OHRENSTELLUNG" else "EAR POSTURE",
+                            selectedLabel = observation.ears.label(isGerman),
+                            description = observation.ears.description(isGerman),
+                            options = EarPosture.entries.map { it.label(isGerman) to it.description(isGerman) },
                             onSelectIndex = { viewModel.updateEars(EarPosture.entries[it]) },
                             showBottomDivider = true
                         )
                         PostureChecklistRow(
                             stepNumber = 2,
-                            title = "RUTE / SCHWANZ",
-                            selectedLabel = observation.tail.labelDe,
-                            description = observation.tail.descriptionDe,
-                            options = TailPosture.entries.map { it.labelDe to it.descriptionDe },
+                            title = if (isGerman) "RUTE / SCHWANZ" else "TAIL POSITION",
+                            selectedLabel = observation.tail.label(isGerman),
+                            description = observation.tail.description(isGerman),
+                            options = TailPosture.entries.map { it.label(isGerman) to it.description(isGerman) },
                             onSelectIndex = { viewModel.updateTail(TailPosture.entries[it]) },
                             showBottomDivider = true
                         )
                         PostureChecklistRow(
                             stepNumber = 3,
-                            title = "AUGEN & BLICK",
-                            selectedLabel = observation.eyes.labelDe,
-                            description = observation.eyes.descriptionDe,
-                            options = EyePosture.entries.map { it.labelDe to it.descriptionDe },
+                            title = if (isGerman) "AUGEN & BLICK" else "EYES & GAZE",
+                            selectedLabel = observation.eyes.label(isGerman),
+                            description = observation.eyes.description(isGerman),
+                            options = EyePosture.entries.map { it.label(isGerman) to it.description(isGerman) },
                             onSelectIndex = { viewModel.updateEyes(EyePosture.entries[it]) },
                             showBottomDivider = true
                         )
                         PostureChecklistRow(
                             stepNumber = 4,
-                            title = "MAUL & SCHNAUZE",
-                            selectedLabel = observation.mouth.labelDe,
-                            description = observation.mouth.descriptionDe,
-                            options = MouthPosture.entries.map { it.labelDe to it.descriptionDe },
+                            title = if (isGerman) "MAUL & SCHNAUZE" else "MOUTH & MUZZLE",
+                            selectedLabel = observation.mouth.label(isGerman),
+                            description = observation.mouth.description(isGerman),
+                            options = MouthPosture.entries.map { it.label(isGerman) to it.description(isGerman) },
                             onSelectIndex = { viewModel.updateMouth(MouthPosture.entries[it]) },
                             showBottomDivider = true
                         )
                         PostureChecklistRow(
                             stepNumber = 5,
-                            title = "KÖRPERHALTUNG",
-                            selectedLabel = observation.body.labelDe,
-                            description = observation.body.descriptionDe,
-                            options = BodyPosture.entries.map { it.labelDe to it.descriptionDe },
+                            title = if (isGerman) "KÖRPERHALTUNG" else "BODY POSTURE",
+                            selectedLabel = observation.body.label(isGerman),
+                            description = observation.body.description(isGerman),
+                            options = BodyPosture.entries.map { it.label(isGerman) to it.description(isGerman) },
                             onSelectIndex = { viewModel.updateBody(BodyPosture.entries[it]) },
                             showBottomDivider = false
                         )
@@ -448,7 +458,11 @@ fun ScannerScreen(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         } catch (_: ActivityNotFoundException) {
-                            pickedPreviewError = "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
+                            pickedPreviewError = if (isGerman) {
+                                "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
+                            } else {
+                                "No photo picker is available on this device."
+                            }
                         }
                     },
                     onClearPhoto = {
@@ -458,8 +472,9 @@ fun ScannerScreen(
                         viewModel.clearPickedPhoto()
                     },
                     onAnalyze = {
+                        val fallbackDesc = if (isGerman) "Entspanntes Haustier" else "Relaxed pet"
                         viewModel.analyzePhotoUpload(
-                            description = photoDescriptionInput.ifBlank { "Entspanntes Haustier" },
+                            description = photoDescriptionInput.ifBlank { fallbackDesc },
                             photoUriString = pickedImageUri
                         )
                     },

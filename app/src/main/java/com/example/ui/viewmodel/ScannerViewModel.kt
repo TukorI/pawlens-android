@@ -11,6 +11,7 @@ import com.example.data.breed.BreedDatabase
 import com.example.data.breed.BreedInfo
 import com.example.data.local.BehaviorScanEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.HeroBannerMode
 import com.example.data.privacy.HeroBannerStore
 import com.example.data.privacy.ImageProcessingUtils
@@ -28,6 +29,7 @@ import com.example.model.PostureObservation
 import com.example.model.TailPosture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +65,10 @@ class ScannerViewModel(
     private val _analysisResult = MutableStateFlow<BehaviorAnalysisResult?>(null)
     val analysisResult: StateFlow<BehaviorAnalysisResult?> = _analysisResult.asStateFlow()
 
-    private val _selectedPetName = MutableStateFlow("Mein Haustier")
+    private fun isGerman(): Boolean = AppLanguageStore.isGerman(appContext)
+    private fun defaultPetName(): String = if (isGerman()) "Mein Haustier" else "My Pet"
+
+    private val _selectedPetName = MutableStateFlow(defaultPetName())
     val selectedPetName: StateFlow<String> = _selectedPetName.asStateFlow()
 
     private val _activePet = MutableStateFlow<PetProfileEntity?>(null)
@@ -79,6 +84,8 @@ class ScannerViewModel(
     private var lastSourcePhotoUri: String? = null
     private var photoSavedInScan = false
     private var isSavingScan = false
+    private var analysisJob: Job? = null
+    private var analysisRequestId: Int = 0
 
     private val heroBannerStore = HeroBannerStore(appContext)
 
@@ -127,7 +134,11 @@ class ScannerViewModel(
                 _heroPhotoVersion.value += 1
                 _heroMessage.value = null
             }.onFailure { err ->
-                _heroMessage.value = err.message ?: "Das Titelbild konnte nicht gespeichert werden."
+                _heroMessage.value = err.message ?: if (isGerman()) {
+                    "Das Titelbild konnte nicht gespeichert werden."
+                } else {
+                    "Could not save the header photo."
+                }
             }
         }
     }
@@ -150,9 +161,13 @@ class ScannerViewModel(
     }
 
     fun resetAfterDataClear() {
+        analysisRequestId++
+        analysisJob?.cancel()
+        analysisJob = null
+        _isAnalyzing.value = false
         clearPickedPhoto()
         _activePet.value = null
-        _selectedPetName.value = "Mein Haustier"
+        _selectedPetName.value = defaultPetName()
         _selectedBreed.value = null
         _species.value = PetSpecies.DOG
         _observation.value = PostureObservation(species = PetSpecies.DOG)
@@ -231,7 +246,7 @@ class ScannerViewModel(
             _hasExplicitSpeciesSelection.value = true
             applySpeciesState(petSpecies)
         } else {
-            _selectedPetName.value = "Mein Haustier"
+            _selectedPetName.value = defaultPetName()
             _selectedBreed.value = null
             _hasExplicitSpeciesSelection.value = false
             _observation.value = _observation.value.copy(breedName = null)
@@ -246,7 +261,7 @@ class ScannerViewModel(
             val activeSpecies = _activePet.value?.let { if (it.species == "CAT") PetSpecies.CAT else PetSpecies.DOG }
             if (activeSpecies != null && activeSpecies != breed.species) {
                 _activePet.value = null
-                _selectedPetName.value = "Mein Haustier"
+                _selectedPetName.value = defaultPetName()
             }
             _hasExplicitSpeciesSelection.value = true
             applySpeciesState(breed.species)
@@ -259,7 +274,7 @@ class ScannerViewModel(
         val activeSpecies = _activePet.value?.let { if (it.species == "CAT") PetSpecies.CAT else PetSpecies.DOG }
         if (activeSpecies != null && activeSpecies != newSpecies) {
             _activePet.value = null
-            _selectedPetName.value = "Mein Haustier"
+            _selectedPetName.value = defaultPetName()
         }
         if (_selectedBreed.value?.species != null && _selectedBreed.value?.species != newSpecies) {
             _selectedBreed.value = null
@@ -322,7 +337,8 @@ class ScannerViewModel(
 
     fun runAnalysis() {
         if (_isAnalyzing.value) return
-        viewModelScope.launch {
+        val requestId = ++analysisRequestId
+        analysisJob = viewModelScope.launch {
             _isAnalyzing.value = true
             _savedScanSuccess.value = false
             try {
@@ -338,9 +354,12 @@ class ScannerViewModel(
                 val breedName = _selectedBreed.value?.nameGerman ?: _activePet.value?.breed?.ifBlank { null }
                 val obs = _observation.value.copy(breedName = breedName)
                 val result = aiRepository.analyzePetBehavior(obs)
+                if (analysisRequestId != requestId) return@launch
                 _analysisResult.value = result
             } finally {
-                _isAnalyzing.value = false
+                if (analysisRequestId == requestId) {
+                    _isAnalyzing.value = false
+                }
             }
         }
     }
@@ -352,7 +371,9 @@ class ScannerViewModel(
             proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PHOTO_SCANS)
             return
         }
-        viewModelScope.launch {
+        val requestId = ++analysisRequestId
+        val german = isGerman()
+        analysisJob = viewModelScope.launch {
             _isAnalyzing.value = true
             _savedScanSuccess.value = false
             try {
@@ -376,30 +397,62 @@ class ScannerViewModel(
                             if (stalePhoto != null) deletePrivatePhotoSafely(stalePhoto)
                             val parsed = runCatching { Uri.parse(photoUriString) }.getOrNull()
                             if (parsed == null) {
-                                Result.failure(IllegalArgumentException("Der ausgewählte Bildpfad ist ungültig."))
+                                Result.failure(
+                                    IllegalArgumentException(
+                                        if (german) "Der ausgewählte Bildpfad ist ungültig."
+                                        else "The selected image path is invalid."
+                                    )
+                                )
                             } else {
                                 copySelectedImageToPrivateStorage(parsed)
                             }
+                        }
+                        if (analysisRequestId != requestId) {
+                            copyResult.getOrNull()?.let { copied ->
+                                withContext(Dispatchers.IO) { deletePrivatePhotoSafely(copied.toString()) }
+                            }
+                            return@launch
                         }
                         val copied = copyResult.getOrElse { err ->
                             photoUri = null
                             lastSourcePhotoUri = null
                             photoSavedInScan = false
                             _analysisResult.value = BehaviorAnalysisResult(
-                                emotionTitle = "Foto konnte nicht geladen werden",
+                                emotionTitle = if (german) "Foto konnte nicht geladen werden" else "Could not load photo",
                                 emotionCategory = "UNKLAR",
                                 confidencePercent = 0,
                                 stressLevel = 0,
-                                summaryGerman = err.message ?: "Das ausgewählte Foto konnte nicht geöffnet oder verarbeitet werden.",
-                                detailedMeaning = "Mögliche Ursachen sind fehlender Zugriff auf die Datei, ein nicht unterstütztes Bildformat oder zu wenig Arbeitsspeicher.",
-                                whatToDo = listOf(
-                                    "Wähle ein anderes Foto (z. B. JPEG, PNG oder WebP) über die Foto-Auswahl.",
-                                    "Oder nutze den Tab „Merkmale“ für eine sofortige Verhaltenseinschätzung."
-                                ),
-                                whatToAvoid = listOf(
-                                    "Ohne geladenes Foto keine Vermutungen über Verhalten oder Rasse ableiten."
-                                ),
-                                expertBioInsight = "Das Foto wurde nicht an einen externen Dienst gesendet.",
+                                summaryGerman = err.message ?: if (german) {
+                                    "Das ausgewählte Foto konnte nicht geöffnet oder verarbeitet werden."
+                                } else {
+                                    "The selected photo could not be opened or processed."
+                                },
+                                detailedMeaning = if (german) {
+                                    "Mögliche Ursachen sind fehlender Zugriff auf die Datei, ein nicht unterstütztes Bildformat oder zu wenig Arbeitsspeicher."
+                                } else {
+                                    "Possible causes include missing file access, an unsupported image format, or insufficient memory."
+                                },
+                                whatToDo = if (german) {
+                                    listOf(
+                                        "Wähle ein anderes Foto (z. B. JPEG, PNG oder WebP) über die Foto-Auswahl.",
+                                        "Oder nutze den Tab „Merkmale“ für eine sofortige Verhaltenseinschätzung."
+                                    )
+                                } else {
+                                    listOf(
+                                        "Choose another photo (e.g. JPEG, PNG, or WebP) via the photo picker.",
+                                        "Or use the Features tab for an immediate behavior assessment."
+                                    )
+                                },
+                                whatToAvoid = if (german) {
+                                    listOf("Ohne geladenes Foto keine Vermutungen über Verhalten oder Rasse ableiten.")
+                                } else {
+                                    listOf("Do not guess behavior or breed without a loaded photo.")
+                                },
+                                expertBioInsight = if (german) {
+                                    "Das Foto wurde nicht an einen externen Dienst gesendet."
+                                } else {
+                                    "The photo was not sent to any external service."
+                                },
                                 isOfflineEngine = true
                             )
                             return@launch
@@ -415,6 +468,7 @@ class ScannerViewModel(
                     imageDescription = description,
                     imageUri = photoUri
                 )
+                if (analysisRequestId != requestId) return@launch
                 if (countsAgainstQuota) {
                     proAccessManager.recordPhotoScanIfFree()
                 }
@@ -425,17 +479,24 @@ class ScannerViewModel(
                     result.emotionCategory != "UNKLAR" &&
                     result.breedName == null
                 ) {
+                    val profileNote = if (german) {
+                        "Hinweis aus deinem gewählten Profil (${chosenBreed.nameGerman}): ${chosenBreed.typicalBodyLanguageQuirks}"
+                    } else {
+                        "Note from your selected profile (${chosenBreed.nameGerman}): ${chosenBreed.typicalBodyLanguageQuirks}"
+                    }
                     result.copy(
                         breedName = chosenBreed.nameGerman,
                         breedQuirks = chosenBreed.typicalBodyLanguageQuirks,
-                        summaryGerman = "${result.summaryGerman}\n\nHinweis aus deinem gewählten Profil (${chosenBreed.nameGerman}): ${chosenBreed.typicalBodyLanguageQuirks}"
+                        summaryGerman = "${result.summaryGerman}\n\n$profileNote"
                     )
                 } else {
                     result
                 }
                 _analysisResult.value = finalResult
             } finally {
-                _isAnalyzing.value = false
+                if (analysisRequestId == requestId) {
+                    _isAnalyzing.value = false
+                }
             }
         }
     }
@@ -473,9 +534,15 @@ class ScannerViewModel(
     }
 
     private fun copySelectedImageToPrivateStorage(sourceUri: Uri): Result<Uri> {
+        val german = isGerman()
         val photoDirectory = File(appContext.filesDir, PHOTO_SCANS_DIR)
         if (!photoDirectory.exists() && !photoDirectory.mkdirs()) {
-            return Result.failure(IllegalStateException("Der lokale Bildordner konnte nicht erstellt werden."))
+            return Result.failure(
+                IllegalStateException(
+                    if (german) "Der lokale Bildordner konnte nicht erstellt werden."
+                    else "Could not create the local image folder."
+                )
+            )
         }
         val target = File(photoDirectory, "${UUID.randomUUID()}.jpg")
         return try {
@@ -485,7 +552,11 @@ class ScannerViewModel(
                 targetFile = target,
                 maxDimensionPx = 1440,
                 quality = 86,
-                errorMessage = "Das ausgewählte Foto konnte nicht verarbeitet werden."
+                errorMessage = if (german) {
+                    "Das ausgewählte Foto konnte nicht verarbeitet werden."
+                } else {
+                    "Could not process the selected photo."
+                }
             )
             Result.success(Uri.fromFile(target))
         } catch (ce: CancellationException) {
@@ -493,12 +564,21 @@ class ScannerViewModel(
             throw ce
         } catch (_: OutOfMemoryError) {
             target.delete()
-            Result.failure(IllegalStateException("Das Foto ist zu groß für den verfügbaren Arbeitsspeicher."))
+            Result.failure(
+                IllegalStateException(
+                    if (german) "Das Foto ist zu groß für den verfügbaren Arbeitsspeicher."
+                    else "The photo is too large for the available memory."
+                )
+            )
         } catch (e: Exception) {
             target.delete()
             Result.failure(
                 IllegalStateException(
-                    e.message?.takeIf { it.isNotBlank() } ?: "Das ausgewählte Foto konnte nicht geladen werden."
+                    e.message?.takeIf { it.isNotBlank() } ?: if (german) {
+                        "Das ausgewählte Foto konnte nicht geladen werden."
+                    } else {
+                        "Could not load the selected photo."
+                    }
                 )
             )
         }

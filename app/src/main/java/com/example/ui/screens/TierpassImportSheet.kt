@@ -58,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,7 @@ import com.example.R
 import com.example.data.local.PetProfileEntity
 import com.example.data.passport.ParsedPassportEntry
 import com.example.data.passport.TierpassScanSource
+import com.example.data.privacy.AppLanguageStore
 import com.example.ui.components.PawCalloutStrip
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
@@ -92,6 +94,8 @@ internal fun TierpassScanSheet(
     ) -> Unit
 ) {
     if (scanState is TierpassScanUiState.Idle) return
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -117,7 +121,11 @@ internal fun TierpassScanSheet(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Offline-Texterkennung (Tesseract) prüft dein Foto direkt auf dem Gerät. Falls aktiviert, gleicht zusätzlich dein Vision-Dienst Handschrift und Impfaufkleber ab.",
+                        text = if (isGerman) {
+                            "Offline-Texterkennung (Tesseract) prüft dein Foto direkt auf dem Gerät. Falls aktiviert, gleicht zusätzlich dein Vision-Dienst Handschrift und Impfaufkleber ab."
+                        } else {
+                            "Offline text recognition (Tesseract) scans your photo directly on-device. If enabled, your configured vision service also cross-checks handwriting and vaccine stickers."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -134,7 +142,7 @@ internal fun TierpassScanSheet(
                     PawCalloutStrip(
                         accentColor = MaterialTheme.colorScheme.error,
                         containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
-                        title = "Tierpass konnte nicht gelesen werden",
+                        title = if (isGerman) "Tierpass konnte nicht gelesen werden" else "Could not read pet passport",
                         body = scanState.message
                     )
                     Row(
@@ -145,7 +153,7 @@ internal fun TierpassScanSheet(
                             Text(stringResource(R.string.action_cancel))
                         }
                         Button(onClick = onRetryPickPhoto, modifier = Modifier.weight(1f)) {
-                            Text("Anderes Foto")
+                            Text(if (isGerman) "Anderes Foto" else "Other photo")
                         }
                     }
                 }
@@ -176,9 +184,14 @@ private fun TierpassReviewContent(
         selectedEntries: List<ParsedPassportEntry>
     ) -> Unit
 ) {
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val locale = remember(context) { AppLanguageStore.resolveLocale(context) }
     val semanticColors = LocalPawSemanticColors.current
     val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
-    val dateFmt = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY) }
+    val dateFmt = remember(isGerman, locale) {
+        SimpleDateFormat(if (isGerman) "dd.MM.yyyy" else "MMM d, yyyy", locale)
+    }
 
     var targetExistingPetId by remember(scanResult) {
         val trimmedScannedName = scanResult.petName.trim()
@@ -206,10 +219,14 @@ private fun TierpassReviewContent(
     var birthYearText by remember(scanResult) {
         mutableStateOf((scanResult.birthYear ?: (currentYear - 2).coerceAtLeast(1990)).toString())
     }
-    var weightText by remember(scanResult) {
+    var weightText by remember(scanResult, locale) {
         mutableStateOf(
-            scanResult.weightKg?.let { String.format(Locale.GERMANY, "%.1f", it) }
-                ?: if (scanResult.species == "CAT") "4,5" else "10,0"
+            scanResult.weightKg?.let { String.format(locale, "%.1f", it) }
+                ?: if (scanResult.species == "CAT") {
+                    if (isGerman) "4,5" else "4.5"
+                } else {
+                    if (isGerman) "10,0" else "10.0"
+                }
         )
     }
     var chipNumber by remember(scanResult) { mutableStateOf(scanResult.chipNumber) }
@@ -218,12 +235,13 @@ private fun TierpassReviewContent(
     var breedDropdownExpanded by remember { mutableStateOf(false) }
 
     val petSpeciesEnum = if (species == "DOG") PetSpecies.DOG else PetSpecies.CAT
-    val breedSuggestions = remember(breed, petSpeciesEnum) {
+    val mixedBreedLabel = if (isGerman) "Mischling" else "Mixed breed"
+    val breedSuggestions = remember(breed, petSpeciesEnum, isGerman) {
         val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum)
             .map { it.nameGerman }
             .distinct()
-        val withMix = if (breed.isBlank() || "mischling".contains(breed.trim(), ignoreCase = true)) {
-            listOf("Mischling") + matches
+        val withMix = if (breed.isBlank() || mixedBreedLabel.contains(breed.trim(), ignoreCase = true) || "mischling".contains(breed.trim(), ignoreCase = true)) {
+            listOf(mixedBreedLabel) + matches
         } else {
             matches
         }
@@ -253,12 +271,21 @@ private fun TierpassReviewContent(
             Column(modifier = Modifier.weight(1f)) {
                 PawEyebrow(
                     text = when (scanResult.source) {
-                        TierpassScanSource.COMBINED_OCR_AND_VISION ->
+                        TierpassScanSource.COMBINED_OCR_AND_VISION -> if (isGerman) {
                             "KOMBI: OFFLINE-OCR + ${scanResult.providerLabel.orEmpty()}"
-                        TierpassScanSource.LOCAL_OCR_FALLBACK ->
+                        } else {
+                            "HYBRID: OFFLINE OCR + ${scanResult.providerLabel.orEmpty()}"
+                        }
+                        TierpassScanSource.LOCAL_OCR_FALLBACK -> if (isGerman) {
                             "OFFLINE-OCR (VISION-RÜCKFALL)"
-                        TierpassScanSource.LOCAL_OCR ->
+                        } else {
+                            "OFFLINE OCR (VISION FALLBACK)"
+                        }
+                        TierpassScanSource.LOCAL_OCR -> if (isGerman) {
                             "100 % OFFLINE-OCR (TESSERACT)"
+                        } else {
+                            "100% OFFLINE OCR (TESSERACT)"
+                        }
                     }
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -277,7 +304,7 @@ private fun TierpassReviewContent(
             PawCalloutStrip(
                 accentColor = semanticColors.statusWarningBar,
                 containerColor = semanticColors.statusWarningContainer,
-                title = "Hinweis zur Erkennung",
+                title = if (isGerman) "Hinweis zur Erkennung" else "Recognition notice",
                 body = scanResult.warningMessage
             )
         } else {
@@ -299,7 +326,11 @@ private fun TierpassReviewContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Bitte prüfe alle erkannten Felder vor dem Speichern.",
+                        text = if (isGerman) {
+                            "Bitte prüfe alle erkannten Felder vor dem Speichern."
+                        } else {
+                            "Please review all detected fields before saving."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = semanticColors.statusOnSafeContainer
                     )
@@ -309,7 +340,7 @@ private fun TierpassReviewContent(
 
         if (existingProfiles.isNotEmpty()) {
             Text(
-                text = "Ziel im Tierpass",
+                text = if (isGerman) "Ziel im Tierpass" else "Passport destination",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -320,13 +351,13 @@ private fun TierpassReviewContent(
                 FilterChip(
                     selected = targetExistingPetId == null,
                     onClick = { targetExistingPetId = null },
-                    label = { Text("Neues Profil anlegen") }
+                    label = { Text(if (isGerman) "Neues Profil anlegen" else "Create new profile") }
                 )
                 existingProfiles.forEach { existing ->
                     FilterChip(
                         selected = targetExistingPetId == existing.id,
                         onClick = { targetExistingPetId = existing.id },
-                        label = { Text("Zu ${existing.name}") }
+                        label = { Text(if (isGerman) "Zu ${existing.name}" else "Add to ${existing.name}") }
                     )
                 }
             }
@@ -338,14 +369,14 @@ private fun TierpassReviewContent(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    PawEyebrow(text = "STAMMDATEN")
+                    PawEyebrow(text = if (isGerman) "STAMMDATEN" else "PET DETAILS")
                     OutlinedTextField(
                         value = petName,
                         onValueChange = {
                             petName = it
                             validationError = null
                         },
-                        label = { Text("Name des Tieres*") },
+                        label = { Text(if (isGerman) "Name des Tieres*" else "Pet name*") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -372,8 +403,8 @@ private fun TierpassReviewContent(
                                 breed = it
                                 breedDropdownExpanded = true
                             },
-                            label = { Text("Rasse") },
-                            placeholder = { Text("Tippen für Vorschläge …") },
+                            label = { Text(if (isGerman) "Rasse" else "Breed") },
+                            placeholder = { Text(if (isGerman) "Tippen für Vorschläge …" else "Type for suggestions…") },
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(
                                     expanded = breedDropdownExpanded && breedSuggestions.isNotEmpty()
@@ -419,7 +450,7 @@ private fun TierpassReviewContent(
                                 weightText = it
                                 validationError = null
                             },
-                            label = { Text("Gewicht (kg)") },
+                            label = { Text(if (isGerman) "Gewicht (kg)" else "Weight (kg)") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
@@ -428,7 +459,7 @@ private fun TierpassReviewContent(
                     OutlinedTextField(
                         value = chipNumber,
                         onValueChange = { chipNumber = it },
-                        label = { Text("Chip- / Transponder-Nr.") },
+                        label = { Text(if (isGerman) "Chip- / Transponder-Nr." else "Microchip / transponder no.") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
@@ -441,11 +472,22 @@ private fun TierpassReviewContent(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    PawEyebrow(text = "ERGÄNZUNG FÜR ${selectedExistingPet?.name.orEmpty()}")
+                    PawEyebrow(
+                        text = if (isGerman) {
+                            "ERGÄNZUNG FÜR ${selectedExistingPet?.name.orEmpty()}"
+                        } else {
+                            "ADD TO ${selectedExistingPet?.name.orEmpty()}"
+                        }
+                    )
                     OutlinedTextField(
                         value = chipNumber,
                         onValueChange = { chipNumber = it },
-                        label = { Text("Chipnummer übernehmen (leer = unverändert)") },
+                        label = {
+                            Text(
+                                if (isGerman) "Chipnummer übernehmen (leer = unverändert)"
+                                else "Update microchip no. (blank = keep existing)"
+                            )
+                        },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
@@ -453,7 +495,12 @@ private fun TierpassReviewContent(
                     OutlinedTextField(
                         value = breed,
                         onValueChange = { breed = it },
-                        label = { Text("Rasse übernehmen (leer = unverändert)") },
+                        label = {
+                            Text(
+                                if (isGerman) "Rasse übernehmen (leer = unverändert)"
+                                else "Update breed (blank = keep existing)"
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -467,7 +514,11 @@ private fun TierpassReviewContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Erkannte Impfungen & Einträge (${editableEntries.count { it.selected }})",
+                text = if (isGerman) {
+                    "Erkannte Impfungen & Einträge (${editableEntries.count { it.selected }})"
+                } else {
+                    "Detected vaccinations & entries (${editableEntries.count { it.selected }})"
+                },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -477,7 +528,7 @@ private fun TierpassReviewContent(
                         tempId = nextManualId++,
                         selected = true,
                         category = "IMPFUNG",
-                        title = "Impfung",
+                        title = if (isGerman) "Impfung" else "Vaccination",
                         recordedDateMillis = System.currentTimeMillis(),
                         nextDueDateMillis = null,
                         notes = ""
@@ -486,14 +537,18 @@ private fun TierpassReviewContent(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Eintrag")
+                Text(if (isGerman) "Eintrag" else "Entry")
             }
         }
 
         if (editableEntries.isEmpty()) {
             PawHairlineCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)) {
                 Text(
-                    text = "Keine Impfzeilen automatisch erkannt. Tippe oben auf „+ Eintrag“, um Impfungen manuell zu ergänzen, oder übernimm nur die Stammdaten.",
+                    text = if (isGerman) {
+                        "Keine Impfzeilen automatisch erkannt. Tippe oben auf „+ Eintrag“, um Impfungen manuell zu ergänzen, oder übernimm nur die Stammdaten."
+                    } else {
+                        "No vaccination lines detected automatically. Tap \"+ Entry\" above to add vaccinations manually, or import only the pet details."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
@@ -519,10 +574,15 @@ private fun TierpassReviewContent(
                                 }
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                PawEyebrow(text = entry.category, color = MaterialTheme.colorScheme.tertiary)
+                                PawEyebrow(
+                                    text = localizedHealthCategoryLabel(entry.category, isGerman),
+                                    color = MaterialTheme.colorScheme.tertiary
+                                )
+                                val datePrefix = if (isGerman) "Datum" else "Date"
+                                val nextPrefix = if (isGerman) "Nächste" else "Next"
                                 Text(
-                                    text = "Datum: ${dateFmt.format(Date(entry.recordedDateMillis))}" +
-                                        (entry.nextDueDateMillis?.let { " • Nächste: ${dateFmt.format(Date(it))}" } ?: ""),
+                                    text = "$datePrefix: ${dateFmt.format(Date(entry.recordedDateMillis))}" +
+                                        (entry.nextDueDateMillis?.let { " • $nextPrefix: ${dateFmt.format(Date(it))}" } ?: ""),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -545,7 +605,7 @@ private fun TierpassReviewContent(
                                     editableEntries[targetIdx] = entry.copy(title = updated)
                                 }
                             },
-                            label = { Text("Bezeichnung") },
+                            label = { Text(if (isGerman) "Bezeichnung" else "Label") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -575,7 +635,7 @@ private fun TierpassReviewContent(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Erkannten OCR-Rohtext anzeigen",
+                                text = if (isGerman) "Erkannten OCR-Rohtext anzeigen" else "Show raw OCR text",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -617,15 +677,27 @@ private fun TierpassReviewContent(
                     val parsedWeight = weightText.trim().replace(',', '.').toDoubleOrNull()
                     when {
                         trimmedName.isEmpty() -> {
-                            validationError = "Bitte einen Namen für das Tier eingeben."
+                            validationError = if (isGerman) {
+                                "Bitte einen Namen für das Tier eingeben."
+                            } else {
+                                "Please enter a name for the pet."
+                            }
                             return@Button
                         }
                         parsedYear == null || parsedYear !in 1990..currentYear -> {
-                            validationError = "Bitte ein gültiges Geburtsjahr (1990–$currentYear) eingeben."
+                            validationError = if (isGerman) {
+                                "Bitte ein gültiges Geburtsjahr (1990–$currentYear) eingeben."
+                            } else {
+                                "Please enter a valid birth year (1990–$currentYear)."
+                            }
                             return@Button
                         }
                         parsedWeight == null || !parsedWeight.isFinite() || parsedWeight !in 0.1..150.0 -> {
-                            validationError = "Bitte ein gültiges Gewicht (0,1–150 kg) eingeben."
+                            validationError = if (isGerman) {
+                                "Bitte ein gültiges Gewicht (0,1–150 kg) eingeben."
+                            } else {
+                                "Please enter a valid weight (0.1–150 kg)."
+                            }
                             return@Button
                         }
                         else -> {

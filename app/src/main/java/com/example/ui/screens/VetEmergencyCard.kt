@@ -137,7 +137,7 @@ fun VetEmergencyCard(
                         Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Anrufen: ${vetContact.phoneNumber}",
+                            text = stringResource(R.string.vet_call_button, vetContact.phoneNumber),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -189,14 +189,14 @@ internal fun VetContactEditorDialog(
                 OutlinedTextField(
                     value = clinicName,
                     onValueChange = { clinicName = it },
-                    label = { Text("Praxis / Tierklinik") },
+                    label = { Text(stringResource(R.string.vet_field_clinic)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("Telefon / Notdienst") },
+                    label = { Text(stringResource(R.string.vet_field_phone)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth()
@@ -204,7 +204,7 @@ internal fun VetContactEditorDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Adresse / Hinweis (optional)") },
+                    label = { Text(stringResource(R.string.vet_field_note)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }

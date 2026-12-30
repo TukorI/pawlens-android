@@ -14,6 +14,7 @@ import com.example.data.local.BehaviorScanEntity
 import com.example.data.local.CustomFoodEntity
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.HeroBannerStore
 import com.example.data.privacy.PetPhotoStore
 import com.example.data.privacy.VetContact
@@ -220,10 +221,11 @@ class DataBackupManager(
             val mappedPetId = oldToNewPetId[entry.petId] ?: continue
             val newEntryId = petRepository.saveHealthEntry(entry.copy(id = 0, petId = mappedPetId))
             if (entry.nextDueDate != null) {
+                val defaultPetName = if (AppLanguageStore.isGerman(appContext)) "Dein Tier" else "Your pet"
                 HealthReminderScheduler.scheduleReminder(
                     context = appContext,
                     entryId = newEntryId,
-                    petName = newPetNames[mappedPetId].orEmpty().ifBlank { "Dein Tier" },
+                    petName = newPetNames[mappedPetId].orEmpty().ifBlank { defaultPetName },
                     title = entry.title,
                     dueDateMillis = entry.nextDueDate
                 )
@@ -262,6 +264,8 @@ class DataBackupManager(
         entries: List<HealthEntryEntity>
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            val isGerman = AppLanguageStore.isGerman(appContext)
+            val locale = AppLanguageStore.resolveLocale(appContext)
             val vet = vetStore.load()
             val document = PdfDocument()
             var activePage: PdfDocument.Page? = null
@@ -269,7 +273,7 @@ class DataBackupManager(
                 val pageWidth = 595 // A4 @ 72dpi
                 val pageHeight = 842
                 val margin = 42f
-                val dateFmt = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+                val dateFmt = SimpleDateFormat(if (isGerman) "dd.MM.yyyy" else "MMM d, yyyy", locale)
 
                 val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.rgb(33, 62, 54)
@@ -312,9 +316,18 @@ class DataBackupManager(
                     }
                 }
 
-                canvas.drawText("PawLens Tierpass", margin, y, titlePaint)
+                canvas.drawText(if (isGerman) "PawLens Tierpass" else "PawLens Pet Passport", margin, y, titlePaint)
                 y += 18f
-                canvas.drawText("Erstellt am ${dateFmt.format(Date())} • Lokal auf dem Gerät erzeugt", margin, y, mutedPaint)
+                canvas.drawText(
+                    if (isGerman) {
+                        "Erstellt am ${dateFmt.format(Date())} • Lokal auf dem Gerät erzeugt"
+                    } else {
+                        "Created on ${dateFmt.format(Date())} • Generated locally on device"
+                    },
+                    margin,
+                    y,
+                    mutedPaint
+                )
                 y += 16f
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                 y += 24f
@@ -349,22 +362,36 @@ class DataBackupManager(
                     }
 
                     val maxInfoChars = if (petPhoto != null) 60 else 90
-                    canvas.drawText("Tierdaten", margin, y, sectionPaint)
+                    canvas.drawText(if (isGerman) "Tierdaten" else "Pet Details", margin, y, sectionPaint)
                     y += 18f
-                    val speciesLabel = if (pet.species == "CAT") "Katze" else "Hund"
-                    val weightStr = String.format(Locale.GERMANY, "%.1f kg", pet.weightKg)
-                    val infoLines = listOf(
-                        "Name: ${pet.name} ($speciesLabel)",
-                        "Rasse: ${pet.breed.ifBlank { "Keine Angabe" }}",
-                        "Geburtsjahr: ${pet.birthYear} • Gewicht: $weightStr",
-                        "Chipnummer: ${pet.chipNumber.ifBlank { "Keine hinterlegt" }}"
-                    )
+                    val speciesLabel = if (pet.species == "CAT") {
+                        if (isGerman) "Katze" else "Cat"
+                    } else {
+                        if (isGerman) "Hund" else "Dog"
+                    }
+                    val weightStr = String.format(locale, "%.1f kg", pet.weightKg)
+                    val infoLines = if (isGerman) {
+                        listOf(
+                            "Name: ${pet.name} ($speciesLabel)",
+                            "Rasse: ${pet.breed.ifBlank { "Keine Angabe" }}",
+                            "Geburtsjahr: ${pet.birthYear} • Gewicht: $weightStr",
+                            "Chipnummer: ${pet.chipNumber.ifBlank { "Keine hinterlegt" }}"
+                        )
+                    } else {
+                        listOf(
+                            "Name: ${pet.name} ($speciesLabel)",
+                            "Breed: ${pet.breed.ifBlank { "Not specified" }}",
+                            "Birth year: ${pet.birthYear} • Weight: $weightStr",
+                            "Microchip: ${pet.chipNumber.ifBlank { "None recorded" }}"
+                        )
+                    }
                     infoLines.forEach { line ->
                         canvas.drawText(line.take(maxInfoChars), margin, y, bodyPaint)
                         y += 16f
                     }
                     if (pet.notes.isNotBlank()) {
-                        canvas.drawText("Notizen: ${pet.notes.replace('\n', ' ').take(maxInfoChars + 4)}", margin, y, bodyPaint)
+                        val notesPrefix = if (isGerman) "Notizen" else "Notes"
+                        canvas.drawText("$notesPrefix: ${pet.notes.replace('\n', ' ').take(maxInfoChars + 4)}", margin, y, bodyPaint)
                         y += 18f
                     }
                     if (petPhoto != null) {
@@ -379,18 +406,38 @@ class DataBackupManager(
                     y += 8f
                     canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                     y += 22f
-                    canvas.drawText("Tierarzt & Notfallkontakt", margin, y, sectionPaint)
+                    canvas.drawText(
+                        if (isGerman) "Tierarzt & Notfallkontakt" else "Vet & Emergency Contact",
+                        margin,
+                        y,
+                        sectionPaint
+                    )
                     y += 18f
                     if (vet.clinicName.isNotBlank()) {
-                        canvas.drawText("Praxis: ${vet.clinicName.take(80)}", margin, y, bodyPaint)
+                        canvas.drawText(
+                            "${if (isGerman) "Praxis" else "Clinic"}: ${vet.clinicName.take(80)}",
+                            margin,
+                            y,
+                            bodyPaint
+                        )
                         y += 15f
                     }
                     if (vet.phoneNumber.isNotBlank()) {
-                        canvas.drawText("Telefon: ${vet.phoneNumber.take(40)}", margin, y, bodyPaint)
+                        canvas.drawText(
+                            "${if (isGerman) "Telefon" else "Phone"}: ${vet.phoneNumber.take(40)}",
+                            margin,
+                            y,
+                            bodyPaint
+                        )
                         y += 15f
                     }
                     if (vet.emergencyNote.isNotBlank()) {
-                        canvas.drawText("Hinweis: ${vet.emergencyNote.replace('\n', ' ').take(90)}", margin, y, bodyPaint)
+                        canvas.drawText(
+                            "${if (isGerman) "Hinweis" else "Note"}: ${vet.emergencyNote.replace('\n', ' ').take(90)}",
+                            margin,
+                            y,
+                            bodyPaint
+                        )
                         y += 15f
                     }
                 }
@@ -399,23 +446,42 @@ class DataBackupManager(
                 y += 10f
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
                 y += 22f
-                canvas.drawText("Gesundheitseinträge (${entries.size})", margin, y, sectionPaint)
+                canvas.drawText(
+                    if (isGerman) "Gesundheitseinträge (${entries.size})" else "Health Records (${entries.size})",
+                    margin,
+                    y,
+                    sectionPaint
+                )
                 y += 18f
 
                 if (entries.isEmpty()) {
-                    canvas.drawText("Keine Einträge vorhanden.", margin, y, mutedPaint)
+                    canvas.drawText(
+                        if (isGerman) "Keine Einträge vorhanden." else "No records yet.",
+                        margin,
+                        y,
+                        mutedPaint
+                    )
                 } else {
                     entries.forEach { entry ->
                         ensureSpace(46f)
                         val dateText = dateFmt.format(Date(entry.timestamp))
                         val weightPart = entry.weightValue?.let {
-                            " • ${String.format(Locale.GERMANY, "%.1f kg", it)}"
+                            " • ${String.format(locale, "%.1f kg", it)}"
                         }.orEmpty()
-                        canvas.drawText("$dateText  [${entry.category}] ${entry.title.take(58)}$weightPart", margin, y, bodyPaint)
+                        val catLabel = when (entry.category.uppercase(Locale.ROOT)) {
+                            "IMPFUNG" -> if (isGerman) "IMPFUNG" else "VACCINATION"
+                            "WURMKUR" -> if (isGerman) "WURMKUR" else "DEWORMING"
+                            "GEWICHT" -> if (isGerman) "GEWICHT" else "WEIGHT"
+                            "TIERARZT" -> if (isGerman) "TIERARZT" else "VET"
+                            else -> entry.category
+                        }
+                        canvas.drawText("$dateText  [$catLabel] ${entry.title.take(58)}$weightPart", margin, y, bodyPaint)
                         y += 14f
                         val detailParts = buildList {
                             if (entry.notes.isNotBlank()) add(entry.notes.replace('\n', ' ').take(95))
-                            entry.nextDueDate?.let { add("Fällig: ${dateFmt.format(Date(it))}") }
+                            entry.nextDueDate?.let {
+                                add("${if (isGerman) "Fällig" else "Due"}: ${dateFmt.format(Date(it))}")
+                            }
                         }
                         if (detailParts.isNotEmpty()) {
                             canvas.drawText(detailParts.joinToString(" | "), margin + 10f, y, mutedPaint)

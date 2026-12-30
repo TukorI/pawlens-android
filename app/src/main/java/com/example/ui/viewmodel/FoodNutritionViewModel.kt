@@ -13,6 +13,7 @@ import com.example.data.network.OpenPetFoodFactsService
 import com.example.data.network.OpenPetFoodProduct
 import com.example.data.network.OpenSearchResult
 import com.example.data.network.OpenSearchService
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PrivacyPreferences
 import com.example.data.repository.PetRepository
 import com.example.model.PetSpecies
@@ -42,7 +43,11 @@ class FoodNutritionViewModel(
     context: Context? = null
 ) : ViewModel() {
 
-    private val privacyPreferences: PrivacyPreferences? = context?.applicationContext?.let { PrivacyPreferences(it) }
+    private val appContext: Context? = context?.applicationContext
+    private val privacyPreferences: PrivacyPreferences? = appContext?.let { PrivacyPreferences(it) }
+
+    private fun isGerman(): Boolean = appContext?.let { AppLanguageStore.isGerman(it) }
+        ?: java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
 
     private val _isLiveSearchEnabled = MutableStateFlow(privacyPreferences?.liveSearchEnabled ?: false)
     val isLiveSearchEnabled: StateFlow<Boolean> = _isLiveSearchEnabled.asStateFlow()
@@ -134,7 +139,7 @@ class FoodNutritionViewModel(
                 title = cleanName,
                 foodType = foodType,
                 kcalPer100g = clampedKcal,
-                sourceLabel = "Mein Futter"
+                sourceLabel = if (isGerman()) "Mein Futter" else "My food"
             )
         }
     }
@@ -155,7 +160,7 @@ class FoodNutritionViewModel(
             title = item.displayName,
             foodType = item.foodType,
             kcalPer100g = item.kcalPer100g,
-            sourceLabel = "Markenkatalog"
+            sourceLabel = if (isGerman()) "Markenkatalog" else "Brand catalog"
         )
     }
 
@@ -165,7 +170,7 @@ class FoodNutritionViewModel(
             title = food.name,
             foodType = food.foodType,
             kcalPer100g = food.kcalPer100g,
-            sourceLabel = "Mein Futter"
+            sourceLabel = if (isGerman()) "Mein Futter" else "My food"
         )
     }
 
@@ -238,12 +243,17 @@ class FoodNutritionViewModel(
     }
 
     fun searchOpenPetFoodFacts(query: String) {
+        val german = isGerman()
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
         if (privacyPreferences != null) {
             refreshPrivacySettings()
             if (!_isLiveSearchEnabled.value) {
-                _opffStatusMessage.value = "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um Open Pet Food Facts abzufragen."
+                _opffStatusMessage.value = if (german) {
+                    "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um Open Pet Food Facts abzufragen."
+                } else {
+                    "Online services are disabled. Enable them in Settings to search Open Pet Food Facts."
+                }
                 return
             }
         }
@@ -258,13 +268,25 @@ class FoodNutritionViewModel(
                 result.onSuccess { list ->
                     _opffResults.value = list
                     _opffStatusMessage.value = if (list.isEmpty()) {
-                        "Keine Einträge für „$trimmed“ bei Open Pet Food Facts gefunden. Tipp: Du kannst dein Futter direkt über „+ Eigenes Futter“ anlegen (auch aus Rohprotein & Rohfett)."
+                        if (german) {
+                            "Keine Einträge für „$trimmed“ bei Open Pet Food Facts gefunden. Tipp: Du kannst dein Futter direkt über „+ Eigenes Futter“ anlegen (auch aus Rohprotein & Rohfett)."
+                        } else {
+                            "No matches for \"$trimmed\" on Open Pet Food Facts. Tip: you can add your food directly via \"+ Custom food\" (including from crude protein & fat)."
+                        }
                     } else {
-                        "${list.size} Treffer aus Open Pet Food Facts geladen."
+                        if (german) {
+                            "${list.size} Treffer aus Open Pet Food Facts geladen."
+                        } else {
+                            "Loaded ${list.size} results from Open Pet Food Facts."
+                        }
                     }
                 }.onFailure {
                     _opffResults.value = emptyList()
-                    _opffStatusMessage.value = "Online-Abfrage fehlgeschlagen (keine Verbindung oder Zeitüberschreitung). Der Offline-Markenkatalog bleibt jederzeit nutzbar."
+                    _opffStatusMessage.value = if (german) {
+                        "Online-Abfrage fehlgeschlagen (keine Verbindung oder Zeitüberschreitung). Der Offline-Markenkatalog bleibt jederzeit nutzbar."
+                    } else {
+                        "Online lookup failed (no connection or timeout). The offline brand catalog remains available."
+                    }
                 }
             } finally {
                 if (opffSearchRequestId == requestId) {
@@ -350,7 +372,7 @@ class FoodNutritionViewModel(
             _wikiNoResult.value = false
             _wikiResult.value = null
             try {
-                val res = openSearchService.searchWikipedia(trimmed)
+                val res = openSearchService.searchWikipedia(trimmed, isGerman = isGerman())
                 if (wikiSearchRequestId != requestId) return@launch
                 _wikiResult.value = res
                 _wikiNoResult.value = res == null

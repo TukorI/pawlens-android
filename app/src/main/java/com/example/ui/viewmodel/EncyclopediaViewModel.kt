@@ -10,6 +10,7 @@ import com.example.data.encyclopedia.EncyclopediaArticle
 import com.example.data.encyclopedia.PetEncyclopedia
 import com.example.data.network.OpenSearchResult
 import com.example.data.network.OpenSearchService
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PrivacyPreferences
 import com.example.model.PetSpecies
 import kotlinx.coroutines.Job
@@ -31,7 +32,8 @@ class EncyclopediaViewModel(
     context: Context
 ) : ViewModel() {
 
-    private val privacyPreferences = PrivacyPreferences(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val privacyPreferences = PrivacyPreferences(appContext)
     private var nextMessageId = 1L
 
     private val _searchQuery = MutableStateFlow("")
@@ -74,7 +76,11 @@ class EncyclopediaViewModel(
         QaMessage(
             id = nextMessageId++,
             sender = "AI",
-            text = "Hallo! Ich beantworte Fragen zu Hunden und Katzen – offline aus der App und auf Wunsch zusätzlich über Wikipedia und DuckDuckGo."
+            text = if (AppLanguageStore.isGerman(appContext)) {
+                "Hallo! Ich beantworte Fragen zu Hunden und Katzen – offline aus der App und auf Wunsch zusätzlich über Wikipedia und DuckDuckGo."
+            } else {
+                "Hello! I answer questions about dogs and cats – offline from the app and optionally via Wikipedia and DuckDuckGo."
+            }
         )
     )
 
@@ -162,7 +168,7 @@ class EncyclopediaViewModel(
             _isSearchingLive.value = true
             _liveSearchNoResult.value = false
             try {
-                val res = openSearchService.searchLiveInfo(query)
+                val res = openSearchService.searchLiveInfo(query, isGerman = AppLanguageStore.isGerman(appContext))
                 if (liveSearchRequestId != requestId) return@launch
                 _liveSearchResult.value = res
                 _liveSearchNoResult.value = res == null

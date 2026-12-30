@@ -57,6 +57,7 @@ import com.example.data.ai.VisionConfig
 import com.example.data.ai.VisionProvider
 import com.example.data.ai.VisionSettingsStore
 import com.example.data.network.OpenVisionService
+import com.example.data.privacy.AppLanguageStore
 import com.example.ui.components.PawCalloutStrip
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.theme.LocalPawSemanticColors
@@ -70,6 +71,7 @@ fun LocalModelSettingsCard(
     resetVersion: Int = 0
 ) {
     val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val scope = rememberCoroutineScope()
     val modelManager = remember(context) { LocalModelManager(context) }
 
@@ -99,10 +101,18 @@ fun LocalModelSettingsCard(
                 result.onSuccess { info ->
                     activeModel = info
                     isError = false
-                    statusMessage = "Modell „${info.displayName}“ erfolgreich importiert und geprüft."
+                    statusMessage = if (isGerman) {
+                        "Modell „${info.displayName}“ erfolgreich importiert und geprüft."
+                    } else {
+                        "Model \"${info.displayName}\" imported and verified."
+                    }
                 }.onFailure { err ->
                     isError = true
-                    statusMessage = err.message ?: "Das Modell konnte nicht importiert werden."
+                    statusMessage = err.message ?: if (isGerman) {
+                        "Das Modell konnte nicht importiert werden."
+                    } else {
+                        "Could not import the model."
+                    }
                 }
                 isImporting = false
             }
@@ -123,12 +133,12 @@ fun LocalModelSettingsCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Lokales .tflite-Rassenmodell",
+                        text = if (isGerman) "Lokales .tflite-Rassenmodell" else "Local .tflite Breed Model",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "100 % offline und privat auf dem Gerät",
+                        text = if (isGerman) "100 % offline und privat auf dem Gerät" else "100% offline and private on-device",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -143,14 +153,26 @@ fun LocalModelSettingsCard(
             ) {
                 Text(
                     text = when (val model = activeModel) {
-                        null -> "Kein lokales Modell installiert. Kompatibel sind Bildklassifikations-Modelle im .tflite-Format mit eingebetteten Metadaten (z. B. trainiert auf Stanford Dogs oder Oxford-IIIT Pet)."
+                        null -> if (isGerman) {
+                            "Kein lokales Modell installiert. Kompatibel sind Bildklassifikations-Modelle im .tflite-Format mit eingebetteten Metadaten (z. B. trainiert auf Stanford Dogs oder Oxford-IIIT Pet)."
+                        } else {
+                            "No local model installed. Compatible with .tflite image classification models containing embedded metadata (e.g. trained on Stanford Dogs or Oxford-IIIT Pet)."
+                        }
                         else -> {
-                            val origin = if (model.source == LocalModelSource.BUNDLED_ASSET) "integriert" else "importiert"
-                            val base = "Aktiv ($origin): ${model.displayName}"
+                            val origin = if (model.source == LocalModelSource.BUNDLED_ASSET) {
+                                if (isGerman) "integriert" else "bundled"
+                            } else {
+                                if (isGerman) "importiert" else "imported"
+                            }
+                            val base = "${if (isGerman) "Aktiv" else "Active"} ($origin): ${model.displayName}"
                             if (model.displayName.contains("efficientnet", ignoreCase = true) ||
                                 model.displayName.contains("imagenet", ignoreCase = true)
                             ) {
-                                "$base\nHinweis: Dieses Modell ist allgemein trainiert (nicht speziell für Haustierrassen oder Mischlinge) und liefert daher oft ungenaue Treffer. Ein reines Rassenmodell oder ein optionaler Bilddienst liefert deutlich bessere Ergebnisse."
+                                if (isGerman) {
+                                    "$base\nHinweis: Dieses Modell ist allgemein trainiert (nicht speziell für Haustierrassen oder Mischlinge) und liefert daher oft ungenaue Treffer. Ein reines Rassenmodell oder ein optionaler Bilddienst liefert deutlich bessere Ergebnisse."
+                                } else {
+                                    "$base\nNote: This is a general-purpose model (not specialized for pet breeds or mixes) and may produce inaccurate matches. A dedicated breed model or an optional vision service provides better results."
+                                }
                             } else {
                                 base
                             }
@@ -163,7 +185,11 @@ fun LocalModelSettingsCard(
             }
 
             Text(
-                text = "Lizenz-Tipp: Für öffentliche Apps eignen sich Modelle auf Basis von Oxford-IIIT Pet (CC BY-SA 4.0). Modelle aus Stanford Dogs sind nur für private/nicht-kommerzielle Tests gedacht.",
+                text = if (isGerman) {
+                    "Lizenz-Tipp: Für öffentliche Apps eignen sich Modelle auf Basis von Oxford-IIIT Pet (CC BY-SA 4.0). Modelle aus Stanford Dogs sind nur für private/nicht-kommerzielle Tests gedacht."
+                } else {
+                    "License tip: For public apps, models trained on Oxford-IIIT Pet (CC BY-SA 4.0) are suitable. Stanford Dogs models are intended for private/non-commercial testing only."
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -186,7 +212,11 @@ fun LocalModelSettingsCard(
                             modelPickerLauncher.launch(arrayOf("*/*"))
                         } catch (_: ActivityNotFoundException) {
                             isError = true
-                            statusMessage = "Auf diesem Gerät wurde kein Dateimanager zum Auswählen gefunden."
+                            statusMessage = if (isGerman) {
+                                "Auf diesem Gerät wurde kein Dateimanager zum Auswählen gefunden."
+                            } else {
+                                "No file manager was found on this device."
+                            }
                         }
                     },
                     enabled = !isImporting,
@@ -200,11 +230,11 @@ fun LocalModelSettingsCard(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Prüfe …", maxLines = 1)
+                        Text(if (isGerman) "Prüfe …" else "Checking…", maxLines = 1)
                     } else {
                         Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(".tflite importieren", maxLines = 1)
+                        Text(if (isGerman) ".tflite importieren" else "Import .tflite", maxLines = 1)
                     }
                 }
 
@@ -214,13 +244,13 @@ fun LocalModelSettingsCard(
                             modelManager.removeImportedModel()
                             activeModel = modelManager.getActiveModel()
                             isError = false
-                            statusMessage = "Importiertes Modell entfernt."
+                            statusMessage = if (isGerman) "Importiertes Modell entfernt." else "Imported model removed."
                         },
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Entfernen", maxLines = 1)
+                        Text(if (isGerman) "Entfernen" else "Remove", maxLines = 1)
                     }
                 }
             }
@@ -234,6 +264,7 @@ fun RemoteVisionSettingsCard(
     resetVersion: Int = 0
 ) {
     val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val scope = rememberCoroutineScope()
     val settingsStore = remember(context) { VisionSettingsStore(context) }
     val visionService = remember { OpenVisionService() }
@@ -311,12 +342,16 @@ fun RemoteVisionSettingsCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Optionale offene Bilderkennung",
+                            text = if (isGerman) "Optionale offene Bilderkennung" else "Optional Open Vision Service",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Ollama, OpenRouter, Mistral Pixtral oder Hugging Face",
+                            text = if (isGerman) {
+                                "Ollama, OpenRouter, Mistral Pixtral oder Hugging Face"
+                            } else {
+                                "Ollama, OpenRouter, Mistral Pixtral, or Hugging Face"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -337,7 +372,11 @@ fun RemoteVisionSettingsCard(
                                 newApiKey = null
                             )
                             feedbackIsError = false
-                            feedbackText = "Externe Bilderkennung deaktiviert – Fotos bleiben rein lokal."
+                            feedbackText = if (isGerman) {
+                                "Externe Bilderkennung deaktiviert – Fotos bleiben rein lokal."
+                            } else {
+                                "External vision disabled – photos remain strictly local."
+                            }
                         } else {
                             val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp)
                             val keyReady = !selectedProvider.requiresApiKey || hasKeyForSelected || apiKeyInput.isNotBlank()
@@ -357,14 +396,26 @@ fun RemoteVisionSettingsCard(
                                 }
                                 if (!savedOk) {
                                     feedbackIsError = true
-                                    feedbackText = "Der API-Schlüssel konnte nicht im Android Keystore verschlüsselt werden."
+                                    feedbackText = if (isGerman) {
+                                        "Der API-Schlüssel konnte nicht im Android Keystore verschlüsselt werden."
+                                    } else {
+                                        "Could not encrypt the API key in Android Keystore."
+                                    }
                                 } else {
                                     feedbackIsError = false
-                                    feedbackText = "Aktiviert für ${selectedProvider.labelDe}."
+                                    feedbackText = if (isGerman) {
+                                        "Aktiviert für ${selectedProvider.label(true)}."
+                                    } else {
+                                        "Enabled for ${selectedProvider.label(false)}."
+                                    }
                                 }
                             } else {
                                 feedbackIsError = false
-                                feedbackText = "Bitte Anbieter, URL und ggf. API-Schlüssel prüfen und auf „Speichern“ tippen."
+                                feedbackText = if (isGerman) {
+                                    "Bitte Anbieter, URL und ggf. API-Schlüssel prüfen und auf „Speichern“ tippen."
+                                } else {
+                                    "Please check provider, URL, and API key (if required) and tap Save."
+                                }
                             }
                         }
                     },
@@ -375,13 +426,17 @@ fun RemoteVisionSettingsCard(
             PawCalloutStrip(
                 accentColor = semanticColors.statusWarningBar,
                 containerColor = semanticColors.statusWarningContainer.copy(alpha = 0.7f),
-                title = "Datenschutz-Hinweis zu Vision-Diensten",
-                body = "Nur auf deinen Wunsch aktiv: Ein gewähltes Foto wird verkleinert (max. 1024 px) und direkt an den hier eingestellten Dienst gesendet – nicht an Google oder den Entwickler."
+                title = if (isGerman) "Datenschutz-Hinweis zu Vision-Diensten" else "Vision Service Privacy Notice",
+                body = if (isGerman) {
+                    "Nur auf deinen Wunsch aktiv: Ein gewähltes Foto wird verkleinert (max. 1024 px) und direkt an den hier eingestellten Dienst gesendet – nicht an Google oder den Entwickler."
+                } else {
+                    "Only active on request: a chosen photo is resized (max 1024 px) and sent directly to the service configured here – never to Google or the developer."
+                }
             )
 
             if (remoteEnabled) {
                 Text(
-                    text = "Anbieter wählen:",
+                    text = if (isGerman) "Anbieter wählen:" else "Choose provider:",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -397,19 +452,23 @@ fun RemoteVisionSettingsCard(
                                     apiKeyInput = ""
                                     feedbackIsError = false
                                     feedbackText = if (storedKeyProvider != null && storedKeyProvider != provider) {
-                                        "Hinweis: Der gespeicherte Schlüssel gehört zu ${storedKeyProvider?.labelDe} und wird nicht an ${provider.labelDe} gesendet."
+                                        if (isGerman) {
+                                            "Hinweis: Der gespeicherte Schlüssel gehört zu ${storedKeyProvider?.label(true)} und wird nicht an ${provider.label(true)} gesendet."
+                                        } else {
+                                            "Note: The stored key belongs to ${storedKeyProvider?.label(false)} and will not be sent to ${provider.label(false)}."
+                                        }
                                     } else {
                                         null
                                     }
                                 }
                             },
-                            label = { Text(provider.labelDe) }
+                            label = { Text(provider.label(isGerman)) }
                         )
                     }
                 }
 
                 Text(
-                    text = selectedProvider.helperHintDe,
+                    text = selectedProvider.helperHint(isGerman),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -417,7 +476,7 @@ fun RemoteVisionSettingsCard(
                 OutlinedTextField(
                     value = endpointUrl,
                     onValueChange = { endpointUrl = it },
-                    label = { Text("Server-URL") },
+                    label = { Text(if (isGerman) "Server-URL" else "Server URL") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
@@ -426,8 +485,10 @@ fun RemoteVisionSettingsCard(
                 OutlinedTextField(
                     value = modelName,
                     onValueChange = { modelName = it },
-                    label = { Text("Modellname") },
-                    placeholder = { Text(selectedProvider.defaultModel.ifBlank { "z. B. qwen2.5vl" }) },
+                    label = { Text(if (isGerman) "Modellname" else "Model name") },
+                    placeholder = {
+                        Text(selectedProvider.defaultModel.ifBlank { if (isGerman) "z. B. qwen2.5vl" else "e.g. qwen2.5vl" })
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
@@ -441,12 +502,16 @@ fun RemoteVisionSettingsCard(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Lokales HTTP erlauben",
+                                text = if (isGerman) "Lokales HTTP erlauben" else "Allow local HTTP",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Nur für localhost, 127.0.0.1 oder 10.0.2.2 (z. B. lokaler Dienst auf demselben Gerät oder im Heimnetz).",
+                                text = if (isGerman) {
+                                    "Nur für localhost, 127.0.0.1 oder 10.0.2.2 (z. B. lokaler Dienst auf demselben Gerät oder im Heimnetz)."
+                                } else {
+                                    "Only for localhost, 127.0.0.1, or 10.0.2.2 (e.g. local service on this device or home network)."
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -465,9 +530,17 @@ fun RemoteVisionSettingsCard(
                     label = {
                         Text(
                             when {
-                                hasKeyForSelected -> "Neuer API-Schlüssel (für ${selectedProvider.labelDe} gespeichert)"
-                                selectedProvider.requiresApiKey -> "Eigener API-Schlüssel (erforderlich)"
-                                else -> "API-Schlüssel (optional)"
+                                hasKeyForSelected -> if (isGerman) {
+                                    "Neuer API-Schlüssel (für ${selectedProvider.label(true)} gespeichert)"
+                                } else {
+                                    "New API key (saved for ${selectedProvider.label(false)})"
+                                }
+                                selectedProvider.requiresApiKey -> if (isGerman) {
+                                    "Eigener API-Schlüssel (erforderlich)"
+                                } else {
+                                    "Your API key (required)"
+                                }
+                                else -> if (isGerman) "API-Schlüssel (optional)" else "API key (optional)"
                             }
                         )
                     },
@@ -478,7 +551,11 @@ fun RemoteVisionSettingsCard(
                         IconButton(onClick = { showApiKey = !showApiKey }) {
                             Icon(
                                 imageVector = if (showApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (showApiKey) "Schlüssel verbergen" else "Schlüssel anzeigen"
+                                contentDescription = if (showApiKey) {
+                                    if (isGerman) "Schlüssel verbergen" else "Hide key"
+                                } else {
+                                    if (isGerman) "Schlüssel anzeigen" else "Show key"
+                                }
                             )
                         }
                     },
@@ -503,17 +580,25 @@ fun RemoteVisionSettingsCard(
                             val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp)
                             if (check.normalizedUrl == null) {
                                 feedbackIsError = true
-                                feedbackText = check.errorGerman ?: "Ungültige URL."
+                                feedbackText = check.errorGerman ?: if (isGerman) "Ungültige URL." else "Invalid URL."
                                 return@Button
                             }
                             if (modelName.isBlank()) {
                                 feedbackIsError = true
-                                feedbackText = "Bitte einen Modellnamen eingeben."
+                                feedbackText = if (isGerman) {
+                                    "Bitte einen Modellnamen eingeben."
+                                } else {
+                                    "Please enter a model name."
+                                }
                                 return@Button
                             }
                             if (selectedProvider.requiresApiKey && apiKeyInput.isBlank() && !hasKeyForSelected) {
                                 feedbackIsError = true
-                                feedbackText = "Bitte einen API-Schlüssel für ${selectedProvider.labelDe} eingeben."
+                                feedbackText = if (isGerman) {
+                                    "Bitte einen API-Schlüssel für ${selectedProvider.label(true)} eingeben."
+                                } else {
+                                    "Please enter an API key for ${selectedProvider.label(false)}."
+                                }
                                 return@Button
                             }
                             val savedOk = settingsStore.saveConfig(
@@ -527,7 +612,11 @@ fun RemoteVisionSettingsCard(
                             endpointUrl = check.normalizedUrl
                             if (!savedOk) {
                                 feedbackIsError = true
-                                feedbackText = "Der API-Schlüssel konnte nicht im Android Keystore verschlüsselt werden."
+                                feedbackText = if (isGerman) {
+                                    "Der API-Schlüssel konnte nicht im Android Keystore verschlüsselt werden."
+                                } else {
+                                    "Could not encrypt the API key in Android Keystore."
+                                }
                                 return@Button
                             }
                             if (apiKeyInput.isNotBlank()) {
@@ -536,15 +625,19 @@ fun RemoteVisionSettingsCard(
                             }
                             feedbackIsError = false
                             feedbackText = if (hasKeyForSelected || storedKeyProvider == selectedProvider) {
-                                "Einstellungen gespeichert (Schlüssel verschlüsselt im Android Keystore)."
+                                if (isGerman) {
+                                    "Einstellungen gespeichert (Schlüssel verschlüsselt im Android Keystore)."
+                                } else {
+                                    "Settings saved (key encrypted in Android Keystore)."
+                                }
                             } else {
-                                "Einstellungen gespeichert."
+                                if (isGerman) "Einstellungen gespeichert." else "Settings saved."
                             }
                         },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("save_vision_settings_button")
                     ) {
-                        Text("Speichern", maxLines = 1)
+                        Text(if (isGerman) "Speichern" else "Save", maxLines = 1)
                     }
 
                     OutlinedButton(
@@ -568,7 +661,11 @@ fun RemoteVisionSettingsCard(
                                     feedbackText = msg
                                 }.onFailure { err ->
                                     feedbackIsError = true
-                                    feedbackText = err.message ?: "Verbindungstest fehlgeschlagen."
+                                    feedbackText = err.message ?: if (isGerman) {
+                                        "Verbindungstest fehlgeschlagen."
+                                    } else {
+                                        "Connection test failed."
+                                    }
                                 }
                                 isTesting = false
                             }
@@ -581,7 +678,7 @@ fun RemoteVisionSettingsCard(
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(6.dp))
                         }
-                        Text("Verbindung prüfen", maxLines = 1)
+                        Text(if (isGerman) "Verbindung prüfen" else "Test connection", maxLines = 1)
                     }
                 }
 
@@ -592,14 +689,24 @@ fun RemoteVisionSettingsCard(
                             storedKeyProvider = null
                             apiKeyInput = ""
                             feedbackIsError = false
-                            feedbackText = "Gespeicherter API-Schlüssel wurde gelöscht."
+                            feedbackText = if (isGerman) {
+                                "Gespeicherter API-Schlüssel wurde gelöscht."
+                            } else {
+                                "Stored API key deleted."
+                            }
                         },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Schlüssel löschen (${storedKeyProvider?.labelDe})")
+                        Text(
+                            if (isGerman) {
+                                "Schlüssel löschen (${storedKeyProvider?.label(true)})"
+                            } else {
+                                "Delete key (${storedKeyProvider?.label(false)})"
+                            }
+                        )
                     }
                 }
             }

@@ -66,6 +66,7 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.data.network.OpenSearchResult
 import com.example.data.network.OpenSearchService
+import com.example.data.privacy.AppLanguageStore
 import com.example.model.PetSpecies
 import com.example.model.ToxicFoodItem
 import com.example.model.ToxicityLevel
@@ -94,6 +95,8 @@ fun FoodNutritionScreen(
     val effectiveSpecies = remember(speciesFilter, petProfiles) {
         viewModel.resolveEffectiveSpecies(petProfiles)
     }
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
     val semanticColors = LocalPawSemanticColors.current
 
     LaunchedEffect(Unit) {
@@ -113,7 +116,7 @@ fun FoodNutritionScreen(
     ) {
         item {
             PawScreenHeader(
-                eyebrow = "NAHRUNG & SICHERHEIT",
+                eyebrow = if (isGerman) "NAHRUNG & SICHERHEIT" else "NUTRITION & SAFETY",
                 title = stringResource(R.string.food_title),
                 subtitle = stringResource(R.string.food_subtitle)
             )
@@ -213,7 +216,12 @@ fun FoodNutritionScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    listOf("Schokolade", "Zitrone", "Zwiebeln", "Xylit", "Trauben", "Kaffee", "Pizza", "Reis").forEach { term ->
+                    val quickTerms = if (isGerman) {
+                        listOf("Schokolade", "Zitrone", "Zwiebeln", "Xylit", "Trauben", "Kaffee", "Pizza", "Reis")
+                    } else {
+                        listOf("Chocolate", "Lemon", "Onions", "Xylitol", "Grapes", "Coffee", "Pizza", "Rice")
+                    }
+                    quickTerms.forEach { term ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
@@ -265,7 +273,11 @@ fun FoodNutritionScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Kein lokales Lebensmittel gefunden für „$searchQuery“.\nNutze unten die DuckDuckGo-Suche oder frage im Zweifel den Tierarzt!",
+                            text = if (isGerman) {
+                                "Kein lokales Lebensmittel gefunden für „$searchQuery“.\nNutze unten die DuckDuckGo-Suche oder frage im Zweifel den Tierarzt!"
+                            } else {
+                                "No local food match for “$searchQuery”.\nUse DuckDuckGo search below or ask your veterinarian when in doubt!"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -325,6 +337,7 @@ private fun FoodCard(
     onFetchWiki: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
     val noBrowserMessage = stringResource(R.string.error_no_browser)
     var expanded by remember(item.id, forceExpanded) { mutableStateOf(forceExpanded) }
     var browserError by remember(item.id) { mutableStateOf<String?>(null) }
@@ -392,7 +405,7 @@ private fun FoodCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = item.level.labelDe,
+                            text = item.level.label(isGerman),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = levelColor
@@ -406,14 +419,14 @@ private fun FoodCard(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Gefahrenstoff: ${item.toxicAgent}",
+                        text = if (isGerman) "Gefahrenstoff: ${item.toxicAgent}" else "Agent: ${item.toxicAgent}",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Symptome & Vergiftungsbild: ${item.symptoms}",
+                        text = if (isGerman) "Symptome & Vergiftungsbild: ${item.symptoms}" else "Symptoms & effects: ${item.symptoms}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -421,7 +434,7 @@ private fun FoodCard(
                     PawCalloutStrip(
                         accentColor = levelBar,
                         containerColor = levelBg,
-                        title = "Tierärztliche Handlungsempfehlung",
+                        title = if (isGerman) "Tierärztliche Handlungsempfehlung" else "Veterinary recommendation",
                         body = item.emergencyAdvice
                     )
                     if (item.safeServingTip != null) {
@@ -429,7 +442,7 @@ private fun FoodCard(
                         PawCalloutStrip(
                             accentColor = MaterialTheme.colorScheme.primary,
                             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                            title = "Zubereitung & sichere Portionsgröße",
+                            title = if (isGerman) "Zubereitung & sichere Portionsgröße" else "Preparation & safe serving",
                             body = item.safeServingTip
                         )
                     }
@@ -442,9 +455,9 @@ private fun FoodCard(
                     }
                     val ddgTerm = preferredSearchTerm?.takeIf { it.length >= 2 } ?: cleanTerm
                     val cardSpecies = effectiveSpecies ?: item.appliesTo
-                    val ddgLabel = speciesDuckDuckGoLabel(cardSpecies)
-                    val ddgUrl = remember(ddgTerm, cardSpecies) {
-                        OpenSearchService.buildDuckDuckGoPetSearchUrl(ddgTerm, cardSpecies)
+                    val ddgLabel = speciesDuckDuckGoLabel(cardSpecies, isGerman)
+                    val ddgUrl = remember(ddgTerm, cardSpecies, isGerman) {
+                        OpenSearchService.buildDuckDuckGoPetSearchUrl(ddgTerm, cardSpecies, isGerman)
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -497,7 +510,7 @@ private fun FoodCard(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Zutat allgemein nachschlagen (Wikipedia)",
+                                text = if (isGerman) "Zutat allgemein nachschlagen (Wikipedia)" else "Look up ingredient on Wikipedia",
                                 style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1,
                                 softWrap = false,
@@ -508,7 +521,7 @@ private fun FoodCard(
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Hinweis: Kein Ersatz für eine tierärztliche Beratung.",
+                        text = stringResource(R.string.food_disclaimer),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -562,10 +575,18 @@ internal fun OnlineServicesStatusStrip(
     }
 }
 
-private fun speciesDuckDuckGoLabel(species: PetSpecies?): String = when (species) {
-    PetSpecies.DOG -> "Für Hund bei DuckDuckGo suchen"
-    PetSpecies.CAT -> "Für Katze bei DuckDuckGo suchen"
-    null -> "Für Hund & Katze bei DuckDuckGo suchen"
+private fun speciesDuckDuckGoLabel(species: PetSpecies?, isGerman: Boolean): String = if (isGerman) {
+    when (species) {
+        PetSpecies.DOG -> "DuckDuckGo-Suche (Hund)"
+        PetSpecies.CAT -> "DuckDuckGo-Suche (Katze)"
+        null -> "Bei DuckDuckGo suchen"
+    }
+} else {
+    when (species) {
+        PetSpecies.DOG -> "DuckDuckGo Search (Dog)"
+        PetSpecies.CAT -> "DuckDuckGo Search (Cat)"
+        null -> "Search on DuckDuckGo"
+    }
 }
 
 @Composable
@@ -581,15 +602,16 @@ private fun OnlineFoodKnowledgeCard(
     onDismiss: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
     val noBrowserMessage = stringResource(R.string.error_no_browser)
     var browserError by remember(searchQuery) { mutableStateOf<String?>(null) }
-    val ddgQueryText = remember(searchQuery, effectiveSpecies) {
-        OpenSearchService.buildDuckDuckGoFoodQuery(searchQuery, effectiveSpecies)
+    val ddgQueryText = remember(searchQuery, effectiveSpecies, isGerman) {
+        OpenSearchService.buildDuckDuckGoFoodQuery(searchQuery, effectiveSpecies, isGerman)
     }
-    val ddgUrl = remember(searchQuery, effectiveSpecies) {
-        OpenSearchService.buildDuckDuckGoPetSearchUrl(searchQuery, effectiveSpecies)
+    val ddgUrl = remember(searchQuery, effectiveSpecies, isGerman) {
+        OpenSearchService.buildDuckDuckGoPetSearchUrl(searchQuery, effectiveSpecies, isGerman)
     }
-    val ddgButtonLabel = speciesDuckDuckGoLabel(effectiveSpecies)
+    val ddgButtonLabel = speciesDuckDuckGoLabel(effectiveSpecies, isGerman)
 
     PawHairlineCard(
         cornerRadius = 16.dp,
@@ -616,7 +638,11 @@ private fun OnlineFoodKnowledgeCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (wikiResult != null) "Allgemeine Info (Wikipedia)" else "Online nachschlagen",
+                        text = if (wikiResult != null) {
+                            if (isGerman) "Allgemeine Info (Wikipedia)" else "General info (Wikipedia)"
+                        } else {
+                            if (isGerman) "Online nachschlagen" else "Look up online"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -627,7 +653,7 @@ private fun OnlineFoodKnowledgeCard(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Clear,
-                            contentDescription = "Schließen",
+                            contentDescription = stringResource(R.string.action_clear),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -636,7 +662,7 @@ private fun OnlineFoodKnowledgeCard(
 
             if (ddgUrl != null && wikiResult == null) {
                 Text(
-                    text = "Passende Suche im Browser: „$ddgQueryText“",
+                    text = if (isGerman) "Suche im Browser: „$ddgQueryText“" else "Browser search: “$ddgQueryText”",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -693,7 +719,7 @@ private fun OnlineFoodKnowledgeCard(
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Lade allgemeine Infos zu „$searchQuery“…",
+                        text = if (isGerman) "Lade allgemeine Infos zu „$searchQuery“…" else "Loading general info for “$searchQuery”…",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -739,7 +765,11 @@ private fun OnlineFoodKnowledgeCard(
                 )
 
                 Text(
-                    text = "Hinweis: Wikipedia beschreibt nur die Zutat allgemein – nicht, ob sie für dein Tier verträglich ist. Für echte Tier-Ratgeber nutze die DuckDuckGo-Suche.",
+                    text = if (isGerman) {
+                        "Hinweis: Wikipedia beschreibt nur die Zutat allgemein – nicht, ob sie für dein Tier verträglich ist. Für echte Tier-Ratgeber nutze die DuckDuckGo-Suche."
+                    } else {
+                        "Note: Wikipedia only describes the ingredient in general — not whether it is safe for pets. Use DuckDuckGo search for pet-specific guidance."
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -777,7 +807,7 @@ private fun OnlineFoodKnowledgeCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Quelle: ${wikiResult.sourceName}",
+                        text = if (isGerman) "Quelle: ${wikiResult.sourceName}" else "Source: ${wikiResult.sourceName}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.weight(1f),
@@ -802,7 +832,7 @@ private fun OnlineFoodKnowledgeCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Artikel öffnen",
+                                text = if (isGerman) "Artikel öffnen" else "Open article",
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 softWrap = false,
@@ -813,7 +843,11 @@ private fun OnlineFoodKnowledgeCard(
                 }
             } else if (noResult) {
                 Text(
-                    text = "Kein Wikipedia-Eintrag für „$searchQuery“ gefunden (oder offline). Nutze oben die DuckDuckGo-Suche für tierbezogene Treffer.",
+                    text = if (isGerman) {
+                        "Kein Wikipedia-Eintrag für „$searchQuery“ gefunden (oder offline). Nutze oben die DuckDuckGo-Suche für tierbezogene Treffer."
+                    } else {
+                        "No Wikipedia entry found for “$searchQuery” (or offline). Use DuckDuckGo search above for pet-specific results."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -822,7 +856,7 @@ private fun OnlineFoodKnowledgeCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Wikipedia erneut prüfen",
+                        text = if (isGerman) "Wikipedia erneut prüfen" else "Retry Wikipedia",
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -840,7 +874,7 @@ private fun OnlineFoodKnowledgeCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Zutat allgemein bei Wikipedia laden",
+                        text = if (isGerman) "Zutat allgemein bei Wikipedia laden" else "Load general info on Wikipedia",
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis

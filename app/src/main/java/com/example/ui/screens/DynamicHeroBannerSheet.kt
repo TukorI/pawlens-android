@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +53,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.HeroBannerMode
 import java.io.File
 
@@ -73,6 +75,7 @@ internal fun HeroBannerPickerSheet(
     onPickActivePetPhoto: () -> Unit
 ) {
     val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -341,9 +344,9 @@ internal fun HeroBannerPickerSheet(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (activePetPhotoFile != null) {
-                            "Tierfoto von „${activePet.name}“ ändern"
+                            if (isGerman) "Tierfoto von „${activePet.name}“ ändern" else "Change photo for \"${activePet.name}\""
                         } else {
-                            "Foto für „${activePet.name}“ setzen"
+                            if (isGerman) "Foto für „${activePet.name}“ setzen" else "Set photo for \"${activePet.name}\""
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.food.ToxicFoodDatabase
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
 import com.example.model.PetSpecies
@@ -60,7 +61,6 @@ import com.example.model.ToxicityLevel
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.theme.LocalPawSemanticColors
-import java.util.Locale
 
 /**
  * High-contrast, calm 1-tap emergency sheet combining active pet dosing facts (weight, chip),
@@ -75,6 +75,8 @@ fun EmergencyModeSheet(
     onOpenVetSettings: () -> Unit
 ) {
     val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semanticColors = LocalPawSemanticColors.current
 
@@ -218,7 +220,9 @@ fun EmergencyModeSheet(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PawEyebrow(text = stringResource(R.string.emergency_pet_facts_eyebrow))
-                        val speciesLabel = if (pet.species == "CAT") "Katze" else "Hund"
+                        val speciesLabel = stringResource(
+                            if (pet.species == "CAT") R.string.species_cat_chip else R.string.species_dog_chip
+                        )
                         Text(
                             text = "${pet.name} • $speciesLabel${pet.breed.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()}",
                             style = MaterialTheme.typography.titleSmall,
@@ -236,7 +240,7 @@ fun EmergencyModeSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "${String.format(Locale.GERMANY, "%.1f", pet.weightKg)} kg",
+                                    text = "${String.format(locale, "%.1f", pet.weightKg)} kg",
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.primary
@@ -284,7 +288,7 @@ fun EmergencyModeSheet(
                         if (pet.notes.isNotBlank()) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Text(
-                                text = "Besonderheiten: ${pet.notes}",
+                                text = stringResource(R.string.emergency_notes_prefix, pet.notes),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -316,17 +320,17 @@ fun EmergencyModeSheet(
                             ToxicityLevel.TOXIC -> Triple(
                                 semanticColors.statusDangerContainer,
                                 semanticColors.statusOnDangerContainer,
-                                item.level.labelDe
+                                item.level.label(isGerman)
                             )
                             ToxicityLevel.CAUTION -> Triple(
                                 semanticColors.statusWarningContainer,
                                 semanticColors.statusOnWarningContainer,
-                                item.level.labelDe
+                                item.level.label(isGerman)
                             )
                             ToxicityLevel.SAFE -> Triple(
                                 semanticColors.statusSafeContainer,
                                 semanticColors.statusOnSafeContainer,
-                                item.level.labelDe
+                                item.level.label(isGerman)
                             )
                         }
                         Surface(

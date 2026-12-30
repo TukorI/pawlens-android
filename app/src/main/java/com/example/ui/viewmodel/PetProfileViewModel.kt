@@ -20,6 +20,7 @@ import com.example.data.passport.NormalizedCropRect
 import com.example.data.passport.ParsedPassportEntry
 import com.example.data.passport.ParsedTierpassResult
 import com.example.data.passport.TierpassScanCoordinator
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.HeroBannerStore
 import com.example.data.privacy.PetPhotoStore
@@ -66,6 +67,7 @@ class PetProfileViewModel(
 
     @SuppressLint("StaticFieldLeak")
     private val appContext: Context = context.applicationContext
+    private fun isGerman(): Boolean = AppLanguageStore.isGerman(appContext)
     private val vetStore = VetContactStore(appContext)
     private val petPhotoStore = PetPhotoStore(appContext)
     private val themeStore = ThemePreferenceStore(appContext)
@@ -208,7 +210,7 @@ class PetProfileViewModel(
         proAccessManager.unlockAsSupporter()
         proAccessManager.dismissProPrompt()
         _operationIsError.value = false
-        _operationMessage.value = appContext.getString(R.string.pro_unlocked_toast)
+        _operationMessage.value = AppLanguageStore.wrapContext(appContext).getString(R.string.pro_unlocked_toast)
     }
 
     fun resetSupporterPro() {
@@ -244,14 +246,23 @@ class PetProfileViewModel(
         radiusMeters: Int = 5_000,
         categoryFilter: NearbyPlaceCategory? = null
     ) {
+        val german = isGerman()
         val trimmed = locationQuery.trim()
         if (trimmed.length < 2) {
-            _nearbyError.value = "Bitte gib eine PLZ oder einen Ort ein."
+            _nearbyError.value = if (german) {
+                "Bitte gib eine PLZ oder einen Ort ein."
+            } else {
+                "Please enter a postal code or city."
+            }
             return
         }
         refreshPrivacySettings()
         if (!_isLiveSearchEnabled.value) {
-            _nearbyError.value = "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um OpenStreetMap abzufragen."
+            _nearbyError.value = if (german) {
+                "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um OpenStreetMap abzufragen."
+            } else {
+                "Online services are disabled. Enable them in Settings to query OpenStreetMap."
+            }
             return
         }
         nearbySearchJob?.cancel()
@@ -265,17 +276,26 @@ class PetProfileViewModel(
                 val result = openStreetMapService.searchNearby(
                     locationQuery = trimmed,
                     radiusMeters = radiusMeters,
-                    categoryFilter = categoryFilter
+                    categoryFilter = categoryFilter,
+                    isGerman = german
                 )
                 if (nearbySearchRequestId != requestId) return@launch
                 result.onSuccess { res ->
                     _nearbyLocationLabel.value = res.location.displayName
                     _nearbyPlaces.value = res.places
                     if (res.places.isEmpty()) {
-                        _nearbyError.value = "Im Umkreis von ${radiusMeters / 1000} km um ${res.location.displayName} wurden keine Einträge gefunden."
+                        _nearbyError.value = if (german) {
+                            "Im Umkreis von ${radiusMeters / 1000} km um ${res.location.displayName} wurden keine Einträge gefunden."
+                        } else {
+                            "No places found within ${radiusMeters / 1000} km of ${res.location.displayName}."
+                        }
                     }
                 }.onFailure { err ->
-                    _nearbyError.value = err.message ?: "OpenStreetMap konnte nicht erreicht werden (keine Verbindung oder Zeitüberschreitung)."
+                    _nearbyError.value = err.message ?: if (german) {
+                        "OpenStreetMap konnte nicht erreicht werden (keine Verbindung oder Zeitüberschreitung)."
+                    } else {
+                        "Could not reach OpenStreetMap (no connection or timeout)."
+                    }
                 }
             } finally {
                 if (nearbySearchRequestId == requestId) {
@@ -296,14 +316,23 @@ class PetProfileViewModel(
     }
 
     fun searchWalkWeather(locationQuery: String) {
+        val german = isGerman()
         val trimmed = locationQuery.trim()
         if (trimmed.length < 2) {
-            _walkWeatherError.value = "Bitte gib eine PLZ oder einen Ort ein."
+            _walkWeatherError.value = if (german) {
+                "Bitte gib eine PLZ oder einen Ort ein."
+            } else {
+                "Please enter a postal code or city."
+            }
             return
         }
         refreshPrivacySettings()
         if (!_isLiveSearchEnabled.value) {
-            _walkWeatherError.value = "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um das Gassi-Wetter abzufragen."
+            _walkWeatherError.value = if (german) {
+                "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um das Gassi-Wetter abzufragen."
+            } else {
+                "Online services are disabled. Enable them in Settings to check walk weather."
+            }
             return
         }
         privacyPreferences.weatherLocationQuery = trimmed
@@ -314,13 +343,17 @@ class PetProfileViewModel(
             _isLoadingWeather.value = true
             _walkWeatherError.value = null
             try {
-                val result = walkWeatherService.fetchWalkWeather(trimmed)
+                val result = walkWeatherService.fetchWalkWeather(trimmed, isGerman = german)
                 if (weatherRequestId != requestId) return@launch
                 result.onSuccess { report ->
                     _walkWeatherReport.value = report
                 }.onFailure { err ->
                     _walkWeatherReport.value = null
-                    _walkWeatherError.value = err.message ?: "Wetterdaten konnten nicht geladen werden."
+                    _walkWeatherError.value = err.message ?: if (german) {
+                        "Wetterdaten konnten nicht geladen werden."
+                    } else {
+                        "Could not load weather data."
+                    }
                 }
             } finally {
                 if (weatherRequestId == requestId) {
@@ -351,7 +384,7 @@ class PetProfileViewModel(
         vetStore.save(contact)
         _vetContact.value = vetStore.load()
         _operationIsError.value = false
-        _operationMessage.value = "Tierarztkontakt gespeichert."
+        _operationMessage.value = if (isGerman()) "Tierarztkontakt gespeichert." else "Vet contact saved."
     }
 
     fun savePetPhoto(
@@ -360,14 +393,19 @@ class PetProfileViewModel(
         onResult: ((Boolean, String?) -> Unit)? = null
     ) {
         viewModelScope.launch {
+            val german = isGerman()
             val result = petPhotoStore.savePhoto(petId, sourceUri)
             result.onSuccess {
                 _photoVersion.value += 1
                 _operationIsError.value = false
-                _operationMessage.value = "Tierfoto lokal gespeichert."
+                _operationMessage.value = if (german) "Tierfoto lokal gespeichert." else "Pet photo saved locally."
                 onResult?.invoke(true, null)
             }.onFailure { err ->
-                val message = err.message ?: "Das Tierfoto konnte nicht gespeichert werden."
+                val message = err.message ?: if (german) {
+                    "Das Tierfoto konnte nicht gespeichert werden."
+                } else {
+                    "Could not save the pet photo."
+                }
                 _operationIsError.value = true
                 _operationMessage.value = message
                 onResult?.invoke(false, message)
@@ -382,7 +420,7 @@ class PetProfileViewModel(
             }
             _photoVersion.value += 1
             _operationIsError.value = false
-            _operationMessage.value = "Tierfoto entfernt."
+            _operationMessage.value = if (isGerman()) "Tierfoto entfernt." else "Pet photo removed."
         }
     }
 
@@ -431,9 +469,10 @@ class PetProfileViewModel(
             }
             val newId = petRepository.saveHealthEntry(entry)
             syncLatestWeightToPetProfile(entry)
+            val defaultPetName = if (isGerman()) "Dein Tier" else "Your pet"
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
                 ?: _selectedPet.value?.name
-                ?: "Dein Tier"
+                ?: defaultPetName
             if (entry.nextDueDate != null) {
                 HealthReminderScheduler.scheduleReminder(
                     context = appContext,
@@ -451,9 +490,10 @@ class PetProfileViewModel(
             petRepository.updateHealthEntry(entry)
             syncLatestWeightToPetProfile(entry)
             HealthReminderScheduler.cancelReminder(appContext, entry.id)
+            val defaultPetName = if (isGerman()) "Dein Tier" else "Your pet"
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
                 ?: _selectedPet.value?.name
-                ?: "Dein Tier"
+                ?: defaultPetName
             if (entry.nextDueDate != null) {
                 HealthReminderScheduler.scheduleReminder(
                     context = appContext,
@@ -514,9 +554,10 @@ class PetProfileViewModel(
                 nextDueDate = nextDueMillis
             )
             val newId = petRepository.saveHealthEntry(followUpEntry)
+            val german = isGerman()
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
                 ?: _selectedPet.value?.name
-                ?: "Dein Tier"
+                ?: if (german) "Dein Tier" else "Your pet"
             HealthReminderScheduler.scheduleReminder(
                 context = appContext,
                 entryId = newId,
@@ -525,8 +566,12 @@ class PetProfileViewModel(
                 dueDateMillis = nextDueMillis
             )
             _operationIsError.value = false
-            val intervalText = RecurringReminderHelper.formatIntervalLabel(intervalMonths).removePrefix("+")
-            _operationMessage.value = "Erledigt! Nächster Termin für „${entry.title}“ in $intervalText gesetzt."
+            val intervalText = RecurringReminderHelper.formatIntervalLabel(intervalMonths, isGerman = german).removePrefix("+")
+            _operationMessage.value = if (german) {
+                "Erledigt! Nächster Termin für „${entry.title}“ in $intervalText gesetzt."
+            } else {
+                "Done! Next reminder for \"${entry.title}\" scheduled in $intervalText."
+            }
         }
     }
 
@@ -549,7 +594,11 @@ class PetProfileViewModel(
                 _tierpassScanState.value = TierpassScanUiState.Review(parsed)
             }.onFailure { err ->
                 _tierpassScanState.value = TierpassScanUiState.Error(
-                    err.message ?: "Der Tierpass konnte nicht gelesen werden."
+                    err.message ?: if (isGerman()) {
+                        "Der Tierpass konnte nicht gelesen werden."
+                    } else {
+                        "Could not read the pet passport."
+                    }
                 )
             }
         }
@@ -643,27 +692,43 @@ class PetProfileViewModel(
 
             _tierpassScanState.value = TierpassScanUiState.Idle
             _operationIsError.value = false
-            _operationMessage.value = "Tierpass für „$resolvedPetName“ übernommen ($importedCount Einträge)."
+            _operationMessage.value = if (isGerman()) {
+                "Tierpass für „$resolvedPetName“ übernommen ($importedCount Einträge)."
+            } else {
+                "Imported passport for \"$resolvedPetName\" ($importedCount entries)."
+            }
         }
     }
 
     fun exportZipBackup(targetUri: Uri, includePhotos: Boolean = true) {
         viewModelScope.launch {
+            val german = isGerman()
             val result = backupManager.exportZipBackup(targetUri, includePhotos = includePhotos)
             result.onSuccess { summary ->
                 _backupIsError.value = false
-                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
-                val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
-                _backupMessage.value = "ZIP-Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+                if (german) {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                    val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
+                    _backupMessage.value = "ZIP-Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+                } else {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
+                    val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} photos" else ""
+                    _backupMessage.value = "ZIP backup exported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$photoSuffix)."
+                }
             }.onFailure { err ->
                 _backupIsError.value = true
-                _backupMessage.value = err.message ?: "ZIP-Backup konnte nicht exportiert werden."
+                _backupMessage.value = err.message ?: if (german) {
+                    "ZIP-Backup konnte nicht exportiert werden."
+                } else {
+                    "Could not export ZIP backup."
+                }
             }
         }
     }
 
     fun importBackupAuto(sourceUri: Uri) {
         viewModelScope.launch {
+            val german = isGerman()
             val result = backupManager.importBackupAuto(sourceUri)
             result.onSuccess { summary ->
                 _vetContact.value = vetStore.load()
@@ -671,12 +736,22 @@ class PetProfileViewModel(
                     _photoVersion.value += 1
                 }
                 _backupIsError.value = false
-                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
-                val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
-                _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+                if (german) {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                    val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
+                    _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+                } else {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
+                    val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} photos" else ""
+                    _backupMessage.value = "Backup imported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$photoSuffix)."
+                }
             }.onFailure { err ->
                 _backupIsError.value = true
-                _backupMessage.value = err.message ?: "Backup konnte nicht importiert werden."
+                _backupMessage.value = err.message ?: if (german) {
+                    "Backup konnte nicht importiert werden."
+                } else {
+                    "Could not import backup."
+                }
             }
         }
     }
@@ -687,14 +762,24 @@ class PetProfileViewModel(
             return
         }
         viewModelScope.launch {
+            val german = isGerman()
             val result = backupManager.exportJsonBackup(targetUri)
             result.onSuccess { summary ->
                 _backupIsError.value = false
-                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
-                _backupMessage.value = "Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
+                if (german) {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                    _backupMessage.value = "Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
+                } else {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
+                    _backupMessage.value = "Backup exported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix)."
+                }
             }.onFailure { err ->
                 _backupIsError.value = true
-                _backupMessage.value = err.message ?: "Backup konnte nicht exportiert werden."
+                _backupMessage.value = err.message ?: if (german) {
+                    "Backup konnte nicht exportiert werden."
+                } else {
+                    "Could not export backup."
+                }
             }
         }
     }
@@ -705,15 +790,25 @@ class PetProfileViewModel(
             return
         }
         viewModelScope.launch {
+            val german = isGerman()
             val result = backupManager.importJsonBackup(sourceUri)
             result.onSuccess { summary ->
                 _vetContact.value = vetStore.load()
                 _backupIsError.value = false
-                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
-                _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
+                if (german) {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                    _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
+                } else {
+                    val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
+                    _backupMessage.value = "Backup imported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix)."
+                }
             }.onFailure { err ->
                 _backupIsError.value = true
-                _backupMessage.value = err.message ?: "Backup konnte nicht importiert werden."
+                _backupMessage.value = err.message ?: if (german) {
+                    "Backup konnte nicht importiert werden."
+                } else {
+                    "Could not import backup."
+                }
             }
         }
     }
@@ -725,20 +820,30 @@ class PetProfileViewModel(
         }
         val pet = _selectedPet.value ?: return
         viewModelScope.launch {
+            val german = isGerman()
             val freshEntries = petRepository.getHealthEntries(pet.id).first()
             val result = backupManager.exportPetPassportPdf(targetUri, pet, freshEntries)
             result.onSuccess {
                 _operationIsError.value = false
-                _operationMessage.value = "PDF-Tierpass für „${pet.name}“ gespeichert."
+                _operationMessage.value = if (german) {
+                    "PDF-Tierpass für „${pet.name}“ gespeichert."
+                } else {
+                    "PDF pet passport saved for \"${pet.name}\"."
+                }
             }.onFailure { err ->
                 _operationIsError.value = true
-                _operationMessage.value = err.message ?: "PDF konnte nicht erstellt werden."
+                _operationMessage.value = err.message ?: if (german) {
+                    "PDF konnte nicht erstellt werden."
+                } else {
+                    "Could not create PDF."
+                }
             }
         }
     }
 
     fun clearAllPersonalData() {
         viewModelScope.launch {
+            val german = isGerman()
             val allEntries = petRepository.getAllEntriesOnce()
             allEntries.forEach { HealthReminderScheduler.cancelReminder(appContext, it.id) }
             petRepository.clearAllPersonalData()
@@ -767,7 +872,11 @@ class PetProfileViewModel(
             _photoVersion.value += 1
             _operationMessage.value = null
             _backupIsError.value = false
-            _backupMessage.value = "Alle lokalen Daten wurden gelöscht."
+            _backupMessage.value = if (german) {
+                "Alle lokalen Daten wurden gelöscht."
+            } else {
+                "All local data has been deleted."
+            }
             _dataResetCount.value += 1
         }
     }

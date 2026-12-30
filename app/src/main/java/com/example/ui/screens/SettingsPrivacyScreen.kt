@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
@@ -70,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.privacy.AppLanguageMode
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.PrivacyPreferences
 import com.example.ui.components.PawEyebrow
@@ -85,8 +89,13 @@ fun SettingsPrivacyScreen(
 ) {
     val context = LocalContext.current
     val privacyPreferences = remember(context) { PrivacyPreferences(context) }
+    val languageStore = remember(context) { AppLanguageStore(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     var liveSearchEnabled by remember {
         mutableStateOf(privacyPreferences.liveSearchEnabled)
+    }
+    var selectedLanguage by remember {
+        mutableStateOf(languageStore.languageMode)
     }
     var showVisionDetails by rememberSaveable { mutableStateOf(false) }
     var showPrivacyDetails by rememberSaveable { mutableStateOf(false) }
@@ -101,9 +110,12 @@ fun SettingsPrivacyScreen(
     val semanticColors = LocalPawSemanticColors.current
     val supportUrl = stringResource(R.string.support_url)
     val noBrowserMessage = stringResource(R.string.error_no_browser)
+    val noFileManagerExportMsg = stringResource(R.string.settings_no_file_manager_export)
+    val noFileManagerImportMsg = stringResource(R.string.settings_no_file_manager_import)
 
     LaunchedEffect(dataResetCount) {
         liveSearchEnabled = privacyPreferences.liveSearchEnabled
+        selectedLanguage = languageStore.languageMode
     }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -139,7 +151,7 @@ fun SettingsPrivacyScreen(
     ) {
         item {
             PawScreenHeader(
-                eyebrow = "APP-OPTIONEN",
+                eyebrow = stringResource(R.string.settings_eyebrow),
                 title = stringResource(R.string.settings_title),
                 subtitle = stringResource(R.string.settings_subtitle)
             )
@@ -147,7 +159,7 @@ fun SettingsPrivacyScreen(
 
         // 1. ONLINE SERVICES & VISION (Compact Master Card)
         item {
-            PawEyebrow(text = "ONLINE-DIENSTE & ERKENNUNG")
+            PawEyebrow(text = stringResource(R.string.settings_section_online))
         }
 
         item {
@@ -187,7 +199,10 @@ fun SettingsPrivacyScreen(
                                         color = if (liveSearchEnabled) semanticColors.statusSafeContainer else MaterialTheme.colorScheme.surfaceVariant
                                     ) {
                                         Text(
-                                            text = if (liveSearchEnabled) "Aktiv" else "Aus",
+                                            text = stringResource(
+                                                if (liveSearchEnabled) R.string.settings_status_on
+                                                else R.string.settings_status_off
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = if (liveSearchEnabled) semanticColors.statusOnSafeContainer else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -238,12 +253,12 @@ fun SettingsPrivacyScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Fotoerkennung (.tflite & Vision-APIs)",
+                                    text = stringResource(R.string.settings_vision_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Lokales .tflite-Modell importieren oder Ollama / OpenRouter verbinden",
+                                    text = stringResource(R.string.settings_vision_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -251,7 +266,9 @@ fun SettingsPrivacyScreen(
                         }
                         Icon(
                             imageVector = if (showVisionDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (showVisionDetails) "Einklappen" else "Ausklappen",
+                            contentDescription = stringResource(
+                                if (showVisionDetails) R.string.action_collapse else R.string.action_expand
+                            ),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -268,9 +285,9 @@ fun SettingsPrivacyScreen(
             }
         }
 
-        // 2. APPEARANCE & DATA (Compact)
+        // 2. APPEARANCE, LANGUAGE & DATA (Compact)
         item {
-            PawEyebrow(text = "DARSTELLUNG & DATEN")
+            PawEyebrow(text = stringResource(R.string.settings_section_appearance))
         }
 
         item {
@@ -279,6 +296,47 @@ fun SettingsPrivacyScreen(
                 cornerRadius = 16.dp
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.settings_language_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val languageOptions = listOf(
+                            AppLanguageMode.SYSTEM to R.string.settings_language_system,
+                            AppLanguageMode.GERMAN to R.string.settings_language_german,
+                            AppLanguageMode.ENGLISH to R.string.settings_language_english
+                        )
+                        languageOptions.forEach { (option, labelRes) ->
+                            FilterChip(
+                                selected = selectedLanguage == option,
+                                onClick = {
+                                    if (selectedLanguage != option) {
+                                        selectedLanguage = option
+                                        languageStore.languageMode = option
+                                        (context as? Activity)?.recreate()
+                                    }
+                                },
+                                label = { Text(stringResource(labelRes), maxLines = 1) },
+                                modifier = Modifier.testTag("language_mode_${option.storageKey.lowercase()}")
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Palette,
@@ -313,7 +371,7 @@ fun SettingsPrivacyScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
-                                label = { Text(option.labelGerman, maxLines = 1) },
+                                label = { Text(option.label(isGerman), maxLines = 1) },
                                 modifier = Modifier.testTag("theme_mode_${option.storageKey.lowercase()}")
                             )
                         }
@@ -388,7 +446,7 @@ fun SettingsPrivacyScreen(
                                         exportBackupLauncher.launch("pawlens_backup.json")
                                     }
                                 } catch (_: ActivityNotFoundException) {
-                                    profileViewModel.showBackupError("Auf diesem Gerät wurde kein Dateimanager zum Exportieren gefunden.")
+                                    profileViewModel.showBackupError(noFileManagerExportMsg)
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -417,7 +475,7 @@ fun SettingsPrivacyScreen(
                                         )
                                     )
                                 } catch (_: ActivityNotFoundException) {
-                                    profileViewModel.showBackupError("Auf diesem Gerät wurde kein Dateimanager zum Importieren gefunden.")
+                                    profileViewModel.showBackupError(noFileManagerImportMsg)
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -450,9 +508,9 @@ fun SettingsPrivacyScreen(
             }
         }
 
-        // 3. PRIVACY, SUPPORT & PRO (Compact)
+        // 3. PRIVACY, SUPPORT & INFO (Compact)
         item {
-            PawEyebrow(text = "DATENSCHUTZ, SUPPORT & INFO")
+            PawEyebrow(text = stringResource(R.string.settings_section_privacy))
         }
 
         item {
@@ -500,7 +558,9 @@ fun SettingsPrivacyScreen(
                         }
                         Icon(
                             imageVector = if (showPrivacyDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (showPrivacyDetails) "Einklappen" else "Ausklappen",
+                            contentDescription = stringResource(
+                                if (showPrivacyDetails) R.string.action_collapse else R.string.action_expand
+                            ),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -510,12 +570,12 @@ fun SettingsPrivacyScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             val points = listOf(
-                                "• Lokal gespeichert: Profile, Gewichtsdaten und Einschätzungen bleiben auf deinem Gerät.",
-                                "• Keine Werbung & kein Tracking: Keine Play Services, kein Firebase, keine Analytics.",
-                                "• Opt-in Online-Dienste: Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap & Open-Meteo nur wenn oben aktiv.",
-                                "• Kein automatisches Cloud-Backup: allowBackup ist deaktiviert.",
-                                "• Einzelfoto-Auswahl: Nutzt den Android Photo Picker ohne Galerie-Berechtigung.",
-                                "• Open Source (Apache 2.0): Alle Funktionen dauerhaft kostenlos & ohne Limits."
+                                stringResource(R.string.settings_privacy_pt1),
+                                stringResource(R.string.settings_privacy_pt2),
+                                stringResource(R.string.settings_privacy_pt3),
+                                stringResource(R.string.settings_privacy_pt4),
+                                stringResource(R.string.settings_privacy_pt5),
+                                stringResource(R.string.settings_privacy_pt6)
                             )
                             points.forEach { pt ->
                                 Text(
@@ -611,7 +671,7 @@ fun SettingsPrivacyScreen(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Version", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_version_label), style = MaterialTheme.typography.bodySmall)
                     Text(
                         "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} • Apache-2.0",
                         fontWeight = FontWeight.SemiBold,
@@ -628,7 +688,7 @@ fun SettingsPrivacyScreen(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Quellcode", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_source_label), style = MaterialTheme.typography.bodySmall)
                     Text(
                         "github.com/TukorI/pawlens-android",
                         fontWeight = FontWeight.SemiBold,

@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.HealthEntryEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.theme.LocalPawSemanticColors
@@ -51,7 +53,8 @@ internal data class DueCountdown(
 
 internal fun computeDueCountdown(
     dueDateMillis: Long,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    isGerman: Boolean = AppLanguageStore.isGerman()
 ): DueCountdown {
     val startOfToday = Calendar.getInstance().apply {
         timeInMillis = nowMillis
@@ -71,12 +74,22 @@ internal fun computeDueCountdown(
 
     val diffMillis = startOfDueDay - startOfToday
     val days = Math.round(diffMillis.toDouble() / TimeUnit.DAYS.toMillis(1).toDouble()).toInt()
-    val label = when {
-        days < -1 -> "Überfällig (${-days} Tage)"
-        days == -1 -> "Seit gestern überfällig"
-        days == 0 -> "Heute fällig"
-        days == 1 -> "Morgen fällig"
-        else -> "in $days Tagen"
+    val label = if (isGerman) {
+        when {
+            days < -1 -> "Überfällig (${-days} Tage)"
+            days == -1 -> "Seit gestern überfällig"
+            days == 0 -> "Heute fällig"
+            days == 1 -> "Morgen fällig"
+            else -> "in $days Tagen"
+        }
+    } else {
+        when {
+            days < -1 -> "Overdue (${-days} days)"
+            days == -1 -> "Overdue since yesterday"
+            days == 0 -> "Due today"
+            days == 1 -> "Due tomorrow"
+            else -> "in $days days"
+        }
     }
     return DueCountdown(
         daysDelta = days,
@@ -85,6 +98,19 @@ internal fun computeDueCountdown(
         isDueSoon = days in 0..14
     )
 }
+
+internal fun localizedHealthCategoryLabel(category: String, isGerman: Boolean): String =
+    when (category.uppercase(Locale.ROOT)) {
+        "IMPFUNG" -> if (isGerman) "Impfung" else "Vaccination"
+        "GEWICHT" -> if (isGerman) "Gewicht" else "Weight"
+        "TIERARZT" -> if (isGerman) "Tierarzt" else "Vet visit"
+        "WURMKUR" -> if (isGerman) "Wurmkur" else "Deworming"
+        "MEDIKAMENT" -> if (isGerman) "Medikament" else "Medication"
+        else -> {
+            val locale = if (isGerman) Locale.GERMANY else Locale.US
+            category.lowercase(locale).replaceFirstChar { it.titlecase(locale) }
+        }
+    }
 
 @Composable
 internal fun UpcomingRemindersCard(
@@ -104,7 +130,12 @@ internal fun UpcomingRemindersCard(
     }
     if (upcoming.isEmpty()) return
 
-    val dateFmt = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY) }
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val dateFmt = remember(isGerman) {
+        if (isGerman) SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+        else SimpleDateFormat("MMM d, yyyy", Locale.US)
+    }
     val semanticColors = LocalPawSemanticColors.current
 
     PawHairlineCard(
@@ -119,7 +150,7 @@ internal fun UpcomingRemindersCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                PawEyebrow(text = "TERMINKALENDER")
+                PawEyebrow(text = stringResource(R.string.reminders_card_eyebrow))
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.profile_upcoming_reminders),
@@ -145,7 +176,9 @@ internal fun UpcomingRemindersCard(
         val todayBucket = System.currentTimeMillis() / 86_400_000L
         upcoming.forEach { entry ->
             val dueMillis = entry.nextDueDate ?: return@forEach
-            val countdown = remember(dueMillis, todayBucket) { computeDueCountdown(dueMillis) }
+            val countdown = remember(dueMillis, todayBucket, isGerman) {
+                computeDueCountdown(dueMillis, isGerman = isGerman)
+            }
             val badgeBg = when {
                 countdown.isOverdue || countdown.daysDelta == 0 -> semanticColors.statusDangerContainer
                 countdown.isDueSoon -> semanticColors.statusWarningContainer
@@ -177,7 +210,7 @@ internal fun UpcomingRemindersCard(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${entry.category.lowercase(Locale.GERMANY).replaceFirstChar { it.titlecase(Locale.GERMANY) }} • ${dateFmt.format(Date(dueMillis))}",
+                        text = "${localizedHealthCategoryLabel(entry.category, isGerman)} • ${dateFmt.format(Date(dueMillis))}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

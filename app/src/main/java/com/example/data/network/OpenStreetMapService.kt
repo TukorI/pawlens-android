@@ -25,9 +25,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class NearbyPlaceCategory(val labelDe: String) {
-    VET("Tierarzt / Klinik"),
-    DOG_PARK("Hundewiese")
+enum class NearbyPlaceCategory(val labelDe: String, val labelEn: String) {
+    VET("Tierarzt / Klinik", "Vet / Clinic"),
+    DOG_PARK("Hundewiese", "Dog Park");
+
+    fun label(isGerman: Boolean): String = if (isGerman) labelDe else labelEn
 }
 
 data class NearbyPlace(
@@ -70,86 +72,135 @@ class OpenStreetMapService {
     suspend fun searchNearby(
         locationQuery: String,
         radiusMeters: Int = 5_000,
-        categoryFilter: NearbyPlaceCategory? = null
+        categoryFilter: NearbyPlaceCategory? = null,
+        isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
     ): Result<NearbySearchResult> = withContext(Dispatchers.IO) {
         val cleaned = OpenSearchService.sanitizeQuery(locationQuery)
         if (cleaned.length < 2) {
             return@withContext Result.failure(
-                IllegalArgumentException("Bitte gib eine Postleitzahl oder einen Ortsnamen ein.")
+                IllegalArgumentException(
+                    if (isGerman) "Bitte gib eine Postleitzahl oder einen Ortsnamen ein."
+                    else "Please enter a postal code or city name."
+                )
             )
         }
         val safeRadius = radiusMeters.coerceIn(1_000, 30_000)
 
         try {
-            val location = geocodeLocation(cleaned)
+            val location = geocodeLocation(cleaned, isGerman)
                 ?: return@withContext Result.failure(
-                    IllegalStateException("Ort „$cleaned“ wurde bei OpenStreetMap nicht gefunden.")
+                    IllegalStateException(
+                        if (isGerman) "Ort „$cleaned“ wurde bei OpenStreetMap nicht gefunden."
+                        else "Location “$cleaned” was not found on OpenStreetMap."
+                    )
                 )
             val places = fetchOverpassPlaces(
                 lat = location.lat,
                 lon = location.lon,
                 radiusMeters = safeRadius,
-                categoryFilter = categoryFilter
+                categoryFilter = categoryFilter,
+                isGerman = isGerman
             )
             Result.success(NearbySearchResult(location = location, places = places))
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: UnknownHostException) {
             Log.w("OpenStreetMapService", "No host resolution")
-            Result.failure(IOException("Keine Internetverbindung – OpenStreetMap konnte nicht erreicht werden."))
+            Result.failure(
+                IOException(
+                    if (isGerman) "Keine Internetverbindung – OpenStreetMap konnte nicht erreicht werden."
+                    else "No internet connection – could not reach OpenStreetMap."
+                )
+            )
         } catch (e: SocketTimeoutException) {
             Log.w("OpenStreetMapService", "Timeout")
-            Result.failure(IOException("Zeitüberschreitung bei OpenStreetMap. Bitte gleich noch einmal versuchen."))
+            Result.failure(
+                IOException(
+                    if (isGerman) "Zeitüberschreitung bei OpenStreetMap. Bitte gleich noch einmal versuchen."
+                    else "OpenStreetMap request timed out. Please try again in a moment."
+                )
+            )
         } catch (e: JSONException) {
             Log.w("OpenStreetMapService", "Invalid JSON from OSM")
-            Result.failure(IllegalStateException("OpenStreetMap hat eine unerwartete Antwort gesendet. Bitte später erneut versuchen."))
+            Result.failure(
+                IllegalStateException(
+                    if (isGerman) "OpenStreetMap hat eine unerwartete Antwort gesendet. Bitte später erneut versuchen."
+                    else "OpenStreetMap returned an unexpected response. Please try again later."
+                )
+            )
         } catch (e: Exception) {
             Log.w("OpenStreetMapService", "Nearby search failed: ${e.javaClass.simpleName}")
             Result.failure(
                 IllegalStateException(
                     e.message?.takeIf { it.isNotBlank() && !it.contains("openstreetmap", ignoreCase = false) }
-                        ?: "OpenStreetMap ist gerade nicht erreichbar. Bitte später erneut versuchen."
+                        ?: if (isGerman) "OpenStreetMap ist gerade nicht erreichbar. Bitte später erneut versuchen."
+                        else "OpenStreetMap is currently unavailable. Please try again later."
                 )
             )
         }
     }
 
-    suspend fun geocode(locationQuery: String): Result<GeocodedLocation> = withContext(Dispatchers.IO) {
+    suspend fun geocode(
+        locationQuery: String,
+        isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
+    ): Result<GeocodedLocation> = withContext(Dispatchers.IO) {
         val cleaned = OpenSearchService.sanitizeQuery(locationQuery)
         if (cleaned.length < 2) {
             return@withContext Result.failure(
-                IllegalArgumentException("Bitte gib eine Postleitzahl oder einen Ortsnamen ein.")
+                IllegalArgumentException(
+                    if (isGerman) "Bitte gib eine Postleitzahl oder einen Ortsnamen ein."
+                    else "Please enter a postal code or city name."
+                )
             )
         }
         try {
-            val location = geocodeLocation(cleaned)
+            val location = geocodeLocation(cleaned, isGerman)
                 ?: return@withContext Result.failure(
-                    IllegalStateException("Ort „$cleaned“ wurde nicht gefunden.")
+                    IllegalStateException(
+                        if (isGerman) "Ort „$cleaned“ wurde nicht gefunden."
+                        else "Location “$cleaned” could not be found."
+                    )
                 )
             Result.success(location)
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: UnknownHostException) {
             Log.w("OpenStreetMapService", "No host resolution during geocode")
-            Result.failure(IOException("Keine Internetverbindung – der Ort konnte nicht aufgelöst werden."))
+            Result.failure(
+                IOException(
+                    if (isGerman) "Keine Internetverbindung – der Ort konnte nicht aufgelöst werden."
+                    else "No internet connection – could not look up location."
+                )
+            )
         } catch (e: SocketTimeoutException) {
             Log.w("OpenStreetMapService", "Timeout during geocode")
-            Result.failure(IOException("Zeitüberschreitung bei der Ortssuche. Bitte gleich erneut versuchen."))
+            Result.failure(
+                IOException(
+                    if (isGerman) "Zeitüberschreitung bei der Ortssuche. Bitte gleich erneut versuchen."
+                    else "Location lookup timed out. Please try again shortly."
+                )
+            )
         } catch (e: Exception) {
             Log.w("OpenStreetMapService", "Geocode failed: ${e.javaClass.simpleName}")
-            Result.failure(IllegalStateException("Der Ort konnte gerade nicht gesucht werden. Bitte später erneut versuchen."))
+            Result.failure(
+                IllegalStateException(
+                    if (isGerman) "Der Ort konnte gerade nicht gesucht werden. Bitte später erneut versuchen."
+                    else "Could not search for this location right now. Please try again later."
+                )
+            )
         }
     }
 
-    private fun geocodeLocation(query: String): GeocodedLocation? {
+    private fun geocodeLocation(query: String, isGerman: Boolean): GeocodedLocation? {
         val encoded = URLEncoder.encode(query, "UTF-8")
+        val lang = if (isGerman) "de" else "en"
         val url = when {
-            query.matches(Regex("^\\d{5}$")) ->
-                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&postalcode=$encoded&countrycodes=de"
-            query.matches(Regex("^\\d{4}$")) ->
-                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&postalcode=$encoded&countrycodes=at,ch"
+            isGerman && query.matches(Regex("^\\d{5}$")) ->
+                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=$lang&postalcode=$encoded&countrycodes=de"
+            isGerman && query.matches(Regex("^\\d{4}$")) ->
+                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=$lang&postalcode=$encoded&countrycodes=at,ch"
             else ->
-                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&q=$encoded"
+                "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=$lang&q=$encoded"
         }
 
         val request = Request.Builder()
@@ -160,7 +211,10 @@ class OpenStreetMapService {
 
         return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                error("Nominatim antwortete mit Status ${response.code}.")
+                error(
+                    if (isGerman) "Nominatim antwortete mit Status ${response.code}."
+                    else "Nominatim responded with status ${response.code}."
+                )
             }
             val body = readResponseBounded(response, MAX_RESPONSE_BYTES) ?: return@use null
             parseNominatimJson(body)
@@ -171,7 +225,8 @@ class OpenStreetMapService {
         lat: Double,
         lon: Double,
         radiusMeters: Int,
-        categoryFilter: NearbyPlaceCategory?
+        categoryFilter: NearbyPlaceCategory?,
+        isGerman: Boolean
     ): List<NearbyPlace> {
         val queryBody = buildOverpassQuery(lat, lon, radiusMeters, categoryFilter)
         val payload = "data=" + URLEncoder.encode(queryBody, "UTF-8")
@@ -184,10 +239,13 @@ class OpenStreetMapService {
 
         return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                error("Overpass API antwortete mit Status ${response.code}.")
+                error(
+                    if (isGerman) "Overpass API antwortete mit Status ${response.code}."
+                    else "Overpass API responded with status ${response.code}."
+                )
             }
             val body = readResponseBounded(response, MAX_RESPONSE_BYTES) ?: return@use emptyList()
-            parseOverpassJson(body, lat, lon, categoryFilter)
+            parseOverpassJson(body, lat, lon, categoryFilter, isGerman)
         }
     }
 
@@ -236,7 +294,8 @@ class OpenStreetMapService {
             rawJson: String,
             originLat: Double,
             originLon: Double,
-            categoryFilter: NearbyPlaceCategory? = null
+            categoryFilter: NearbyPlaceCategory? = null,
+            isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
         ): List<NearbyPlace> {
             val root = JSONObject(rawJson)
             val elements = root.optJSONArray("elements") ?: return emptyList()
@@ -269,8 +328,8 @@ class OpenStreetMapService {
 
                 val name = tags.optString("name").trim().ifBlank {
                     when (category) {
-                        NearbyPlaceCategory.VET -> "Tierarztpraxis"
-                        NearbyPlaceCategory.DOG_PARK -> "Hundewiese"
+                        NearbyPlaceCategory.VET -> if (isGerman) "Tierarztpraxis" else "Veterinary Clinic"
+                        NearbyPlaceCategory.DOG_PARK -> if (isGerman) "Hundewiese" else "Dog Park"
                     }
                 }
                 val street = listOfNotNull(
@@ -292,12 +351,16 @@ class OpenStreetMapService {
                     ?: ""
                 val safeWebsite = website.takeIf { it.startsWith("https://") || it.startsWith("http://") }
 
-                val lowerName = name.lowercase()
+                val lowerName = name.lowercase(Locale.ROOT)
                 val isEmergencyOrClinic = category == NearbyPlaceCategory.VET && (
                     tags.optString("emergency").equals("yes", ignoreCase = true) ||
                         lowerName.contains("klinik") ||
                         lowerName.contains("notdienst") ||
-                        lowerName.contains("notfall")
+                        lowerName.contains("notfall") ||
+                        lowerName.contains("clinic") ||
+                        lowerName.contains("hospital") ||
+                        lowerName.contains("emergency") ||
+                        lowerName.contains("24h")
                     )
 
                 results.add(

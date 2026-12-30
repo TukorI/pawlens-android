@@ -150,7 +150,9 @@ fun WalkWeatherCard(
                 }
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "Einklappen" else "Ausklappen",
+                    contentDescription = stringResource(
+                        if (expanded) R.string.action_collapse else R.string.action_expand
+                    ),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -181,8 +183,8 @@ fun WalkWeatherCard(
                         OutlinedTextField(
                             value = locationInput,
                             onValueChange = { locationInput = it },
-                            label = { Text("PLZ oder Ort") },
-                            placeholder = { Text("z. B. 50667 oder Hamburg") },
+                            label = { Text(stringResource(R.string.osm_location_label)) },
+                            placeholder = { Text(stringResource(R.string.weather_location_hint)) },
                             singleLine = true,
                             leadingIcon = { Icon(Icons.Default.Place, contentDescription = null) },
                             trailingIcon = {
@@ -223,11 +225,11 @@ fun WalkWeatherCard(
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Lade Gassi-Wetter…")
+                                Text(stringResource(R.string.weather_loading))
                             } else {
                                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Wetter prüfen")
+                                Text(stringResource(R.string.weather_check_btn))
                             }
                         }
 
@@ -301,7 +303,12 @@ private fun WalkWeatherReportContent(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${report.temperatureC.roundToInt()} °C (gefühlt ${report.apparentTempC.roundToInt()} °C) • ${report.conditionLabelDe}",
+                    text = stringResource(
+                        R.string.weather_feels_like,
+                        report.temperatureC.roundToInt(),
+                        report.apparentTempC.roundToInt(),
+                        report.conditionLabelDe
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -316,14 +323,14 @@ private fun WalkWeatherReportContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             WeatherMetricPill(
-                label = "Wind",
+                label = stringResource(R.string.weather_pill_wind),
                 value = "${report.windSpeedKmh.roundToInt()} km/h",
                 icon = Icons.Default.Air,
                 modifier = Modifier.weight(1f)
             )
             if (report.tempMinC != null && report.tempMaxC != null) {
                 WeatherMetricPill(
-                    label = "Heute",
+                    label = stringResource(R.string.weather_pill_today),
                     value = "${report.tempMinC.roundToInt()}° / ${report.tempMaxC.roundToInt()}°",
                     icon = Icons.Default.WbSunny,
                     modifier = Modifier.weight(1f)

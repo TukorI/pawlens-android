@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,6 +15,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.LocalEthologyAiRepository
 import com.example.data.local.AppDatabase
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.AppThemeMode
 import com.example.data.pro.ProAccessManager
 import com.example.data.repository.PetRepository
@@ -25,6 +27,10 @@ import com.example.ui.viewmodel.PetProfileViewModel
 import com.example.ui.viewmodel.ScannerViewModel
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

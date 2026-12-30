@@ -1,0 +1,349 @@
+<resources>
+    <string name="app_name">PawLens</string>
+    <string name="nav_scanner">Deutung</string>
+    <string name="nav_food">Futter</string>
+    <string name="nav_profile">Tierpass</string>
+    <string name="nav_encyclopedia">Lexikon</string>
+    <string name="nav_settings">Optionen</string>
+
+    <string name="reminder_channel_name">PawLens Erinnerungen</string>
+    <string name="reminder_channel_desc">Lokale Erinnerungen für Impfungen, Wurmkuren und Tierarzttermine</string>
+    <string name="reminder_notification_title">Erinnerung für %1$s</string>
+    <string name="reminder_notification_text">%1$s ist bald fällig.</string>
+    <string name="reminder_notification_text_7d">In 7 Tagen fällig: %1$s</string>
+    <string name="reminder_notification_text_1d">Morgen fällig: %1$s</string>
+    <string name="reminder_notification_text_today">Heute fällig: %1$s</string>
+    <string name="reminder_default_pet">Dein Tier</string>
+    <string name="reminder_default_title">Gesundheitstermin</string>
+    <string name="reminders_auto_badge">Automatisch: 7 Tage &amp; 1 Tag vorher</string>
+    <string name="global_pet_switcher_label">Aktives Tier</string>
+    <string name="weather_card_eyebrow">OPEN-METEO • OHNE GPS</string>
+    <string name="weather_card_title">Gassi-Wetter &amp; Pfotenschutz</string>
+    <string name="weather_card_subtitle">Warnungen vor heißem Asphalt, Frost, Streusalz &amp; Gewitter</string>
+    <string name="weather_disabled_notice">Online-Dienste sind derzeit deaktiviert. Aktiviere sie in den Einstellungen, um das Gassi-Wetter per PLZ oder Ort (Open-Meteo &amp; Nominatim) abzufragen.</string>
+    <string name="weather_source_note">Datenquellen: Open-Meteo &amp; © OpenStreetMap-Mitwirkende (ohne GPS-Zugriff).</string>
+
+    <string name="support_url">https://buymeacoffee.com/tukori</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_saved">Gespeichert!</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="action_ok">OK</string>
+    <string name="action_add">Hinzufügen</string>
+    <string name="action_apply">Übernehmen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_remove">Entfernen</string>
+    <string name="action_search">Suchen</string>
+    <string name="action_clear">Leeren</string>
+    <string name="action_send">Senden</string>
+    <string name="action_new">Neu</string>
+    <string name="action_export">Exportieren</string>
+    <string name="action_import">Importieren</string>
+    <string name="action_open_settings">In den Einstellungen aktivieren</string>
+    <string name="action_expand">Ausklappen</string>
+    <string name="action_collapse">Einklappen</string>
+    <string name="online_services_off_banner">Offline-Modus aktiv • Optionale Online-Dienste (Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap &amp; Open-Meteo) in den Einstellungen aktivierbar</string>
+    <string name="online_services_on_banner">Online-Dienste aktiv (Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap &amp; Open-Meteo)</string>
+
+    <string name="error_no_browser">Es konnte kein Browser zum Öffnen des Links gefunden werden.</string>
+    <string name="error_no_dialer">Es konnte keine Telefon-App zum Anrufen gefunden werden.</string>
+    <string name="error_no_map_or_browser">Keine Karten-App oder Browser gefunden.</string>
+
+    <!-- Species & Common Labels -->
+    <string name="species_dog_chip">Hund</string>
+    <string name="species_cat_chip">Katze</string>
+    <string name="species_dogs_chip">Hunde</string>
+    <string name="species_cats_chip">Katzen</string>
+    <string name="species_both_chip">Beide</string>
+    <string name="filter_all">Alle</string>
+    <string name="pet_avatar_cd">Tierfoto</string>
+
+    <!-- Scanner Screen & Hero Banner -->
+    <string name="scanner_title">Verhaltensdeutung</string>
+    <string name="scanner_subtitle">Ordne Mimik, Stress und Stimmung deines Tieres ruhig und nachvollziehbar ein.</string>
+    <string name="scanner_profile_optional_label">Profil wählen (optional):</string>
+    <string name="scanner_to_tierpass">Zum Tierpass</string>
+    <string name="scanner_no_profile">Ohne Profil</string>
+    <string name="scanner_pick_breed">Rasse wählen</string>
+    <string name="scanner_tab_features">Merkmale</string>
+    <string name="scanner_tab_photo">Foto &amp; Text</string>
+    <string name="scanner_analyzing">Wird analysiert…</string>
+    <string name="scanner_analyze_behavior">Verhalten einschätzen</string>
+    <string name="scanner_local_device_note">Lokal auf deinem Gerät</string>
+    <string name="scanner_recommended_actions">Empfohlene Reaktionen:</string>
+    <string name="scanner_avoid_actions">Unbedingt vermeiden:</string>
+    <string name="scanner_breed_picker_title">Rasse auswählen</string>
+    <string name="scanner_breed_picker_subtitle">Wähle die Rasse deines Tieres für passende Hinweise zu seiner Körpersprache.</string>
+    <string name="scanner_breed_picker_hint">Rasse suchen (z. B. Cockapoo, Pudel, BKH …)</string>
+    <string name="scanner_photo_pick_title">Foto lokal auswählen</string>
+    <string name="scanner_photo_pick_subtitle">Ohne Galerie-Zugriff – nur das gewählte Foto wird geöffnet.</string>
+    <string name="scanner_photo_pick_btn">Foto auswählen</string>
+    <string name="scanner_photo_change_btn">Anderes Foto</string>
+    <string name="scanner_typical_situations">Oder wähle eine typische Situation:</string>
+    <string name="scanner_describe_situation">Beschreibe die Situation</string>
+    <string name="scanner_describe_placeholder">z. B. Hund duckt sich, zieht die Rute ein und gähnt</string>
+    <string name="scanner_history_title">Gespeicherte Einschätzungen</string>
+    <string name="scanner_history_empty">Noch keine Einträge gespeichert.\nStarte eine Einschätzung und tippe auf „Speichern“.</string>
+
+    <string name="hero_change_cd">Titelbild ändern</string>
+    <string name="hero_history_cd">Verlauf öffnen</string>
+    <string name="hero_picker_title">Titelbild wählen</string>
+    <string name="hero_picker_subtitle">Wähle ein dynamisches Motiv, ein Foto von Hund oder Katze oder dein eigenes Tierfoto.</string>
+    <string name="hero_dismiss_cd">Hinweis schließen</string>
+    <string name="hero_selected_cd">Ausgewählt</string>
+    <string name="hero_mode_dynamic_title">Dynamisch (Empfohlen)</string>
+    <string name="hero_mode_dynamic_desc">Zeigt automatisch das Tierfoto deines gewählten Profils oder wechselt passend zwischen Hund &amp; Katze.</string>
+    <string name="hero_section_presets">Feste Tiermotive</string>
+    <string name="hero_preset_dog_cat">Hund &amp; Katze</string>
+    <string name="hero_preset_dog">Hund</string>
+    <string name="hero_preset_cat">Katze</string>
+    <string name="hero_section_own_photo">Eigenes Foto (bleibt lokal auf dem Gerät)</string>
+    <string name="hero_custom_title">Eigenes Titelbild</string>
+    <string name="hero_custom_active">Aktiv ausgewählt</string>
+    <string name="hero_custom_tap">Tippen zum Aktivieren</string>
+    <string name="hero_custom_delete_cd">Eigenes Titelbild entfernen</string>
+    <string name="hero_pick_other">Anderes eigenes Foto wählen</string>
+    <string name="hero_pick_gallery">Eigenes Foto aus Galerie wählen</string>
+
+    <!-- Food & Nutrition Screen -->
+    <string name="food_title">Ernährung &amp; Giftstoffe</string>
+    <string name="food_subtitle">Schnell prüfen, was Hunde und Katzen fressen dürfen und wie viel sie brauchen.</string>
+    <string name="food_tab_checker">Gift-Prüfer</string>
+    <string name="food_tab_calculator">Futterrechner</string>
+    <string name="food_emergency_title">Verdacht auf Vergiftung?</string>
+    <string name="food_emergency_body">Erbrechen nicht ohne tierärztliche Anweisung auslösen. Verpackung oder Reste sichern und sofort eine Tierarztpraxis anrufen.</string>
+    <string name="food_disclaimer">Hinweis: Alle Angaben dienen nur der Orientierung und ersetzen keine tierärztliche Beratung.</string>
+    <string name="food_search_hint">Zutat suchen (z.B. Schokolade, Xylit, Karotte)</string>
+    <string name="food_calc_title">Tagesbedarf berechnen</string>
+    <string name="food_calc_subtitle">Orientiert an der FEDIAF-Formel (Ruhebedarf = 70 × kg^0,75). Bei Krankheit oder Übergewicht bitte tierärztlich anpassen.</string>
+    <string name="food_calc_weight_label">Gewicht deines Tieres:</string>
+    <string name="food_calc_lifestage">Lebensphase:</string>
+    <string name="food_calc_activity">Aktivitätsniveau:</string>
+    <string name="food_calc_result_title">Empfohlene Tagesration:</string>
+    <string name="food_wet_title">Nassfutter</string>
+    <string name="food_wet_unit">pro Tag (~90 kcal/100 g)</string>
+    <string name="food_dry_title">Trockenfutter</string>
+    <string name="food_dry_unit">pro Tag (~360 kcal/100 g)</string>
+
+    <!-- Profile & Health Screen -->
+    <string name="profile_subtitle">Impfungen, Erinnerungen und Gewicht</string>
+    <string name="profile_empty_hint">Noch kein Tierprofil angelegt. Tippe oben auf „Neu“, um deinen ersten Tierpass zu erstellen.</string>
+    <string name="profile_add_entry_cd">Eintrag hinzufügen</string>
+    <string name="profile_change_photo_cd">Tierfoto ändern</string>
+    <string name="profile_edit_cd">Profil bearbeiten</string>
+    <string name="profile_delete_cd">Profil löschen</string>
+    <string name="profile_weight_label">Gewicht</string>
+    <string name="profile_birth_year_label">Geburtsjahr</string>
+    <string name="profile_chip_label">Chip-Nr.</string>
+    <string name="profile_chip_empty">Keine hinterlegt</string>
+    <string name="profile_open_in_scanner">In Deutung nutzen</string>
+    <string name="profile_photo_change">Foto ändern</string>
+    <string name="profile_photo_pick">Foto wählen</string>
+    <string name="profile_photo_remove">Foto entfernen</string>
+    <string name="profile_export_pdf">Als PDF-Tierpass speichern</string>
+    <string name="profile_entries_empty">Noch keine Einträge für dieses Tier.\nTippe unten auf „+“, um eine Impfung, Wurmkur oder ein Gewicht zu erfassen.</string>
+    <string name="profile_delete_confirm_body">Das Tierprofil und alle zugehörigen Gesundheitseinträge werden unwiderruflich gelöscht.</string>
+    <string name="profile_upcoming_reminders">Anstehende Termine</string>
+    <string name="vet_card_title">Tierarzt &amp; Notfallkontakt</string>
+    <string name="vet_card_empty">Hinterlege hier Praxisname und Notfallnummer, damit sie im Ernstfall sofort griffbereit sind.</string>
+    <string name="vet_dialog_title">Tierarztkontakt bearbeiten</string>
+    <string name="vet_field_clinic">Praxis / Tierklinik</string>
+    <string name="vet_field_phone">Telefon / Notdienst</string>
+    <string name="vet_field_note">Adresse / Hinweis (optional)</string>
+    <string name="vet_call_button">Anrufen: %1$s</string>
+    <string name="osm_card_eyebrow">OPENSTREETMAP • OHNE GPS</string>
+    <string name="osm_card_title">Tierärzte &amp; Hundewiesen finden</string>
+    <string name="osm_card_subtitle">Per PLZ oder Ort suchen – ohne GPS-Berechtigung</string>
+    <string name="osm_disabled_notice">Online-Dienste sind derzeit deaktiviert. Aktiviere sie in den Einstellungen, um OpenStreetMap (Nominatim &amp; Overpass) per PLZ oder Ort abzufragen.</string>
+    <string name="osm_location_label">PLZ oder Ort</string>
+    <string name="osm_location_hint">z. B. 10115 oder München</string>
+    <string name="osm_filter_vets">Tierärzte</string>
+    <string name="osm_filter_parks">Hundewiesen</string>
+    <string name="osm_searching">Suche bei OpenStreetMap…</string>
+    <string name="osm_search_btn">In der Nähe suchen</string>
+    <string name="osm_results_count">%1$d Treffer um %2$s</string>
+    <string name="osm_show_all">Alle %1$d Treffer anzeigen</string>
+    <string name="osm_source_note">Datenquelle: © OpenStreetMap-Mitwirkende (ODbL). Es werden keine GPS-Koordinaten vom Gerät ausgelesen.</string>
+    <string name="osm_clinic_badge">Klinik / Notdienst-Hinweis</string>
+    <string name="osm_hours_prefix">Zeiten: %1$s</string>
+    <string name="osm_action_map">Karte</string>
+    <string name="osm_action_call">Anrufen</string>
+    <string name="osm_action_save_vet">Als Notfallkontakt</string>
+    <string name="osm_save_vet_title">Notfallkontakt übernehmen?</string>
+    <string name="osm_save_vet_replace">Dein bisheriger Tierarzt-Notfallkontakt wird durch „%1$s“ ersetzt.</string>
+    <string name="osm_save_vet_confirm">„%1$s“ als Notfallkontakt speichern?</string>
+    <string name="osm_save_vet_no_phone">\n\nHinweis: Bei OpenStreetMap ist für diese Praxis keine Telefonnummer hinterlegt. Du kannst sie danach manuell ergänzen.</string>
+
+    <string name="weather_location_hint">z. B. 50667 oder Hamburg</string>
+    <string name="weather_loading">Lade Gassi-Wetter…</string>
+    <string name="weather_check_btn">Wetter prüfen</string>
+    <string name="weather_feels_like">%1$d °C (gefühlt %2$d °C) • %3$s</string>
+    <string name="weather_pill_wind">Wind</string>
+    <string name="weather_pill_today">Heute</string>
+
+    <string name="tierpass_scan_button">Tierpass scannen</string>
+    <string name="tierpass_scan_card_title">Papier-Impfpass digitalisieren</string>
+    <string name="tierpass_scan_card_body">Fotografiere deinen EU-Heimtierausweis oder Impfpass. Offline-OCR erkennt Text &amp; Chipnummer lokal; ein aktivierter Vision-Dienst liest zusätzlich Handschrift &amp; Aufkleber aus.</string>
+    <string name="tierpass_scan_loading">Tierpass wird ausgelesen…</string>
+    <string name="tierpass_scan_review_title">Erkannte Passdaten prüfen</string>
+    <string name="tierpass_scan_save_button">In Tierpass übernehmen</string>
+
+    <!-- Encyclopedia Screen -->
+    <string name="encyclopedia_title">Wissen &amp; Rassen</string>
+    <string name="encyclopedia_subtitle">Körpersprache, Rassenlexikon und optionale freie Online-Suche</string>
+    <string name="encyclopedia_tab_signals">Signale</string>
+    <string name="encyclopedia_tab_breeds">Rassen</string>
+    <string name="encyclopedia_tab_guide">Ratgeber</string>
+    <string name="encyclopedia_back_overview">Zurück zur Übersicht</string>
+    <string name="encyclopedia_back_breeds">Zurück zu allen Rassen</string>
+    <string name="encyclopedia_search_articles_hint">Artikel suchen (z.B. Schnurren, Gähnen…)</string>
+    <string name="encyclopedia_search_breeds_hint">Rasse suchen (z.B. Retriever, Schäferhund, BKH…)</string>
+    <string name="encyclopedia_wiki_title">Freie Online-Recherche (Wikipedia)</string>
+    <string name="encyclopedia_wiki_disabled">Die Online-Dienste sind aus Datenschutzgründen deaktiviert. Du kannst sie in den Einstellungen bei Bedarf einschalten.</string>
+    <string name="encyclopedia_wiki_fetch">Wikipedia-Auszug abrufen</string>
+    <string name="encyclopedia_live_search_title">Freie Online-Suche (Wikipedia &amp; DuckDuckGo)</string>
+    <string name="encyclopedia_live_search_subtitle">Schlage Begriffe oder Krankheiten frei und ohne Google nach.</string>
+    <string name="encyclopedia_live_search_disabled_notice">Hinweis: Die Online-Dienste sind derzeit deaktiviert. Aktiviere sie in den Einstellungen, um Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap und Open-Meteo abzufragen.</string>
+    <string name="encyclopedia_live_search_placeholder">Begriff (z. B. Giardien, Zeckenschutz)</string>
+    <string name="encyclopedia_live_search_loading">Lade freies Wissen…</string>
+    <string name="encyclopedia_live_search_no_result">Kein passender Eintrag gefunden oder keine Verbindung.</string>
+    <string name="encyclopedia_qa_title">Frage an den Ratgeber</string>
+    <string name="encyclopedia_qa_loading">PawLens durchsucht das lokale Wissen…</string>
+    <string name="encyclopedia_qa_placeholder">Frage eingeben…</string>
+
+    <!-- Settings & Privacy Screen -->
+    <string name="settings_eyebrow">APP-OPTIONEN</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_subtitle">Online-Dienste, Sprache, Darstellung, Backup &amp; Datenschutz</string>
+    <string name="settings_section_online">ONLINE-DIENSTE &amp; ERKENNUNG</string>
+    <string name="settings_section_appearance">DARSTELLUNG, SPRACHE &amp; DATEN</string>
+    <string name="settings_section_privacy">DATENSCHUTZ, SUPPORT &amp; INFO</string>
+    <string name="settings_status_on">Aktiv</string>
+    <string name="settings_status_off">Aus</string>
+    <string name="settings_vision_title">Fotoerkennung (.tflite &amp; Vision-APIs)</string>
+    <string name="settings_vision_subtitle">Lokales .tflite-Modell importieren oder Ollama / OpenRouter verbinden</string>
+    <string name="settings_language_title">Sprache</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_german">Deutsch</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_support_title">Unterstütze dieses Projekt</string>
+    <string name="settings_support_meta">Entwickelt von tukori • 100 % werbefrei &amp; Open Source</string>
+    <string name="settings_support_body">Alle Funktionen von PawLens sind komplett kostenlos, ohne Limits, ohne Werbung und ohne Tracking nutzbar. Wenn dir die App gefällt, kannst du die Weiterentwicklung freiwillig mit einem virtuellen Kaffee unterstützen!</string>
+    <string name="settings_support_button">Buy Me a Coffee (tukori)</string>
+    <string name="settings_privacy_title">Datenschutz-Garantie</string>
+    <string name="settings_privacy_subtitle">100 % werbefrei, ohne Tracking &amp; Open Source</string>
+    <string name="settings_privacy_pt1">• Lokal gespeichert: Profile, Gewichtsdaten und Einschätzungen bleiben auf deinem Gerät.</string>
+    <string name="settings_privacy_pt2">• Keine Werbung &amp; kein Tracking: Keine Play Services, kein Firebase, keine Analytics.</string>
+    <string name="settings_privacy_pt3">• Opt-in Online-Dienste: Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap &amp; Open-Meteo nur wenn oben aktiv.</string>
+    <string name="settings_privacy_pt4">• Kein automatisches Cloud-Backup: allowBackup ist deaktiviert.</string>
+    <string name="settings_privacy_pt5">• Einzelfoto-Auswahl: Nutzt den Android Photo Picker ohne Galerie-Berechtigung.</string>
+    <string name="settings_privacy_pt6">• Open Source (Apache 2.0): Alle Funktionen dauerhaft kostenlos &amp; ohne Limits.</string>
+    <string name="settings_version_label">Version</string>
+    <string name="settings_source_label">Quellcode</string>
+    <string name="settings_no_file_manager_export">Auf diesem Gerät wurde kein Dateimanager zum Exportieren gefunden.</string>
+    <string name="settings_no_file_manager_import">Auf diesem Gerät wurde kein Dateimanager zum Importieren gefunden.</string>
+    <string name="settings_open_search_title">Freie Online-Dienste &amp; Foto-Status</string>
+    <string name="settings_open_search_body">Optional kannst du Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap (Tierärzte, Kliniken &amp; Hundewiesen) sowie Open-Meteo (Gassi-Wetter per PLZ/Ort ohne GPS) aktivieren – frei und ohne Google. Für Fotos kannst du ein lokales .tflite-Modell importieren oder einen eigenen offenen Bilddienst verbinden.</string>
+    <string name="settings_live_search_title">Online-Dienste (Opt-in)</string>
+    <string name="settings_live_search_desc">Erlaubt Abfragen bei Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap (Nominatim &amp; Overpass) und Open-Meteo (Gassi-Wetter ohne GPS). Standardmäßig deaktiviert.</string>
+    <string name="settings_theme_title">Erscheinungsbild</string>
+    <string name="settings_theme_desc">Wähle zwischen automatischem Systemdesign, hellem Modus oder dunklem Modus.</string>
+    <string name="settings_backup_title">Lokales Backup (JSON / ZIP)</string>
+    <string name="settings_backup_desc">Sichert Profile, Gesundheitseinträge, Tierarztkontakt, Verhaltensscans und eigene Futtermittel lokal. Optional kannst du Tierfotos und Titelbild als ZIP-Archiv mitsichern.</string>
+    <string name="settings_backup_include_photos">Tierfotos &amp; Titelbild mitsichern (ZIP)</string>
+    <string name="settings_backup_include_photos_desc">Erstellt eine einzelne ZIP-Datei inklusive Fotos für den Gerätewechsel.</string>
+    <string name="settings_backup_export_zip">Als ZIP sichern</string>
+    <string name="settings_backup_import_hint">Importiert automatisch JSON- und ZIP-Backups.</string>
+    <string name="settings_delete_title">Lokale Daten löschen</string>
+    <string name="settings_delete_desc">Entfernt alle Tierprofile, Gesundheitsdaten, Verhaltensscans, eigenen Futtermittel, Fotos und Einstellungen unwiderruflich von diesem Gerät.</string>
+    <string name="settings_delete_button">Alle Daten löschen</string>
+    <string name="settings_delete_dialog_title">Alle lokalen Daten löschen?</string>
+    <string name="settings_delete_dialog_body">Tierprofile, Gesundheitseinträge, eigene Futtermittel, ausgewählte Fotos, gespeicherte Einschätzungen und Einstellungen werden endgültig entfernt.</string>
+    <string name="settings_delete_confirm">Endgültig löschen</string>
+
+    <!-- OCR Crop & Rotate Sheet -->
+    <string name="tierpass_crop_eyebrow">VORBEREITUNG FÜR OFFLINE-OCR</string>
+    <string name="tierpass_crop_title">Bereich zuschneiden &amp; drehen</string>
+    <string name="tierpass_crop_subtitle">Drehe das Foto richtig herum und grenze den Impfaufkleber oder den Datenblock ein, damit Tesseract Text noch zuverlässiger liest.</string>
+    <string name="tierpass_crop_preview_cd">Vorschau des Tierpass-Fotos</string>
+    <string name="tierpass_crop_load_error">Das Foto konnte nicht für die Vorschau geladen werden.</string>
+    <string name="tierpass_rotate_left">90° links</string>
+    <string name="tierpass_rotate_right">90° rechts</string>
+    <string name="tierpass_crop_reset">Zurücksetzen</string>
+    <string name="tierpass_crop_preset_full">Vollbild</string>
+    <string name="tierpass_crop_preset_top">Obere Hälfte</string>
+    <string name="tierpass_crop_preset_bottom">Untere Hälfte</string>
+    <string name="tierpass_crop_preset_center">Mitte</string>
+    <string name="tierpass_crop_horizontal_label">Breite (links – rechts)</string>
+    <string name="tierpass_crop_vertical_label">Höhe (oben – unten)</string>
+    <string name="tierpass_scan_full">Ganzes Foto</string>
+    <string name="tierpass_scan_crop_action">Bereich scannen</string>
+    <string name="tierpass_scan_now">Scannen</string>
+
+    <!-- Vaccination Traffic Light & Weight Chart -->
+    <string name="vax_card_eyebrow">IMPFSTATUS-AMPEL</string>
+    <string name="vax_card_title">Schutz &amp; Vorsorge</string>
+    <string name="vax_status_green">Aktuell</string>
+    <string name="vax_status_amber">Bald fällig</string>
+    <string name="vax_status_red">Überfällig</string>
+    <string name="vax_status_unknown">Offen</string>
+    <string name="vax_card_empty">Noch keine Impfung oder Wurmkur hinterlegt. Erfasse Einträge mit Nächstes-Datum, um deinen Status automatisch als Ampel zu sehen.</string>
+    <string name="reminders_card_eyebrow">TERMINKALENDER</string>
+    <string name="weight_chart_eyebrow">KÖRPERGEWICHT</string>
+    <string name="weight_chart_title">Gewichtsverlauf</string>
+    <string name="weight_chart_empty">Aktuell hinterlegt: %1$s kg. Erfasse mindestens zwei Gewichtsmessungen, um den Verlauf als Kurve zu sehen.</string>
+
+    <!-- Quick Emergency Mode -->
+    <string name="emergency_button_label">Notfall</string>
+    <string name="emergency_button_cd">Schnell-Notfallmodus öffnen</string>
+    <string name="emergency_eyebrow">SCHNELL-NOTFALLMODUS</string>
+    <string name="emergency_title">Ruhe bewahren &amp; schnell handeln</string>
+    <string name="emergency_vet_missing_title">Noch kein Tierarzt hinterlegt</string>
+    <string name="emergency_call_vet_label">Tierarzt anrufen: %1$s</string>
+    <string name="emergency_add_vet_button">Tierarztkontakt im Tierpass hinterlegen</string>
+    <string name="emergency_pet_facts_eyebrow">WICHTIGE TIERDATEN FÜR DOSIERUNG</string>
+    <string name="emergency_weight_for_dosing">Aktuelles Gewicht</string>
+    <string name="emergency_notes_prefix">Besonderheiten: %1$s</string>
+    <string name="emergency_copy_chip_cd">Chipnummer kopieren</string>
+    <string name="emergency_chip_copied">Chipnummer in die Zwischenablage kopiert.</string>
+    <string name="emergency_toxic_eyebrow">SCHNELLER GIFT-CHECK (OFFLINE)</string>
+    <string name="emergency_toxic_hint">Was hat das Tier gefressen? (z. B. Schokolade, Xylit)</string>
+    <string name="emergency_first_aid_eyebrow">ERSTE-HILFE-CHECKLISTE</string>
+    <string name="emergency_tip_poison">• Vergiftung: Erbrechen nicht ohne tierärztliche Anweisung auslösen. Verpackung/Reste sichern, Uhrzeit &amp; geschätzte Menge notieren und sofort Tierarzt anrufen.</string>
+    <string name="emergency_tip_heat">• Hitzschlag: Sofort in den Schatten bringen, Pfoten und Bauch langsam mit kühlem (nicht eiskaltem) Wasser benetzen, Trinkwasser anbieten.</string>
+    <string name="emergency_tip_bleeding">• Verletzung/Blutung: Ruhig halten, sauberen Druckverband anlegen, Wunden nicht mit Salben oder Alkohol spülen.</string>
+    <string name="emergency_tip_bloat">• Atemnot / Magendrehung: Aufgeblähter harter Bauch, erfolgloses Würgen oder blaue Schleimhäute sind akute Lebensgefahr – sofort Tierklinik ansteuern.</string>
+
+    <!-- Barcode Scanner -->
+    <string name="barcode_scan_button_cd">Barcode der Futterpackung scannen</string>
+    <string name="barcode_scanner_eyebrow">OFFLINE-SCANNER</string>
+    <string name="barcode_scanner_title">Futter-Barcode scannen</string>
+    <string name="barcode_scanner_hint" formatted="false">Halte den EAN-13-, EAN-8- oder UPC-Strichcode ruhig in den Rahmen. Die Erkennung läuft komplett offline auf deinem Gerät.</string>
+    <string name="barcode_no_camera_hardware">Auf diesem Gerät ist keine Kamera verfügbar.</string>
+    <string name="barcode_permission_rationale">Für den Barcode-Scanner wird die Kamera nur während des Scan-Dialogs verwendet. Es werden keine Bilder gespeichert oder versendet.</string>
+    <string name="barcode_permission_denied">Kamerazugriff wurde abgelehnt. Du kannst die EAN-Nummer auch direkt im Suchfeld eingeben.</string>
+    <string name="barcode_allow_camera">Kamera erlauben</string>
+    <string name="barcode_camera_init_error">Die Kamera konnte nicht gestartet werden. Bitte gib den Barcode manuell ein.</string>
+    <string name="barcode_manual_fallback">Stattdessen manuell eingeben</string>
+    <string name="barcode_enable_online_notice">Barcode %1$s erkannt! Aktiviere die Online-Dienste in den Einstellungen, um das Produkt bei Open Pet Food Facts abzurufen.</string>
+
+    <!-- Recurring Reminders -->
+    <string name="reminder_repeat_done_cd">Erledigt und Folgetermin anlegen</string>
+    <string name="reminder_repeat_done_label">Erledigt → neu</string>
+    <string name="reminder_repeat_dialog_title">Folgetermin planen</string>
+    <string name="reminder_repeat_dialog_body">„%1$s“ wird als heute erledigt markiert. Wann soll der nächste Termin automatisch erinnert werden?</string>
+    <string name="reminder_quick_interval_label">Schnell-Intervall ab heute:</string>
+
+    <!-- Accessibility / Common Strings -->
+    <string name="profile_header_eyebrow">GESUNDHEITSBUCH</string>
+    <string name="profile_empty_eyebrow">EIGENER TIERPASS</string>
+    <string name="profile_empty_title">Noch kein Haustier angelegt</string>
+    <string name="profile_empty_desc">Erstelle jetzt dein eigenes Tierprofil oder scanne deinen bestehenden EU-Heimtierausweis ab, um Rasse, Chipnummer und Impfungen direkt zu digitalisieren.</string>
+    <string name="profile_empty_create_btn">Tier anlegen</string>
+    <string name="profile_empty_scan_btn">Pass scannen</string>
+    <string name="profile_history_eyebrow">VERLAUF &amp; IMPFUNGEN</string>
+
+    <!-- Active compatibility toast -->
+    <string name="pro_unlocked_toast">Alle Funktionen von PawLens sind dauerhaft frei und kostenlos nutzbar.</string>
+</resources>

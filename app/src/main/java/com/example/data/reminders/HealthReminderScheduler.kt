@@ -15,20 +15,22 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.AppDatabase
+import com.example.data.privacy.AppLanguageStore
 
 class HealthReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_SHOW_REMINDER) return
+        val localized = AppLanguageStore.wrapContext(context)
         val entryId = intent.getLongExtra(EXTRA_ENTRY_ID, 0L)
         val daysBefore = intent.getIntExtra(EXTRA_DAYS_BEFORE, 1)
         val petName = intent.getStringExtra(EXTRA_PET_NAME).orEmpty().ifBlank {
-            context.getString(R.string.reminder_default_pet)
+            localized.getString(R.string.reminder_default_pet)
         }
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank {
-            context.getString(R.string.reminder_default_title)
+            localized.getString(R.string.reminder_default_title)
         }
 
-        ensureNotificationChannel(context)
+        ensureNotificationChannel(localized)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -50,15 +52,15 @@ class HealthReminderReceiver : BroadcastReceiver() {
         )
 
         val messageText = when (daysBefore) {
-            7 -> context.getString(R.string.reminder_notification_text_7d, title)
-            1 -> context.getString(R.string.reminder_notification_text_1d, title)
-            0 -> context.getString(R.string.reminder_notification_text_today, title)
-            else -> context.getString(R.string.reminder_notification_text, title)
+            7 -> localized.getString(R.string.reminder_notification_text_7d, title)
+            1 -> localized.getString(R.string.reminder_notification_text_1d, title)
+            0 -> localized.getString(R.string.reminder_notification_text_today, title)
+            else -> localized.getString(R.string.reminder_notification_text, title)
         }
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(localized, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_paw)
-            .setContentTitle(context.getString(R.string.reminder_notification_title, petName))
+            .setContentTitle(localized.getString(R.string.reminder_notification_title, petName))
             .setContentText(messageText)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(contentPendingIntent)
@@ -97,13 +99,14 @@ class HealthReminderReceiver : BroadcastReceiver() {
 
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val localized = AppLanguageStore.wrapContext(context)
                 val manager = context.getSystemService(NotificationManager::class.java) ?: return
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    context.getString(R.string.reminder_channel_name),
+                    localized.getString(R.string.reminder_channel_name),
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = context.getString(R.string.reminder_channel_desc)
+                    description = localized.getString(R.string.reminder_channel_desc)
                 }
                 manager.createNotificationChannel(channel)
             }

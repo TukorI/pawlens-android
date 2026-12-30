@@ -25,17 +25,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Locale
+import com.example.data.privacy.AppLanguageStore
 
 @Composable
 fun PawEyebrow(
@@ -43,8 +46,9 @@ fun PawEyebrow(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary
 ) {
+    val locale = LocalLocale.current.platformLocale
     Text(
-        text = text.uppercase(Locale.GERMANY),
+        text = text.uppercase(locale),
         style = MaterialTheme.typography.labelSmall.copy(
             letterSpacing = 1.1.sp,
             fontWeight = FontWeight.Bold
@@ -233,10 +237,12 @@ fun PawSpeciesTag(
     species: String?,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val label = when (species) {
-        "DOG" -> "Hund"
-        "CAT" -> "Katze"
-        else -> "Hund & Katze"
+        "DOG" -> if (isGerman) "Hund" else "Dog"
+        "CAT" -> if (isGerman) "Katze" else "Cat"
+        else -> if (isGerman) "Hund & Katze" else "Dog & Cat"
     }
     Surface(
         shape = RoundedCornerShape(6.dp),

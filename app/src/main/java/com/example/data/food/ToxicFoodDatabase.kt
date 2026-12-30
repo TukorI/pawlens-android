@@ -530,23 +530,145 @@ object ToxicFoodDatabase {
         )
     )
 
+    private val englishQueryAliases: Map<String, List<String>> = mapOf(
+        "chocolate" to listOf("schokolade", "kakao"),
+        "cocoa" to listOf("kakao", "schokolade"),
+        "grape" to listOf("weintrauben"),
+        "grapes" to listOf("weintrauben"),
+        "raisin" to listOf("rosinen"),
+        "raisins" to listOf("rosinen"),
+        "xylitol" to listOf("xylit"),
+        "birchsugar" to listOf("xylit"),
+        "onion" to listOf("zwiebeln"),
+        "onions" to listOf("zwiebeln"),
+        "leek" to listOf("lauch"),
+        "shallot" to listOf("schalotten"),
+        "garlic" to listOf("knoblauch"),
+        "chives" to listOf("schnittlauch"),
+        "lily" to listOf("lilien"),
+        "lilies" to listOf("lilien"),
+        "macadamia" to listOf("macadamia"),
+        "walnut" to listOf("walnuesse"),
+        "walnuts" to listOf("walnuesse"),
+        "alcohol" to listOf("alkohol"),
+        "beer" to listOf("bier"),
+        "wine" to listOf("wein"),
+        "yeast" to listOf("hefeteig"),
+        "dough" to listOf("hefeteig"),
+        "pork" to listOf("schweinefleisch"),
+        "rawpork" to listOf("schweinefleisch"),
+        "acetaminophen" to listOf("paracetamol"),
+        "tylenol" to listOf("paracetamol"),
+        "painkiller" to listOf("medikamente", "ibuprofen"),
+        "coffee" to listOf("kaffee", "koffein"),
+        "caffeine" to listOf("koffein"),
+        "tea" to listOf("tee", "koffein"),
+        "potato" to listOf("kartoffeln"),
+        "potatoes" to listOf("kartoffeln"),
+        "tomato" to listOf("tomaten"),
+        "cherry" to listOf("kirsch"),
+        "peach" to listOf("pfirsich"),
+        "plum" to listOf("pflaumen"),
+        "apricot" to listOf("aprikosen"),
+        "almond" to listOf("bittermandeln"),
+        "bean" to listOf("bohnen"),
+        "beans" to listOf("bohnen"),
+        "bone" to listOf("knochen"),
+        "bones" to listOf("knochen"),
+        "nutmeg" to listOf("muskatnuss"),
+        "salt" to listOf("salz"),
+        "soysauce" to listOf("sojasauce"),
+        "houseplant" to listOf("zimmerpflanzen", "monstera"),
+        "milk" to listOf("kuhmilch", "milch"),
+        "cream" to listOf("sahne"),
+        "cheese" to listOf("kaese"),
+        "tuna" to listOf("thunfisch"),
+        "bacon" to listOf("speck"),
+        "ham" to listOf("schinken"),
+        "sausage" to listOf("bratwurst", "salami"),
+        "fries" to listOf("pommes"),
+        "candy" to listOf("bonbons", "suessigkeiten"),
+        "sugar" to listOf("zucker"),
+        "bread" to listOf("brot"),
+        "pasta" to listOf("nudeln"),
+        "lemon" to listOf("zitronen"),
+        "lime" to listOf("limetten"),
+        "orange" to listOf("orangen"),
+        "citrus" to listOf("zitronen"),
+        "pepper" to listOf("paprika"),
+        "bellpepper" to listOf("paprika"),
+        "spinach" to listOf("spinat"),
+        "mushroom" to listOf("champignons", "pilze"),
+        "mushrooms" to listOf("champignons", "pilze"),
+        "carrot" to listOf("karotten"),
+        "carrots" to listOf("karotten"),
+        "apple" to listOf("aepfel", "apfel"),
+        "apples" to listOf("aepfel", "apfel"),
+        "banana" to listOf("banane"),
+        "cucumber" to listOf("salatgurke"),
+        "blueberry" to listOf("heidelbeeren"),
+        "blueberries" to listOf("heidelbeeren"),
+        "strawberry" to listOf("erdbeeren"),
+        "strawberries" to listOf("erdbeeren"),
+        "watermelon" to listOf("wassermelone"),
+        "chicken" to listOf("huehnchen"),
+        "beef" to listOf("rindfleisch"),
+        "pumpkin" to listOf("kuerbis"),
+        "rice" to listOf("reis"),
+        "oatmeal" to listOf("haferflocken"),
+        "oats" to listOf("haferflocken"),
+        "egg" to listOf("ei"),
+        "eggs" to listOf("ei"),
+        "cottagecheese" to listOf("huettenkaese"),
+        "salmon" to listOf("lachs"),
+        "fish" to listOf("fisch"),
+        "sweetpotato" to listOf("suesskartoffel"),
+        "peanutbutter" to listOf("erdnussbutter"),
+        "peanut" to listOf("erdnussbutter"),
+        "coconutoil" to listOf("kokosoel")
+    )
+
+    private fun expandQueryTerms(rawQuery: String, normalizedQuery: String): List<String> {
+        val terms = linkedSetOf(normalizedQuery)
+        englishQueryAliases[normalizedQuery]?.let { terms.addAll(it) }
+        val wordTokens = rawQuery
+            .lowercase(Locale.GERMANY)
+            .split(Regex("[^a-zäöüß0-9]+"))
+            .map { normalizeString(it) }
+            .filter { it.isNotEmpty() }
+        wordTokens.forEach { token ->
+            englishQueryAliases[token]?.let { terms.addAll(it) }
+            if (token.length >= 4) {
+                englishQueryAliases.forEach { (eng, targets) ->
+                    if (eng.startsWith(token)) {
+                        terms.addAll(targets)
+                    }
+                }
+            }
+        }
+        return terms.toList()
+    }
+
     fun search(query: String, species: PetSpecies?): List<ToxicFoodItem> {
         val q = normalizeString(query)
         if (q.isEmpty()) {
             return if (species == null) items else items.filter { it.appliesTo == null || it.appliesTo == species }
         }
 
+        val expandedTerms = expandQueryTerms(query, q)
         val directMatches = items.filter { item ->
             val matchesSpecies = species == null || item.appliesTo == null || item.appliesTo == species
             val nameNorm = normalizeString(item.nameGerman)
             val agentNorm = normalizeString(item.toxicAgent)
             val symptomsNorm = normalizeString(item.symptoms)
 
-            val matchesQuery = nameNorm.contains(q) ||
-                q.contains(nameNorm) ||
-                agentNorm.contains(q) ||
-                symptomsNorm.contains(q) ||
-                checkFuzzyOrPluralMatch(q, nameNorm)
+            val matchesQuery = expandedTerms.any { term ->
+                nameNorm.contains(term) ||
+                    term.contains(nameNorm) ||
+                    agentNorm.contains(term) ||
+                    symptomsNorm.contains(term) ||
+                    checkFuzzyOrPluralMatch(term, nameNorm)
+            }
 
             matchesSpecies && matchesQuery
         }

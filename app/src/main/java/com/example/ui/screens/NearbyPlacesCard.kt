@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.network.NearbyPlace
 import com.example.data.network.NearbyPlaceCategory
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
 import com.example.ui.components.PawEyebrow
@@ -83,7 +84,10 @@ fun NearbyPlacesCard(
     hasExistingVetContact: Boolean = false
 ) {
     val context = LocalContext.current
+    val locale = AppLanguageStore.resolveLocale(context)
     val semanticColors = LocalPawSemanticColors.current
+    val noMapOrBrowserMsg = stringResource(R.string.error_no_map_or_browser)
+    val noDialerMsg = stringResource(R.string.error_no_dialer)
     var expanded by rememberSaveable { mutableStateOf(false) }
     var locationInput by rememberSaveable { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<NearbyPlaceCategory?>(null) }
@@ -124,7 +128,7 @@ fun NearbyPlacesCard(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        PawEyebrow(text = "OPENSTREETMAP • OHNE GPS")
+                        PawEyebrow(text = stringResource(R.string.osm_card_eyebrow))
                         Text(
                             text = stringResource(R.string.osm_card_title),
                             style = MaterialTheme.typography.titleSmall,
@@ -139,7 +143,9 @@ fun NearbyPlacesCard(
                 }
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "Einklappen" else "Ausklappen",
+                    contentDescription = stringResource(
+                        if (expanded) R.string.action_collapse else R.string.action_expand
+                    ),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -170,8 +176,8 @@ fun NearbyPlacesCard(
                         OutlinedTextField(
                             value = locationInput,
                             onValueChange = { locationInput = it },
-                            label = { Text("PLZ oder Ort") },
-                            placeholder = { Text("z. B. 10115 oder München") },
+                            label = { Text(stringResource(R.string.osm_location_label)) },
+                            placeholder = { Text(stringResource(R.string.osm_location_hint)) },
                             singleLine = true,
                             leadingIcon = { Icon(Icons.Default.Place, contentDescription = null) },
                             trailingIcon = {
@@ -199,9 +205,9 @@ fun NearbyPlacesCard(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf(
-                                null to "Alle",
-                                NearbyPlaceCategory.VET to "Tierärzte",
-                                NearbyPlaceCategory.DOG_PARK to "Hundewiesen"
+                                null to stringResource(R.string.filter_all),
+                                NearbyPlaceCategory.VET to stringResource(R.string.osm_filter_vets),
+                                NearbyPlaceCategory.DOG_PARK to stringResource(R.string.osm_filter_parks)
                             ).forEach { (cat, label) ->
                                 FilterChip(
                                     selected = selectedCategory == cat,
@@ -255,11 +261,11 @@ fun NearbyPlacesCard(
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Suche bei OpenStreetMap…")
+                                Text(stringResource(R.string.osm_searching))
                             } else {
                                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("In der Nähe suchen")
+                                Text(stringResource(R.string.osm_search_btn))
                             }
                         }
 
@@ -286,7 +292,7 @@ fun NearbyPlacesCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${places.size} Treffer um $locationLabel",
+                                    text = stringResource(R.string.osm_results_count, places.size, locationLabel),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -299,10 +305,12 @@ fun NearbyPlacesCard(
                                 }
                             }
 
+                            val hoursPrefixLabel = stringResource(R.string.osm_hours_prefix, "%s")
                             val displayedPlaces = if (showAllResults) places else places.take(15)
                             displayedPlaces.forEach { place ->
                                 NearbyPlaceRow(
                                     place = place,
+                                    locale = locale,
                                     isVet = place.category == NearbyPlaceCategory.VET,
                                     emergencyBg = semanticColors.statusDangerContainer,
                                     emergencyFg = semanticColors.statusOnDangerContainer,
@@ -317,7 +325,7 @@ fun NearbyPlacesCard(
                                             val openedWeb = runCatching {
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
                                             }.isSuccess
-                                            actionError = if (openedWeb) null else "Keine Karten-App oder Browser gefunden."
+                                            actionError = if (openedWeb) null else noMapOrBrowserMsg
                                         } else {
                                             actionError = null
                                         }
@@ -328,12 +336,12 @@ fun NearbyPlacesCard(
                                         val opened = runCatching {
                                             context.startActivity(Intent(Intent.ACTION_DIAL, telUri))
                                         }.isSuccess
-                                        actionError = if (opened) null else "Keine Telefon-App gefunden."
+                                        actionError = if (opened) null else noDialerMsg
                                     },
                                     onSaveAsVet = {
                                         val noteParts = listOfNotNull(
                                             place.address,
-                                            place.openingHours?.let { "Öffnungszeiten: $it" }
+                                            place.openingHours?.let { hoursPrefixLabel.replace("%s", it) }
                                         )
                                         val candidate = VetContact(
                                             clinicName = place.name,
@@ -355,13 +363,13 @@ fun NearbyPlacesCard(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Alle ${places.size} Treffer anzeigen")
+                                    Text(stringResource(R.string.osm_show_all, places.size))
                                 }
                             }
                         }
 
                         Text(
-                            text = "Datenquelle: © OpenStreetMap-Mitwirkende (ODbL). Es werden keine GPS-Koordinaten vom Gerät ausgelesen.",
+                            text = stringResource(R.string.osm_source_note),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline
                         )
@@ -374,17 +382,17 @@ fun NearbyPlacesCard(
     pendingVetToSave?.let { candidate ->
         val warningText = buildString {
             if (hasExistingVetContact) {
-                append("Dein bisheriger Tierarzt-Notfallkontakt wird durch „${candidate.clinicName}“ ersetzt.")
+                append(stringResource(R.string.osm_save_vet_replace, candidate.clinicName))
             } else {
-                append("„${candidate.clinicName}“ als Notfallkontakt speichern?")
+                append(stringResource(R.string.osm_save_vet_confirm, candidate.clinicName))
             }
             if (candidate.phoneNumber.isBlank()) {
-                append("\n\nHinweis: Bei OpenStreetMap ist für diese Praxis keine Telefonnummer hinterlegt. Du kannst sie danach manuell ergänzen.")
+                append(stringResource(R.string.osm_save_vet_no_phone))
             }
         }
         AlertDialog(
             onDismissRequest = { pendingVetToSave = null },
-            title = { Text("Notfallkontakt übernehmen?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.osm_save_vet_title), fontWeight = FontWeight.Bold) },
             text = { Text(warningText) },
             confirmButton = {
                 Button(
@@ -408,6 +416,7 @@ fun NearbyPlacesCard(
 @Composable
 private fun NearbyPlaceRow(
     place: NearbyPlace,
+    locale: Locale,
     isVet: Boolean,
     emergencyBg: androidx.compose.ui.graphics.Color,
     emergencyFg: androidx.compose.ui.graphics.Color,
@@ -455,7 +464,7 @@ private fun NearbyPlaceRow(
                     color = if (place.isEmergencyOrClinic) emergencyBg else MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "${String.format(Locale.GERMANY, "%.1f", place.distanceKm)} km",
+                        text = "${String.format(locale, "%.1f", place.distanceKm)} km",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (place.isEmergencyOrClinic) emergencyFg else MaterialTheme.colorScheme.onPrimaryContainer,
@@ -466,7 +475,7 @@ private fun NearbyPlaceRow(
 
             if (place.isEmergencyOrClinic) {
                 Text(
-                    text = "Klinik / Notdienst-Hinweis",
+                    text = stringResource(R.string.osm_clinic_badge),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = emergencyFg
@@ -482,7 +491,7 @@ private fun NearbyPlaceRow(
             }
             place.openingHours?.let {
                 Text(
-                    text = "Zeiten: $it",
+                    text = stringResource(R.string.osm_hours_prefix, it),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -498,7 +507,7 @@ private fun NearbyPlaceRow(
                 ) {
                     Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Karte", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.osm_action_map), style = MaterialTheme.typography.labelSmall)
                 }
                 place.phone?.let { phone ->
                     OutlinedButton(
@@ -507,12 +516,12 @@ private fun NearbyPlaceRow(
                     ) {
                         Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Anrufen", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.osm_action_call), style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 if (isVet) {
                     TextButton(onClick = onSaveAsVet) {
-                        Text("Als Notfallkontakt", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.osm_action_save_vet), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

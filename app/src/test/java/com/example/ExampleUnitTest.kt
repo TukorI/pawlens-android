@@ -286,21 +286,28 @@ class ExampleUnitTest {
         val now = 1_750_000_000_000L
         val dayMs = java.util.concurrent.TimeUnit.DAYS.toMillis(1)
 
-        val today = com.example.ui.screens.computeDueCountdown(now, now)
-        assertEquals("Heute fällig", today.label)
-        assertEquals(false, today.isOverdue)
-        assertEquals(true, today.isDueSoon)
+        val todayDe = com.example.ui.screens.computeDueCountdown(now, now, isGerman = true)
+        assertEquals("Heute fällig", todayDe.label)
+        assertEquals(false, todayDe.isOverdue)
+        assertEquals(true, todayDe.isDueSoon)
 
-        val tomorrow = com.example.ui.screens.computeDueCountdown(now + dayMs, now)
-        assertEquals("Morgen fällig", tomorrow.label)
+        val tomorrowDe = com.example.ui.screens.computeDueCountdown(now + dayMs, now, isGerman = true)
+        assertEquals("Morgen fällig", tomorrowDe.label)
 
-        val inTenDays = com.example.ui.screens.computeDueCountdown(now + 10 * dayMs, now)
-        assertEquals("in 10 Tagen", inTenDays.label)
-        assertEquals(true, inTenDays.isDueSoon)
+        val inTenDaysDe = com.example.ui.screens.computeDueCountdown(now + 10 * dayMs, now, isGerman = true)
+        assertEquals("in 10 Tagen", inTenDaysDe.label)
+        assertEquals(true, inTenDaysDe.isDueSoon)
 
-        val overdue = com.example.ui.screens.computeDueCountdown(now - 3 * dayMs, now)
-        assertEquals("Überfällig (3 Tage)", overdue.label)
-        assertEquals(true, overdue.isOverdue)
+        val overdueDe = com.example.ui.screens.computeDueCountdown(now - 3 * dayMs, now, isGerman = true)
+        assertEquals("Überfällig (3 Tage)", overdueDe.label)
+        assertEquals(true, overdueDe.isOverdue)
+
+        // English localization
+        val todayEn = com.example.ui.screens.computeDueCountdown(now, now, isGerman = false)
+        assertEquals("Due today", todayEn.label)
+        assertEquals("Due tomorrow", com.example.ui.screens.computeDueCountdown(now + dayMs, now, isGerman = false).label)
+        assertEquals("in 10 days", com.example.ui.screens.computeDueCountdown(now + 10 * dayMs, now, isGerman = false).label)
+        assertEquals("Overdue (3 days)", com.example.ui.screens.computeDueCountdown(now - 3 * dayMs, now, isGerman = false).label)
     }
 
     @Test

@@ -28,12 +28,16 @@ class OpenSearchService {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    suspend fun searchWikipedia(pageTitleOrQuery: String): OpenSearchResult? = withContext(Dispatchers.IO) {
+    suspend fun searchWikipedia(
+        pageTitleOrQuery: String,
+        isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
+    ): OpenSearchResult? = withContext(Dispatchers.IO) {
         val cleaned = sanitizeQuery(pageTitleOrQuery)
         if (cleaned.isEmpty()) return@withContext null
+        val wikiLang = if (isGerman) "de" else "en"
         try {
             val encoded = URLEncoder.encode(cleaned.replace(" ", "_"), "UTF-8").replace("+", "%20")
-            val url = "https://de.wikipedia.org/api/rest_v1/page/summary/$encoded"
+            val url = "https://$wikiLang.wikipedia.org/api/rest_v1/page/summary/$encoded"
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
@@ -48,7 +52,7 @@ class OpenSearchService {
                 val extract = json.optString("extract", "")
                 val pageUrl = json.optJSONObject("content_urls")
                     ?.optJSONObject("desktop")
-                    ?.optString("page", "https://de.wikipedia.org/wiki/$encoded")
+                    ?.optString("page", "https://$wikiLang.wikipedia.org/wiki/$encoded")
 
                 val thumb = json.optJSONObject("thumbnail")?.optString("source")
 
@@ -59,7 +63,7 @@ class OpenSearchService {
                     OpenSearchResult(
                         title = title,
                         summaryGerman = extract,
-                        sourceName = "Wikipedia (Freies Wissen)",
+                        sourceName = if (isGerman) "Wikipedia (Freies Wissen)" else "Wikipedia (Free Encyclopedia)",
                         webUrl = safePageUrl,
                         imageUrl = safeThumb
                     )
@@ -73,7 +77,10 @@ class OpenSearchService {
         }
     }
 
-    suspend fun searchDuckDuckGo(query: String): OpenSearchResult? = withContext(Dispatchers.IO) {
+    suspend fun searchDuckDuckGo(
+        query: String,
+        isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
+    ): OpenSearchResult? = withContext(Dispatchers.IO) {
         val cleaned = sanitizeQuery(query)
         if (cleaned.isEmpty()) return@withContext null
         try {
@@ -99,7 +106,7 @@ class OpenSearchService {
                     OpenSearchResult(
                         title = heading,
                         summaryGerman = abstractText,
-                        sourceName = "DuckDuckGo (Freie Privatsphäre-Suche)",
+                        sourceName = if (isGerman) "DuckDuckGo (Freie Privatsphäre-Suche)" else "DuckDuckGo (Privacy Search)",
                         webUrl = safeSourceUrl
                     )
                 } else null
@@ -112,9 +119,11 @@ class OpenSearchService {
         }
     }
 
-    suspend fun searchLiveInfo(query: String): OpenSearchResult? {
-        // Try Wikipedia first (clean structured German encyclopedia), fallback to DuckDuckGo Instant Answer
-        return searchWikipedia(query) ?: searchDuckDuckGo(query)
+    suspend fun searchLiveInfo(
+        query: String,
+        isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
+    ): OpenSearchResult? {
+        return searchWikipedia(query, isGerman) ?: searchDuckDuckGo(query, isGerman)
     }
 
     companion object {
@@ -122,17 +131,33 @@ class OpenSearchService {
         private const val MAX_RESPONSE_BYTES = 512 * 1024
         private const val MAX_QUERY_CHARS = 120
 
-        fun buildDuckDuckGoFoodQuery(rawTerm: String, species: PetSpecies?): String {
+        fun buildDuckDuckGoFoodQuery(
+            rawTerm: String,
+            species: PetSpecies?,
+            isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
+        ): String {
             val cleaned = sanitizeQuery(rawTerm).ifBlank { return "" }
-            return when (species) {
-                PetSpecies.DOG -> "dürfen Hunde $cleaned essen"
-                PetSpecies.CAT -> "dürfen Katzen $cleaned essen"
-                null -> "dürfen Hunde Katzen $cleaned essen"
+            return if (isGerman) {
+                when (species) {
+                    PetSpecies.DOG -> "Dürfen Hunde $cleaned essen?"
+                    PetSpecies.CAT -> "Dürfen Katzen $cleaned essen?"
+                    null -> "Dürfen Hunde und Katzen $cleaned essen?"
+                }
+            } else {
+                when (species) {
+                    PetSpecies.DOG -> "Can dogs eat $cleaned?"
+                    PetSpecies.CAT -> "Can cats eat $cleaned?"
+                    null -> "Can dogs and cats eat $cleaned?"
+                }
             }
         }
 
-        fun buildDuckDuckGoPetSearchUrl(rawTerm: String, species: PetSpecies?): String? {
-            val petQuery = buildDuckDuckGoFoodQuery(rawTerm, species)
+        fun buildDuckDuckGoPetSearchUrl(
+            rawTerm: String,
+            species: PetSpecies?,
+            isGerman: Boolean = com.example.data.privacy.AppLanguageStore.isGerman()
+        ): String? {
+            val petQuery = buildDuckDuckGoFoodQuery(rawTerm, species, isGerman)
             if (petQuery.isBlank()) return null
             val encoded = URLEncoder.encode(petQuery, "UTF-8")
             return "https://duckduckgo.com/?q=$encoded"

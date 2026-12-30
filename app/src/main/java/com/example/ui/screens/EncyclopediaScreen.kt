@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.privacy.AppLanguageStore
 import com.example.model.PetSpecies
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
@@ -82,6 +84,9 @@ fun EncyclopediaScreen(
     val qaMessages by viewModel.qaMessages.collectAsStateWithLifecycle()
     val isAnswering by viewModel.isAnswering.collectAsStateWithLifecycle()
     val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshPrivacySettings()
@@ -128,7 +133,7 @@ fun EncyclopediaScreen(
     ) {
         item {
             PawScreenHeader(
-                eyebrow = "WISSENSDATENBANK",
+                eyebrow = if (isGerman) "WISSENSDATENBANK" else "KNOWLEDGE BASE",
                 title = stringResource(R.string.encyclopedia_title),
                 subtitle = stringResource(R.string.encyclopedia_subtitle)
             )
@@ -192,12 +197,16 @@ fun EncyclopediaScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Keine passenden Artikel gefunden",
+                                text = if (isGerman) "Keine passenden Artikel gefunden" else "No matching articles found",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Für „$searchQuery“ gibt es im aktuellen Tierart-Filter keine Treffer.",
+                                text = if (isGerman) {
+                                    "Für „$searchQuery“ gibt es im aktuellen Tierart-Filter keine Treffer."
+                                } else {
+                                    "No results for \"$searchQuery\" under the current species filter."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -207,7 +216,7 @@ fun EncyclopediaScreen(
                                     viewModel.setSpeciesFilter(null)
                                 }
                             ) {
-                                Text("Filter zurücksetzen")
+                                Text(if (isGerman) "Filter zurücksetzen" else "Reset filter")
                             }
                         }
                     }
@@ -289,12 +298,16 @@ fun EncyclopediaScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Keine passende Rasse gefunden",
+                                text = if (isGerman) "Keine passende Rasse gefunden" else "No matching breed found",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Für „$breedSearchQuery“ gibt es im aktuellen Filter keinen Treffer. Versuche es mit „Alle“ oder einem anderen Namen.",
+                                text = if (isGerman) {
+                                    "Für „$breedSearchQuery“ gibt es im aktuellen Filter keinen Treffer. Versuche es mit „Alle“ oder einem anderen Namen."
+                                } else {
+                                    "No match for \"$breedSearchQuery\" in the current filter. Try \"All\" or another breed name."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -304,7 +317,7 @@ fun EncyclopediaScreen(
                                     viewModel.setSpeciesFilter(null)
                                 }
                             ) {
-                                Text("Filter zurücksetzen")
+                                Text(if (isGerman) "Filter zurücksetzen" else "Reset filter")
                             }
                         }
                     }
@@ -362,7 +375,7 @@ fun EncyclopediaScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         Text(
-                            text = "Besonderheit: ${breed.typicalBodyLanguageQuirks}",
+                            text = "${if (isGerman) "Besonderheit" else "Note"}: ${breed.typicalBodyLanguageQuirks}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                             maxLines = 1,
@@ -387,13 +400,17 @@ fun EncyclopediaScreen(
                             Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Verhaltens- & Gesundheitsratgeber",
+                                text = if (isGerman) "Verhaltens- & Gesundheitsratgeber" else "Behavior & Health Guide",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            text = "Stelle Fragen zu Körpersprache, Verhalten, Ernährung (z. B. Zitrone, Schokolade, Reis) oder Notfällen. Der Ratgeber liefert sofort fundierte tierärztliche und ethologische Antworten.",
+                            text = if (isGerman) {
+                                "Stelle Fragen zu Körpersprache, Verhalten, Ernährung (z. B. Zitrone, Schokolade, Reis) oder Notfällen. Der Ratgeber liefert sofort fundierte tierärztliche und ethologische Antworten."
+                            } else {
+                                "Ask questions about body language, behavior, nutrition (e.g. lemon, chocolate, rice) or emergencies. The guide provides evidence-based veterinary and ethological answers."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -402,7 +419,7 @@ fun EncyclopediaScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                PawEyebrow(text = "HÄUFIG GESTELLTE FRAGEN")
+                PawEyebrow(text = if (isGerman) "HÄUFIG GESTELLTE FRAGEN" else "FREQUENTLY ASKED QUESTIONS")
                 Spacer(modifier = Modifier.height(6.dp))
 
                 FlowRow(
@@ -410,14 +427,26 @@ fun EncyclopediaScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    listOf(
-                        "Darf mein Hund Zitrone fressen?",
-                        "Warum leckt mein Hund die Pfoten?",
-                        "Wie gewöhne ich die Katze an die Box?",
-                        "Was tun bei Angst vor Gewitter?",
-                        "Was hilft bei Durchfall (Morosche Suppe)?",
-                        "Warum schnurren Katzen wirklich?"
-                    ).forEach { suggestion ->
+                    val faqPrompts = if (isGerman) {
+                        listOf(
+                            "Darf mein Hund Zitrone fressen?",
+                            "Warum leckt mein Hund die Pfoten?",
+                            "Wie gewöhne ich die Katze an die Box?",
+                            "Was tun bei Angst vor Gewitter?",
+                            "Was hilft bei Durchfall (Morosche Suppe)?",
+                            "Warum schnurren Katzen wirklich?"
+                        )
+                    } else {
+                        listOf(
+                            "Can my dog eat lemon?",
+                            "Why does my dog lick its paws?",
+                            "How do I get my cat used to the carrier?",
+                            "What to do for thunderstorm anxiety?",
+                            "What helps with diarrhea (Moro carrot soup)?",
+                            "Why do cats really purr?"
+                        )
+                    }
+                    faqPrompts.forEach { suggestion ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surface,
@@ -443,7 +472,7 @@ fun EncyclopediaScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(10.dp))
 
-                PawEyebrow(text = "BERATUNGSDIALOG")
+                PawEyebrow(text = if (isGerman) "BERATUNGSDIALOG" else "CONSULTATION")
                 Spacer(modifier = Modifier.height(4.dp))
             }
 

@@ -105,8 +105,23 @@ fun AppNavigation(
     val vetContact by profileViewModel.vetContact.collectAsStateWithLifecycle()
 
     LaunchedEffect(profiles, selectedPet) {
-        if (profiles.isNotEmpty() && selectedPet == null) {
-            profileViewModel.selectPet(profiles.first())
+        when {
+            profiles.isEmpty() -> {
+                if (selectedPet != null) {
+                    profileViewModel.selectPet(null)
+                }
+            }
+            selectedPet == null -> {
+                profileViewModel.selectPet(profiles.first())
+            }
+            else -> {
+                val matched = profiles.firstOrNull { it.id == selectedPet?.id }
+                if (matched == null) {
+                    profileViewModel.selectPet(profiles.first())
+                } else if (matched != selectedPet) {
+                    profileViewModel.selectPet(matched)
+                }
+            }
         }
     }
 

@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PetPhotoStore
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
@@ -61,7 +63,6 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 @Composable
 internal fun PetProfileDetailCard(
@@ -75,6 +76,9 @@ internal fun PetProfileDetailCard(
     onOpenScanner: () -> Unit,
     onExportPdf: () -> Unit
 ) {
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val age = (currentYear - pet.birthYear).coerceAtLeast(0)
     val hasSavedPhoto by produceState(initialValue = false, pet.id, photoVersion) {
@@ -133,7 +137,7 @@ internal fun PetProfileDetailCard(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         PawEyebrow(
-                            text = "DIGITALER TIERPASS",
+                            text = if (isGerman) "DIGITALER TIERPASS" else "DIGITAL PET PASSPORT",
                             color = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.78f)
                         )
                         Text(
@@ -144,9 +148,16 @@ internal fun PetProfileDetailCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        val ageLabel = if (age == 1) "1 Jahr" else "$age Jahre"
+                        val ageLabel = if (isGerman) {
+                            if (age == 1) "1 Jahr" else "$age Jahre"
+                        } else {
+                            if (age == 1) "1 year" else "$age years"
+                        }
+                        val speciesFallback = stringResource(
+                            if (pet.species == "DOG") R.string.species_dog_chip else R.string.species_cat_chip
+                        )
                         Text(
-                            text = "${pet.breed.ifBlank { if (pet.species == "DOG") "Hund" else "Katze" }} • $ageLabel",
+                            text = "${pet.breed.ifBlank { speciesFallback }} • $ageLabel",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.9f),
                             maxLines = 1,
@@ -192,7 +203,7 @@ internal fun PetProfileDetailCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "${String.format(Locale.GERMANY, "%.1f", pet.weightKg)} kg",
+                    text = "${String.format(locale, "%.1f", pet.weightKg)} kg",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -244,7 +255,7 @@ internal fun PetProfileDetailCard(
         if (pet.notes.isNotBlank()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(
-                text = "Vermerke: ${pet.notes}",
+                text = stringResource(R.string.emergency_notes_prefix, pet.notes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -324,11 +335,14 @@ internal fun HealthEntryItemCard(
     onDelete: () -> Unit,
     onRepeatDone: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val (icon, tint, catLabel) = when (entry.category) {
-        "IMPFUNG" -> Triple(Icons.Default.Vaccines, MaterialTheme.colorScheme.tertiary, "Impfung")
-        "GEWICHT" -> Triple(Icons.Default.MonitorWeight, MaterialTheme.colorScheme.primary, "Gewicht")
-        "WURMKUR" -> Triple(Icons.Default.MedicalServices, MaterialTheme.colorScheme.secondary, "Wurmkur")
-        else -> Triple(Icons.Default.MedicalServices, MaterialTheme.colorScheme.secondary, "Tierarzt")
+        "IMPFUNG" -> Triple(Icons.Default.Vaccines, MaterialTheme.colorScheme.tertiary, if (isGerman) "Impfung" else "Vaccination")
+        "GEWICHT" -> Triple(Icons.Default.MonitorWeight, MaterialTheme.colorScheme.primary, if (isGerman) "Gewicht" else "Weight")
+        "WURMKUR" -> Triple(Icons.Default.MedicalServices, MaterialTheme.colorScheme.secondary, if (isGerman) "Wurmkur" else "Deworming")
+        else -> Triple(Icons.Default.MedicalServices, MaterialTheme.colorScheme.secondary, if (isGerman) "Tierarzt" else "Vet visit")
     }
 
     PawHairlineCard {
@@ -369,8 +383,9 @@ internal fun HealthEntryItemCard(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     if (entry.weightValue != null) {
+                        val measuredPrefix = if (isGerman) "Gemessen" else "Recorded"
                         Text(
-                            text = "Gemessen: ${String.format(Locale.GERMANY, "%.1f", entry.weightValue)} kg",
+                            text = "$measuredPrefix: ${String.format(locale, "%.1f", entry.weightValue)} kg",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -383,8 +398,9 @@ internal fun HealthEntryItemCard(
                         )
                     }
                     if (entry.nextDueDate != null) {
+                        val nextDuePrefix = if (isGerman) "Nächster Termin" else "Next due"
                         Text(
-                            text = "Nächster Termin: ${dateFmt.format(Date(entry.nextDueDate))}",
+                            text = "$nextDuePrefix: ${dateFmt.format(Date(entry.nextDueDate))}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold

@@ -33,11 +33,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ai.VisionStatus
+import com.example.data.privacy.AppLanguageStore
 import com.example.ui.components.PawCalloutStrip
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
@@ -65,12 +68,31 @@ internal fun ScannerPhotoSituationTab(
     onAnalyze: () -> Unit,
     onOpenSettings: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
     val semanticColors = LocalPawSemanticColors.current
 
     Column(
         modifier = Modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        val statusTitle = when {
+            visionStatus.isRemoteVisionReady -> if (isGerman) {
+                "Online-Fotoanalyse aktiv (${visionStatus.remoteProviderLabel})"
+            } else {
+                "Online photo analysis active (${visionStatus.remoteProviderLabel})"
+            }
+            visionStatus.isLocalModelReady -> if (isGerman) {
+                "Lokale Fotoanalyse aktiv (Offline)"
+            } else {
+                "Local photo analysis active (Offline)"
+            }
+            else -> if (isGerman) {
+                "Kein Foto-Analysemodell eingerichtet"
+            } else {
+                "No photo analysis model configured"
+            }
+        }
         PawCalloutStrip(
             accentColor = if (visionStatus.hasAnyVisionEngine) {
                 semanticColors.statusSafeBar
@@ -82,14 +104,23 @@ internal fun ScannerPhotoSituationTab(
             } else {
                 semanticColors.statusWarningContainer
             },
-            title = visionStatus.shortBadgeDe,
+            title = statusTitle,
             body = when {
-                visionStatus.isRemoteVisionReady ->
+                visionStatus.isRemoteVisionReady -> if (isGerman) {
                     "Ausgewählte Fotos werden verkleinert direkt an ${visionStatus.remoteProviderLabel} gesendet. Mischlinge und Verhalten werden dort ausführlich beschrieben."
-                visionStatus.isLocalModelReady ->
+                } else {
+                    "Selected photos are resized and sent directly to ${visionStatus.remoteProviderLabel}. Mixed breeds and behavior are described in detail."
+                }
+                visionStatus.isLocalModelReady -> if (isGerman) {
                     "Fotos werden direkt auf deinem Gerät ausgewertet – ohne Internet. Bei unsicherer Erkennung weist die App offen auf mögliche Mischlinge hin."
-                else ->
+                } else {
+                    "Photos are evaluated directly on your device without internet. When detection is uncertain, the app openly flags possible mixed breeds."
+                }
+                else -> if (isGerman) {
                     "Du kannst in den Einstellungen optional eine lokale Rassen-Erkennung einrichten oder einen eigenen Bilddienst verbinden. Bis dahin hilft dir der Tab „Merkmale“ sofort weiter."
+                } else {
+                    "In Settings you can optionally set up local breed recognition or connect your own image service. Until then, the Features tab works immediately."
+                }
             },
             modifier = Modifier.testTag("photo_status_notice")
         )
@@ -102,7 +133,11 @@ internal fun ScannerPhotoSituationTab(
                     .fillMaxWidth()
                     .testTag("open_vision_settings_button")
             ) {
-                Text("Fotoerkennung in Einstellungen einrichten", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (isGerman) "Fotoerkennung in Einstellungen einrichten" else "Set up photo recognition in Settings",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
@@ -213,9 +248,21 @@ internal fun ScannerPhotoSituationTab(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = when {
-                                visionStatus.isRemoteVisionReady -> "Foto bereit für ${visionStatus.remoteProviderLabel}"
-                                visionStatus.isLocalModelReady -> "Foto bereit für lokale Prüfung"
-                                else -> "Foto lokal geöffnet (kein Bildmodell aktiv)"
+                                visionStatus.isRemoteVisionReady -> if (isGerman) {
+                                    "Foto bereit für ${visionStatus.remoteProviderLabel}"
+                                } else {
+                                    "Photo ready for ${visionStatus.remoteProviderLabel}"
+                                }
+                                visionStatus.isLocalModelReady -> if (isGerman) {
+                                    "Foto bereit für lokale Prüfung"
+                                } else {
+                                    "Photo ready for local analysis"
+                                }
+                                else -> if (isGerman) {
+                                    "Foto lokal geöffnet (kein Bildmodell aktiv)"
+                                } else {
+                                    "Photo opened locally (no image model active)"
+                                }
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
@@ -228,13 +275,23 @@ internal fun ScannerPhotoSituationTab(
         PawEyebrow(text = stringResource(R.string.scanner_typical_situations))
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val presets = listOf(
-                "Spielaufforderung mit Vorbeugen",
-                "Gähnen und Lippenlecken bei Besuch",
-                "Seitlich angelegte Ohren beim Kraulen",
-                "Fixierender Blick und steife Rute",
-                "Aufgerichteter Schwanz mit leichter Spitze"
-            )
+            val presets = if (isGerman) {
+                listOf(
+                    "Spielaufforderung mit Vorbeugen",
+                    "Gähnen und Lippenlecken bei Besuch",
+                    "Seitlich angelegte Ohren beim Kraulen",
+                    "Fixierender Blick und steife Rute",
+                    "Aufgerichteter Schwanz mit leichter Spitze"
+                )
+            } else {
+                listOf(
+                    "Play bow leaning forward",
+                    "Yawning and lip licking with visitors",
+                    "Ears flattened sideways while being petted",
+                    "Fixed stare and stiff tail",
+                    "Upright tail with softly curved tip"
+                )
+            }
             items(presets) { preset ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -268,14 +325,26 @@ internal fun ScannerPhotoSituationTab(
         )
         Text(
             text = when {
-                pickedImageUri != null && !visionStatus.hasAnyVisionEngine ->
+                pickedImageUri != null && !visionStatus.hasAnyVisionEngine -> if (isGerman) {
                     "Hinweis: Ohne eingerichtete Fotoerkennung in den Einstellungen wird das Foto nicht automatisch ausgewertet. Entferne das Foto, um nur deine Beschreibung einzuordnen."
-                pickedImageUri != null && visionStatus.isRemoteVisionReady ->
+                } else {
+                    "Note: Without photo recognition configured in Settings, the photo is not evaluated automatically. Remove the photo to assess only your text description."
+                }
+                pickedImageUri != null && visionStatus.isRemoteVisionReady -> if (isGerman) {
                     "Beim Tippen wird dein verkleinertes Foto direkt an ${visionStatus.remoteProviderLabel} gesendet."
-                pickedImageUri != null && visionStatus.isLocalModelReady ->
+                } else {
+                    "Tapping analyzes your resized photo directly via ${visionStatus.remoteProviderLabel}."
+                }
+                pickedImageUri != null && visionStatus.isLocalModelReady -> if (isGerman) {
                     "Die Bildprüfung läuft vollständig offline auf deinem Gerät. Verhalten und Stimmung kannst du am besten im Tab „Merkmale“ einordnen."
-                else ->
+                } else {
+                    "Image analysis runs completely offline on your device. For behavior and mood, use the Features tab."
+                }
+                else -> if (isGerman) {
                     "Die Verhaltensdeutung basiert auf deiner Situationsbeschreibung bzw. den Angaben im Tab „Merkmale“."
+                } else {
+                    "Behavior assessment is based on your situation description or the selections in the Features tab."
+                }
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -300,14 +369,26 @@ internal fun ScannerPhotoSituationTab(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
-                        pickedImageUri != null && visionStatus.isRemoteVisionReady ->
+                        pickedImageUri != null && visionStatus.isRemoteVisionReady -> if (isGerman) {
                             "Foto analysieren (${visionStatus.remoteProviderLabel})"
-                        pickedImageUri != null && visionStatus.isLocalModelReady ->
+                        } else {
+                            "Analyze photo (${visionStatus.remoteProviderLabel})"
+                        }
+                        pickedImageUri != null && visionStatus.isLocalModelReady -> if (isGerman) {
                             "Foto lokal analysieren"
-                        pickedImageUri != null ->
+                        } else {
+                            "Analyze photo locally"
+                        }
+                        pickedImageUri != null -> if (isGerman) {
                             "Foto-Status prüfen"
-                        else ->
+                        } else {
+                            "Check photo status"
+                        }
+                        else -> if (isGerman) {
                             "Situation einordnen"
+                        } else {
+                            "Assess situation"
+                        }
                     },
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
