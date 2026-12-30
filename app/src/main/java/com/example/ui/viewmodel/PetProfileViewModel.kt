@@ -14,6 +14,8 @@ import com.example.data.local.PetProfileEntity
 import com.example.data.network.NearbyPlace
 import com.example.data.network.NearbyPlaceCategory
 import com.example.data.network.OpenStreetMapService
+import com.example.data.network.WalkWeatherReport
+import com.example.data.network.WalkWeatherService
 import com.example.data.passport.ParsedPassportEntry
 import com.example.data.passport.ParsedTierpassResult
 import com.example.data.passport.TierpassScanCoordinator
@@ -56,7 +58,8 @@ class PetProfileViewModel(
     context: Context,
     private val proAccessManager: ProAccessManager = ProAccessManager(context.applicationContext),
     private val tierpassCoordinator: TierpassScanCoordinator = TierpassScanCoordinator(context.applicationContext),
-    private val openStreetMapService: OpenStreetMapService = OpenStreetMapService()
+    private val openStreetMapService: OpenStreetMapService = OpenStreetMapService(),
+    private val walkWeatherService: WalkWeatherService = WalkWeatherService(openStreetMapService)
 ) : ViewModel() {
 
     @SuppressLint("StaticFieldLeak")
@@ -83,6 +86,20 @@ class PetProfileViewModel(
     val isSearchingNearby: StateFlow<Boolean> = _isSearchingNearby.asStateFlow()
 
     private var nearbySearchJob: Job? = null
+
+    private val _savedWeatherQuery = MutableStateFlow(privacyPreferences.weatherLocationQuery)
+    val savedWeatherQuery: StateFlow<String> = _savedWeatherQuery.asStateFlow()
+
+    private val _walkWeatherReport = MutableStateFlow<WalkWeatherReport?>(null)
+    val walkWeatherReport: StateFlow<WalkWeatherReport?> = _walkWeatherReport.asStateFlow()
+
+    private val _walkWeatherError = MutableStateFlow<String?>(null)
+    val walkWeatherError: StateFlow<String?> = _walkWeatherError.asStateFlow()
+
+    private val _isLoadingWeather = MutableStateFlow(false)
+    val isLoadingWeather: StateFlow<Boolean> = _isLoadingWeather.asStateFlow()
+
+    private var weatherJob: Job? = null
 
     val proState: StateFlow<ProAccessState> = proAccessManager.state
     val proPromptReason: StateFlow<ProFeatureReason?> = proAccessManager.promptReason
@@ -143,8 +160,18 @@ class PetProfileViewModel(
     private val _tierpassScanState = MutableStateFlow<TierpassScanUiState>(TierpassScanUiState.Idle)
     val tierpassScanState: StateFlow<TierpassScanUiState> = _tierpassScanState.asStateFlow()
 
+    fun showOperationError(message: String) {
+        _operationIsError.value = true
+        _operationMessage.value = message
+    }
+
     fun clearOperationMessage() {
         _operationMessage.value = null
+    }
+
+    fun showBackupError(message: String) {
+        _backupIsError.value = true
+        _backupMessage.value = message
     }
 
     fun clearBackupMessage() {
@@ -190,6 +217,7 @@ class PetProfileViewModel(
         _isLiveSearchEnabled.value = enabled
         if (!enabled) {
             clearNearbyResults()
+            clearWalkWeather(clearSavedQuery = false)
         }
     }
 
@@ -243,6 +271,48 @@ class PetProfileViewModel(
         _isSearchingNearby.value = false
     }
 
+    fun searchWalkWeather(locationQuery: String) {
+        val trimmed = locationQuery.trim()
+        if (trimmed.length < 2) {
+            _walkWeatherError.value = "Bitte gib eine PLZ oder einen Ort ein."
+            return
+        }
+        refreshPrivacySettings()
+        if (!_isLiveSearchEnabled.value) {
+            _walkWeatherError.value = "Online-Dienste sind deaktiviert. Aktiviere sie in den Einstellungen, um das Gassi-Wetter abzufragen."
+            return
+        }
+        privacyPreferences.weatherLocationQuery = trimmed
+        _savedWeatherQuery.value = trimmed
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch {
+            _isLoadingWeather.value = true
+            _walkWeatherError.value = null
+            try {
+                val result = walkWeatherService.fetchWalkWeather(trimmed)
+                result.onSuccess { report ->
+                    _walkWeatherReport.value = report
+                }.onFailure { err ->
+                    _walkWeatherReport.value = null
+                    _walkWeatherError.value = err.message ?: "Wetterdaten konnten nicht geladen werden."
+                }
+            } finally {
+                _isLoadingWeather.value = false
+            }
+        }
+    }
+
+    fun clearWalkWeather(clearSavedQuery: Boolean = true) {
+        weatherJob?.cancel()
+        _walkWeatherReport.value = null
+        _walkWeatherError.value = null
+        _isLoadingWeather.value = false
+        if (clearSavedQuery) {
+            privacyPreferences.weatherLocationQuery = ""
+            _savedWeatherQuery.value = ""
+        }
+    }
+
     fun selectPet(pet: PetProfileEntity?) {
         _selectedPet.value = pet
     }
@@ -254,16 +324,23 @@ class PetProfileViewModel(
         _operationMessage.value = "Tierarztkontakt gespeichert."
     }
 
-    fun savePetPhoto(petId: Long, sourceUri: Uri) {
+    fun savePetPhoto(
+        petId: Long,
+        sourceUri: Uri,
+        onResult: ((Boolean, String?) -> Unit)? = null
+    ) {
         viewModelScope.launch {
             val result = petPhotoStore.savePhoto(petId, sourceUri)
             result.onSuccess {
                 _photoVersion.value += 1
                 _operationIsError.value = false
                 _operationMessage.value = "Tierfoto lokal gespeichert."
+                onResult?.invoke(true, null)
             }.onFailure { err ->
+                val message = err.message ?: "Das Tierfoto konnte nicht gespeichert werden."
                 _operationIsError.value = true
-                _operationMessage.value = err.message ?: "Das Tierfoto konnte nicht gespeichert werden."
+                _operationMessage.value = message
+                onResult?.invoke(false, message)
             }
         }
     }
@@ -380,6 +457,9 @@ class PetProfileViewModel(
         viewModelScope.launch {
             HealthReminderScheduler.cancelReminder(appContext, entry.id)
             petRepository.deleteHealthEntry(entry)
+            if (entry.category == "GEWICHT") {
+                syncLatestWeightToPetProfile(entry)
+            }
         }
     }
 
@@ -545,12 +625,13 @@ class PetProfileViewModel(
                 HeroBannerStore(appContext).clearAll()
                 LocalModelManager(appContext).removeImportedModel()
                 VisionSettingsStore(appContext).clearAll()
-                PrivacyPreferences(appContext).liveSearchEnabled = false
+                PrivacyPreferences(appContext).clearAll()
                 themeStore.clear()
                 vetStore.clear()
             }
             proAccessManager.clearAll()
             clearNearbyResults()
+            clearWalkWeather(clearSavedQuery = true)
             refreshPrivacySettings()
             _vetContact.value = VetContact()
             _themeMode.value = AppThemeMode.SYSTEM

@@ -56,6 +56,7 @@ internal fun ScannerPhotoSituationTab(
     visionStatus: VisionStatus,
     pickedImageUri: String?,
     pickedPreviewBitmap: ImageBitmap?,
+    pickedPreviewError: String? = null,
     photoDescriptionInput: String,
     isAnalyzing: Boolean,
     onDescriptionChange: (String) -> Unit,
@@ -189,7 +190,18 @@ internal fun ScannerPhotoSituationTab(
                     }
                 }
 
-                if (pickedImageUri != null) {
+                if (!pickedPreviewError.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = pickedPreviewError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("photo_preview_error_text")
+                    )
+                }
+
+                if (pickedImageUri != null && pickedPreviewBitmap != null) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(

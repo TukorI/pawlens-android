@@ -3,6 +3,7 @@ package com.example.data.ai
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import kotlinx.coroutines.CancellationException
 import org.tensorflow.lite.task.vision.classifier.ImageClassifier
 import java.io.File
 import java.io.FileInputStream
@@ -170,6 +171,10 @@ class LocalModelManager(context: Context) {
                     hasExternalLabels = importedLabelsFile.exists()
                 )
             )
+        } catch (ce: CancellationException) {
+            tempModel.delete()
+            tempLabels.delete()
+            throw ce
         } catch (e: Exception) {
             tempModel.delete()
             tempLabels.delete()

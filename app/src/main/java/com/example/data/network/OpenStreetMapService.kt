@@ -17,6 +17,7 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.net.UnknownHostException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -113,6 +114,33 @@ class OpenStreetMapService {
         }
     }
 
+    suspend fun geocode(locationQuery: String): Result<GeocodedLocation> = withContext(Dispatchers.IO) {
+        val cleaned = OpenSearchService.sanitizeQuery(locationQuery)
+        if (cleaned.length < 2) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Bitte gib eine Postleitzahl oder einen Ortsnamen ein.")
+            )
+        }
+        try {
+            val location = geocodeLocation(cleaned)
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Ort „$cleaned“ wurde nicht gefunden.")
+                )
+            Result.success(location)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: UnknownHostException) {
+            Log.w("OpenStreetMapService", "No host resolution during geocode")
+            Result.failure(IOException("Keine Internetverbindung – der Ort konnte nicht aufgelöst werden."))
+        } catch (e: SocketTimeoutException) {
+            Log.w("OpenStreetMapService", "Timeout during geocode")
+            Result.failure(IOException("Zeitüberschreitung bei der Ortssuche. Bitte gleich erneut versuchen."))
+        } catch (e: Exception) {
+            Log.w("OpenStreetMapService", "Geocode failed: ${e.javaClass.simpleName}")
+            Result.failure(IllegalStateException("Der Ort konnte gerade nicht gesucht werden. Bitte später erneut versuchen."))
+        }
+    }
+
     private fun geocodeLocation(query: String): GeocodedLocation? {
         val encoded = URLEncoder.encode(query, "UTF-8")
         val url = when {
@@ -200,7 +228,7 @@ class OpenStreetMapService {
                 .filter { it.isNotBlank() }
                 .take(3)
                 .joinToString(", ")
-                .ifBlank { "%.4f, %.4f".format(lat, lon) }
+                .ifBlank { String.format(Locale.US, "%.4f, %.4f", lat, lon) }
             return GeocodedLocation(displayName = shortName, lat = lat, lon = lon)
         }
 

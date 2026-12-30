@@ -203,7 +203,7 @@ class LocalEthologyAiRepository(
                     whatToAvoid = listOf(
                         "Aus einer fehlgeschlagenen Anfrage keine Rasse oder Stimmung ableiten."
                     ),
-                    expertBioInsight = "Provider: ${remoteConfig.provider.labelDe} (von dir aktiviert, ohne Google).",
+                    expertBioInsight = "Anbieter: ${remoteConfig.provider.labelDe} (von dir aktiviert, ohne Google).",
                     isOfflineEngine = false
                 )
             }
@@ -692,20 +692,20 @@ class LocalEthologyAiRepository(
                 if (isDog) {
                     "Plötzliche Unsauberkeit beim Hund ist oft medizinisch bedingt (Blasenentzündung, Nierenprobleme oder Inkontinenz). Bitte immer zuerst eine Urinprobe beim Tierarzt untersuchen lassen, bevor an Verhaltensursachen wie Trennungsstress gedacht wird."
                 } else {
-                    "Katzenunsauberkeit ist ein Alarmsignal: 1. Zu 70 % steckt eine schmerzhafte Blasenentzündung (FLUTD / Harngrieß) dahinter – sofort tierärztlich prüfen! 2. Klomanagement: Faustregel 'Anzahl Katzen + 1' Klos, offene Schalen ohne Haube, feine klumpende Sandstreu ohne Duftstoffe. 3. Verunreinigte Stellen ausschließlich mit Enzymreiniger (ohne Ammoniak) reinigen."
+                    "Katzenunsauberkeit ist ein Alarmsignal: 1. Zu 70 % steckt eine schmerzhafte Blasenentzündung (FLUTD / Harngrieß) dahinter – sofort tierärztlich prüfen! 2. Klomanagement: Faustregel „Anzahl Katzen + 1“ Klos, offene Schalen ohne Haube, feine klumpende Sandstreu ohne Duftstoffe. 3. Verunreinigte Stellen ausschließlich mit Enzymreiniger (ohne Ammoniak) reinigen."
                 }
             }
             q.contains("magendrehung") || q.contains("bauch") && (q.contains("hart") || q.contains("aufgeblaeht")) -> {
                 "🚨 LEBENSGEFAHR MAGENDREHUNG: Symptome sind erfolgloses Würgen/Erbrechen, starker Speichelfluss, unruhiges Umherwandern, flache Atmung und ein trommelartig aufgeblähter, steinharter Bauch. Das ist ein absoluter Notfall – binnen 30 bis 60 Minuten droht Kreislaufversagen! Sofort ohne Zeitverlust die nächste Tierklinik anfahren und telefonisch vorankündigen."
             }
             q.contains("durchfall") || q.contains("morosch") || q.contains("schonkost") -> {
-                "Bewährte Erste-Hilfe bei akutem Magen-Darm-Infekt: Die 'Morosche Karottensuppe'. Rezept: 500 g geschälte Karotten genau 60 Minuten in 1 Liter Wasser kochen, fein pürieren, 3 g Kochsalz hinzufügen und wieder mit abgekochtem Wasser auf 1 Liter auffüllen. Die beim langen Kochen entstehenden Oligosaccharide blockieren die Rezeptoren an der Darmwand, sodass Keime abgleiten. Bei Fieber, Blut im Stuhl oder Apathie sofort zum Tierarzt!"
+                "Bewährte Erste-Hilfe bei akutem Magen-Darm-Infekt: Die „Morosche Karottensuppe“. Rezept: 500 g geschälte Karotten genau 60 Minuten in 1 Liter Wasser kochen, fein pürieren, 3 g Kochsalz hinzufügen und wieder mit abgekochtem Wasser auf 1 Liter auffüllen. Die beim langen Kochen entstehenden Oligosaccharide blockieren die Rezeptoren an der Darmwand, sodass Keime abgleiten. Bei Fieber, Blut im Stuhl oder Apathie sofort zum Tierarzt!"
             }
             q.contains("gras") -> {
                 "Hunde und Katzen fressen instinktiv frisches Gras: 1. Es liefert wichtige Rohfaserstoffe und Folsäure, 2. regt die Darmmotorik an und 3. hilft Katzen, verschluckte Haarballen (Trichobezoare) hochzuwürgen. Solange das Gras ungespritzt ist und kein Dauererbrechen oder Blut auftritt, ist das Verhalten vollkommen normal."
             }
             q.contains("knurren") || q.contains("beissen") || q.contains("aggression") -> {
-                "Wichtiges Ethologie-Grundwissen: Knurren ist ein unverzichtbares, deeskalierendes Warnsignal und bedeutet: 'Ich fühle mich bedroht, bitte halte Abstand!'. Knurren niemals bestrafen! Ein bestrafter Hund lernt nur, die Warnstufe zu überspringen, und beißt beim nächsten Mal ohne Vorwarnung zu. Die richtige Reaktion: Reizquelle sofort stoppen, Abstand herstellen und die Ursache analysieren."
+                "Wichtiges Ethologie-Grundwissen: Knurren ist ein unverzichtbares, deeskalierendes Warnsignal und bedeutet: „Ich fühle mich bedroht, bitte halte Abstand!“. Knurren niemals bestrafen! Ein bestrafter Hund lernt nur, die Warnstufe zu überspringen, und beißt beim nächsten Mal ohne Vorwarnung zu. Die richtige Reaktion: Reizquelle sofort stoppen, Abstand herstellen und die Ursache analysieren."
             }
             q.contains("schnurren") -> {
                 "Katzen schnurren nicht nur bei Wohlbefinden und Entspannung! Sie nutzen das Schnurren (im Frequenzbereich 20 bis 50 Hz) auch zur Selbstberuhigung bei starken Schmerzen, Geburten oder Todesangst. Wissenschaftlich belegt ist, dass diese Vibrationen die Knochenregeneration und Wundheilung beschleunigen."

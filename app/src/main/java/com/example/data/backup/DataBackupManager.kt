@@ -19,6 +19,7 @@ import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
 import com.example.data.reminders.HealthReminderScheduler
 import com.example.data.repository.PetRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -43,7 +44,7 @@ class DataBackupManager(
     private val vetStore = VetContactStore(appContext)
 
     suspend fun exportJsonBackup(targetUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val profiles = petRepository.getAllProfilesOnce()
             val entries = petRepository.getAllEntriesOnce()
             val scans = petRepository.getAllScansOnce()
@@ -58,12 +59,16 @@ class DataBackupManager(
                 out.flush()
             } ?: error("Die Ausgabedatei konnte nicht geöffnet werden.")
 
-            BackupSummary(profiles.size, entries.size, scans.size, customFoods.size)
+            Result.success(BackupSummary(profiles.size, entries.size, scans.size, customFoods.size))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
     suspend fun importJsonBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val rawJson = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
                 val out = ByteArrayOutputStream()
                 val buf = ByteArray(8 * 1024)
@@ -122,7 +127,11 @@ class DataBackupManager(
 
             parsed.vetContact?.let { if (it.hasAnyInfo) vetStore.save(it) }
 
-            BackupSummary(parsed.profiles.size, importedEntries, importedScans, importedCustomFoods)
+            Result.success(BackupSummary(parsed.profiles.size, importedEntries, importedScans, importedCustomFoods))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -131,7 +140,7 @@ class DataBackupManager(
         pet: PetProfileEntity,
         entries: List<HealthEntryEntity>
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val vet = vetStore.load()
             val document = PdfDocument()
             var activePage: PdfDocument.Page? = null
@@ -297,37 +306,44 @@ class DataBackupManager(
 
                 document.finishPage(page)
                 activePage = null
-                document.close()
 
                 val tempFile = java.io.File(appContext.cacheDir, "passport_export_${System.currentTimeMillis()}.pdf")
-                java.io.FileOutputStream(tempFile).use { fos ->
-                    document.writeTo(fos)
-                    fos.flush()
-                }
-
-                val written = appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
-                    java.io.FileInputStream(tempFile).use { input -> input.copyTo(out) }
-                    out.flush()
-                    true
-                } ?: run {
-                    val file = java.io.File(targetUri.path.orEmpty())
-                    if (file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true) {
-                        java.io.FileInputStream(tempFile).use { input ->
-                            java.io.FileOutputStream(file).use { out -> input.copyTo(out) }
-                        }
-                        true
-                    } else {
-                        false
+                try {
+                    java.io.FileOutputStream(tempFile).use { fos ->
+                        document.writeTo(fos)
+                        fos.flush()
                     }
-                }
-                tempFile.delete()
-                if (!written) {
-                    error("Die PDF-Datei konnte nicht geschrieben werden.")
+
+                    val written = appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
+                        java.io.FileInputStream(tempFile).use { input -> input.copyTo(out) }
+                        out.flush()
+                        true
+                    } ?: run {
+                        val file = java.io.File(targetUri.path.orEmpty())
+                        if (file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true) {
+                            java.io.FileInputStream(tempFile).use { input ->
+                                java.io.FileOutputStream(file).use { out -> input.copyTo(out) }
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (!written) {
+                        error("Die PDF-Datei konnte nicht geschrieben werden.")
+                    }
+                } finally {
+                    tempFile.delete()
                 }
             } finally {
                 runCatching { activePage?.let { document.finishPage(it) } }
                 runCatching { document.close() }
             }
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

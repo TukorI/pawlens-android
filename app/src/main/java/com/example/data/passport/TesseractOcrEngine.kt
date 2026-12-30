@@ -3,10 +3,13 @@ package com.example.data.passport
 import android.content.Context
 import android.graphics.Bitmap
 import com.googlecode.tesseract.android.TessBaseAPI
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.coroutines.coroutineContext
 
 interface PassportOcrEngine {
     suspend fun recognizeText(bitmap: Bitmap): Result<String>
@@ -14,7 +17,8 @@ interface PassportOcrEngine {
 
 /**
  * 100% offline, open-source Tesseract 5 OCR engine using bundled German traineddata.
- * All files stay strictly inside app-private filesDir/tessdata.
+ * Uses contrast preprocessing, adaptive binarization, DPI hints, and multi-pass PSM selection
+ * to handle photographed EU pet passports and glossy vaccination stickers reliably.
  */
 class TesseractOcrEngine(
     context: Context
@@ -26,43 +30,98 @@ class TesseractOcrEngine(
         private const val TESSDATA_DIR = "tessdata"
         private const val LANGUAGE_CODE = "deu"
         private const val TRAINEDDATA_ASSET = "$TESSDATA_DIR/$LANGUAGE_CODE.traineddata"
+        private const val MIN_VALID_TRAINEDDATA_BYTES = 100_000L
+        private const val GOOD_TEXT_MIN_CHARS = 45
+        private const val GOOD_CONFIDENCE_THRESHOLD = 62
         private val initLock = Any()
+
+        internal fun scoreOcrCandidate(text: String, meanConfidence: Int): Int {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return 0
+            val alphaNumCount = trimmed.count { it.isLetterOrDigit() }
+            val lower = trimmed.lowercase()
+            val domainBonus = listOf(
+                "impf", "tollwut", "chip", "transponder", "rasse", "name",
+                "geburt", "hund", "katze", "gültig", "datum", "shppi", "nobivac",
+                "eurican", "versican", "rcp", "felv", "wurm"
+            ).count { lower.contains(it) } * 18
+            return (meanConfidence.coerceIn(0, 100) * 2) + alphaNumCount.coerceAtMost(240) + domainBonus
+        }
     }
 
     override suspend fun recognizeText(bitmap: Bitmap): Result<String> = withContext(Dispatchers.IO) {
+        var contrastBitmap: Bitmap? = null
+        var binaryBitmap: Bitmap? = null
+        var tessApi: TessBaseAPI? = null
         try {
             val dataRoot = ensureTrainedDataAvailable()
-            val argbBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888) {
-                bitmap
-            } else {
-                bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            contrastBitmap = OcrImagePreprocessor.enhanceContrastGrayscale(bitmap)
+            coroutineContext.ensureActive()
+
+            tessApi = TessBaseAPI()
+            val initialized = tessApi.init(dataRoot.absolutePath, LANGUAGE_CODE)
+            if (!initialized) {
+                return@withContext Result.failure(
+                    IllegalStateException("Offline-Texterkennung konnte nicht initialisiert werden.")
+                )
             }
-            var tessApi: TessBaseAPI? = null
-            try {
-                tessApi = TessBaseAPI()
-                val initialized = tessApi.init(dataRoot.absolutePath, LANGUAGE_CODE)
-                if (!initialized) {
-                    return@withContext Result.failure(
-                        IllegalStateException("Offline-Texterkennung konnte nicht initialisiert werden.")
-                    )
-                }
-                tessApi.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
-                tessApi.setImage(argbBitmap)
+            tessApi.setVariable("user_defined_dpi", "300")
+            tessApi.setVariable("preserve_interword_spaces", "1")
+
+            var bestText = ""
+            var bestScore = 0
+            var bestConfidence = 0
+
+            fun runPass(target: Bitmap, psm: Int) {
+                tessApi.clear()
+                tessApi.pageSegMode = psm
+                tessApi.setImage(target)
                 val text = tessApi.utF8Text.orEmpty().trim()
-                Result.success(text)
-            } finally {
-                runCatching { tessApi?.recycle() }
-                if (argbBitmap !== bitmap) {
-                    argbBitmap.recycle()
+                val confidence = runCatching { tessApi.meanConfidence() }.getOrDefault(0)
+                val score = scoreOcrCandidate(text, confidence)
+                if (score > bestScore) {
+                    bestScore = score
+                    bestText = text
+                    bestConfidence = confidence
                 }
             }
+
+            // Pass 1: Contrast-enhanced grayscale with automatic segmentation.
+            runPass(contrastBitmap, TessBaseAPI.PageSegMode.PSM_AUTO)
+            coroutineContext.ensureActive()
+
+            val needsMorePasses = bestText.length < GOOD_TEXT_MIN_CHARS || bestConfidence < GOOD_CONFIDENCE_THRESHOLD
+            if (needsMorePasses) {
+                // Pass 2: Adaptive binarization + sparse text mode (ideal for passport stickers & tables).
+                binaryBitmap = OcrImagePreprocessor.adaptiveBinarize(contrastBitmap)
+                runPass(binaryBitmap, TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT)
+                coroutineContext.ensureActive()
+            }
+
+            if (bestText.length < GOOD_TEXT_MIN_CHARS || bestConfidence < 50) {
+                // Pass 3: Single uniform block fallback on contrast-enhanced grayscale.
+                runPass(contrastBitmap, TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
+            }
+
+            Result.success(bestText)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: OutOfMemoryError) {
+            Result.failure(
+                IllegalStateException("Das Foto war für die Texterkennung zu groß. Bitte wähle ein kleineres Bild oder eine nähere Aufnahme.", e)
+            )
         } catch (t: Throwable) {
             Result.failure(
-                IllegalStateException(
-                    t.message ?: "Offline-OCR konnte auf diesem Gerät nicht ausgeführt werden.",
-                    t
-                )
+                IllegalStateException("Die Offline-Texterkennung konnte auf diesem Gerät nicht abgeschlossen werden.", t)
             )
+        } finally {
+            runCatching { tessApi?.recycle() }
+            if (binaryBitmap != null && binaryBitmap !== bitmap) {
+                binaryBitmap.recycle()
+            }
+            if (contrastBitmap != null && contrastBitmap !== bitmap) {
+                contrastBitmap.recycle()
+            }
         }
     }
 
@@ -71,12 +130,23 @@ class TesseractOcrEngine(
             val rootDir = appContext.filesDir
             val tessDir = File(rootDir, TESSDATA_DIR)
             if (!tessDir.exists()) {
-                tessDir.mkdirs()
+                check(tessDir.mkdirs()) {
+                    "Sprachordner für Offline-Texterkennung konnte nicht erstellt werden."
+                }
             }
             val targetFile = File(tessDir, "$LANGUAGE_CODE.traineddata")
-            if (targetFile.exists() && targetFile.length() > 100_000L) {
+            val expectedAssetSize = readAssetLengthOrNull()
+
+            val upToDate = when {
+                expectedAssetSize != null && expectedAssetSize > 0L ->
+                    targetFile.exists() && targetFile.length() == expectedAssetSize
+                else ->
+                    targetFile.exists() && targetFile.length() > MIN_VALID_TRAINEDDATA_BYTES
+            }
+            if (upToDate) {
                 return rootDir
             }
+
             val tmpFile = File(tessDir, "$LANGUAGE_CODE.traineddata.tmp")
             try {
                 appContext.assets.open(TRAINEDDATA_ASSET).use { input ->
@@ -85,14 +155,25 @@ class TesseractOcrEngine(
                         output.flush()
                     }
                 }
-                if (targetFile.exists()) targetFile.delete()
-                check(tmpFile.renameTo(targetFile)) {
-                    "Sprachmodell für Offline-OCR konnte nicht gespeichert werden."
+                check(tmpFile.exists() && tmpFile.length() > MIN_VALID_TRAINEDDATA_BYTES) {
+                    "Sprachmodell für Offline-Texterkennung ist unvollständig."
+                }
+                if (!tmpFile.renameTo(targetFile)) {
+                    tmpFile.copyTo(targetFile, overwrite = true)
+                    tmpFile.delete()
                 }
                 return rootDir
             } finally {
                 if (tmpFile.exists()) tmpFile.delete()
             }
         }
+    }
+
+    private fun readAssetLengthOrNull(): Long? {
+        return runCatching {
+            appContext.assets.openFd(TRAINEDDATA_ASSET).use { fd ->
+                fd.length.takeIf { it > 0L }
+            }
+        }.getOrNull()
     }
 }

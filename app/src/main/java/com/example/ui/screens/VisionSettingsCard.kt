@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -180,7 +181,14 @@ fun LocalModelSettingsCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                    onClick = {
+                        try {
+                            modelPickerLauncher.launch(arrayOf("*/*"))
+                        } catch (_: ActivityNotFoundException) {
+                            isError = true
+                            statusMessage = "Auf diesem Gerät wurde kein Dateimanager zum Auswählen gefunden."
+                        }
+                    },
                     enabled = !isImporting,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.testTag("import_tflite_button")
@@ -438,7 +446,7 @@ fun RemoteVisionSettingsCard(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Nur für localhost, 127.0.0.1 oder 10.0.2.2 (z. B. per adb reverse).",
+                                text = "Nur für localhost, 127.0.0.1 oder 10.0.2.2 (z. B. lokaler Dienst auf demselben Gerät oder im Heimnetz).",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

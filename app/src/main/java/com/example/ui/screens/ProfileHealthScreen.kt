@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -71,6 +72,7 @@ import java.util.Locale
 fun ProfileHealthScreen(
     viewModel: PetProfileViewModel,
     modifier: Modifier = Modifier,
+    showPetSwitcher: Boolean = true,
     onOpenScannerWithPet: (PetProfileEntity) -> Unit = {},
     onOpenSettings: () -> Unit = {}
 ) {
@@ -89,6 +91,10 @@ fun ProfileHealthScreen(
     val nearbyLocationLabel by viewModel.nearbyLocationLabel.collectAsStateWithLifecycle()
     val nearbyError by viewModel.nearbyError.collectAsStateWithLifecycle()
     val isSearchingNearby by viewModel.isSearchingNearby.collectAsStateWithLifecycle()
+    val savedWeatherQuery by viewModel.savedWeatherQuery.collectAsStateWithLifecycle()
+    val walkWeatherReport by viewModel.walkWeatherReport.collectAsStateWithLifecycle()
+    val walkWeatherError by viewModel.walkWeatherError.collectAsStateWithLifecycle()
+    val isLoadingWeather by viewModel.isLoadingWeather.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.refreshPrivacySettings()
@@ -131,9 +137,13 @@ fun ProfileHealthScreen(
     }
 
     fun launchTierpassScanner() {
-        tierpassPhotoLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        )
+        try {
+            tierpassPhotoLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        } catch (_: ActivityNotFoundException) {
+            viewModel.showOperationError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+        }
     }
 
     LaunchedEffect(profiles, selectedPet) {
@@ -340,7 +350,7 @@ fun ProfileHealthScreen(
                             }
                         }
                     }
-                } else {
+                } else if (showPetSwitcher) {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -400,9 +410,13 @@ fun ProfileHealthScreen(
                         photoVersion = photoVersion,
                         petPhotoStore = petPhotoStore,
                         onPickPhoto = {
-                            petPhotoLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
+                            try {
+                                petPhotoLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                viewModel.showOperationError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+                            }
                         },
                         onRemovePhoto = { viewModel.removePetPhoto(pet.id) },
                         onEditProfile = { petToEdit = pet },
@@ -412,7 +426,11 @@ fun ProfileHealthScreen(
                             val safeFileName = pet.name
                                 .replace(Regex("[^A-Za-z0-9_-]"), "_")
                                 .ifBlank { "Tier" }
-                            pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
+                            try {
+                                pdfExportLauncher.launch("PawLens_Tierpass_$safeFileName.pdf")
+                            } catch (_: ActivityNotFoundException) {
+                                viewModel.showOperationError("Auf diesem Gerät wurde kein Dateimanager zum Speichern gefunden.")
+                            }
                         }
                     )
                 }
@@ -423,6 +441,20 @@ fun ProfileHealthScreen(
                 VetEmergencyCard(
                     vetContact = vetContact,
                     onSave = { viewModel.saveVetContact(it) }
+                )
+            }
+
+            // Opt-in Open-Meteo Walk Weather & Paw Protection Warnings
+            item {
+                WalkWeatherCard(
+                    isLiveSearchEnabled = isLiveSearchEnabled,
+                    savedLocationQuery = savedWeatherQuery,
+                    report = walkWeatherReport,
+                    errorMessage = walkWeatherError,
+                    isLoading = isLoadingWeather,
+                    onSearch = { query -> viewModel.searchWalkWeather(query) },
+                    onClear = { viewModel.clearWalkWeather(clearSavedQuery = true) },
+                    onOpenSettings = onOpenSettings
                 )
             }
 

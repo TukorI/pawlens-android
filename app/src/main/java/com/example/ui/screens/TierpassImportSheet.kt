@@ -208,7 +208,8 @@ private fun TierpassReviewContent(
     }
     var weightText by remember(scanResult) {
         mutableStateOf(
-            scanResult.weightKg?.let { String.format(Locale.GERMANY, "%.1f", it) } ?: "10,0"
+            scanResult.weightKg?.let { String.format(Locale.GERMANY, "%.1f", it) }
+                ?: if (scanResult.species == "CAT") "4,5" else "10,0"
         )
     }
     var chipNumber by remember(scanResult) { mutableStateOf(scanResult.chipNumber) }

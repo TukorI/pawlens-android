@@ -1,0 +1,314 @@
+package com.example.data.network
+
+import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+
+enum class WalkSafetyLevel {
+    SAFE,
+    CAUTION,
+    DANGER
+}
+
+data class WalkWeatherReport(
+    val locationLabel: String,
+    val temperatureC: Double,
+    val apparentTempC: Double,
+    val tempMaxC: Double?,
+    val tempMinC: Double?,
+    val windSpeedKmh: Double,
+    val precipitationMm: Double,
+    val weatherCode: Int,
+    val conditionLabelDe: String,
+    val safetyLevel: WalkSafetyLevel,
+    val headlineDe: String,
+    val warningsDe: List<String>,
+    val adviceDe: String
+)
+
+/**
+ * Freier Wetterdienst für Gassi-Warnungen über Open-Meteo (ohne API-Key, ohne GPS).
+ * Die Koordinaten werden ausschließlich über die manuelle PLZ/Ort-Suche per Nominatim bezogen.
+ */
+class WalkWeatherService(
+    private val openStreetMapService: OpenStreetMapService = OpenStreetMapService()
+) {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun fetchWalkWeather(locationQuery: String): Result<WalkWeatherReport> = withContext(Dispatchers.IO) {
+        val locationResult = openStreetMapService.geocode(locationQuery)
+        val location = locationResult.getOrElse { return@withContext Result.failure(it) }
+
+        val url = String.format(
+            Locale.US,
+            "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
+                "&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
+                "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
+            location.lat,
+            location.lon
+        )
+
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IOException("Wetterdienst antwortete mit Status ${response.code}.")
+                    )
+                }
+                val body = readResponseBounded(response, MAX_RESPONSE_BYTES)
+                    ?: return@withContext Result.failure(
+                        IllegalStateException("Die Wetterantwort war leer oder zu groß.")
+                    )
+                val report = parseOpenMeteoJson(body, location.displayName)
+                    ?: return@withContext Result.failure(
+                        IllegalStateException("Die Wetterdaten konnten nicht ausgewertet werden.")
+                    )
+                Result.success(report)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: UnknownHostException) {
+            Log.w("WalkWeatherService", "No host resolution")
+            Result.failure(IOException("Keine Internetverbindung – Wetterdaten konnten nicht geladen werden."))
+        } catch (e: SocketTimeoutException) {
+            Log.w("WalkWeatherService", "Timeout")
+            Result.failure(IOException("Zeitüberschreitung beim Wetterdienst. Bitte gleich erneut versuchen."))
+        } catch (e: JSONException) {
+            Log.w("WalkWeatherService", "Invalid JSON from Open-Meteo")
+            Result.failure(IllegalStateException("Open-Meteo hat eine unerwartete Antwort gesendet."))
+        } catch (e: Exception) {
+            Log.w("WalkWeatherService", "Weather fetch failed: ${e.javaClass.simpleName}")
+            Result.failure(IllegalStateException("Wetterdaten sind gerade nicht erreichbar. Bitte später erneut versuchen."))
+        }
+    }
+
+    companion object {
+        private const val USER_AGENT = "PawLensAndroid/1.0 (https://github.com/TukorI/pawlens-android; Apache-2.0)"
+        private const val MAX_RESPONSE_BYTES = 256 * 1024
+
+        internal fun parseOpenMeteoJson(rawJson: String, locationLabel: String): WalkWeatherReport? {
+            val root = runCatching { JSONObject(rawJson) }.getOrNull() ?: return null
+            val current = root.optJSONObject("current") ?: return null
+            val temp = current.optDouble("temperature_2m").takeIf { it.isFinite() } ?: return null
+            val apparent = current.optDouble("apparent_temperature").takeIf { it.isFinite() } ?: temp
+            val precipitation = current.optDouble("precipitation").takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val wind = current.optDouble("wind_speed_10m").takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val weatherCode = current.optInt("weather_code", -1)
+
+            val daily = root.optJSONObject("daily")
+            val maxArr = daily?.optJSONArray("temperature_2m_max")
+            val minArr = daily?.optJSONArray("temperature_2m_min")
+            val tempMax = maxArr?.optDouble(0)?.takeIf { it.isFinite() }
+            val tempMin = minArr?.optDouble(0)?.takeIf { it.isFinite() }
+
+            val evaluation = evaluateWalkSafety(
+                temperatureC = temp,
+                apparentTempC = apparent,
+                tempMaxC = tempMax,
+                windSpeedKmh = wind,
+                precipitationMm = precipitation,
+                weatherCode = weatherCode
+            )
+
+            return WalkWeatherReport(
+                locationLabel = locationLabel,
+                temperatureC = temp,
+                apparentTempC = apparent,
+                tempMaxC = tempMax,
+                tempMinC = tempMin,
+                windSpeedKmh = wind,
+                precipitationMm = precipitation,
+                weatherCode = weatherCode,
+                conditionLabelDe = weatherCodeToGermanLabel(weatherCode),
+                safetyLevel = evaluation.level,
+                headlineDe = evaluation.headlineDe,
+                warningsDe = evaluation.warningsDe,
+                adviceDe = evaluation.adviceDe
+            )
+        }
+
+        internal data class WalkSafetyEvaluation(
+            val level: WalkSafetyLevel,
+            val headlineDe: String,
+            val warningsDe: List<String>,
+            val adviceDe: String
+        )
+
+        internal fun evaluateWalkSafety(
+            temperatureC: Double,
+            apparentTempC: Double = temperatureC,
+            tempMaxC: Double? = null,
+            windSpeedKmh: Double = 0.0,
+            precipitationMm: Double = 0.0,
+            weatherCode: Int = 0
+        ): WalkSafetyEvaluation {
+            var level = WalkSafetyLevel.SAFE
+            val warnings = mutableListOf<String>()
+
+            fun escalate(target: WalkSafetyLevel) {
+                if (target.ordinal > level.ordinal) {
+                    level = target
+                }
+            }
+
+            val isThunderstorm = weatherCode in setOf(95, 96, 99)
+            val isHeavyRain = weatherCode in setOf(65, 82) || precipitationMm >= 4.0
+            val isRain = weatherCode in setOf(51, 53, 55, 56, 57, 61, 63, 66, 67, 80, 81) || precipitationMm >= 0.4
+            val isSnowOrIce = weatherCode in setOf(71, 73, 75, 77, 85, 86)
+
+            // Hitzeschutz & heißer Asphalt
+            val effectiveHeat = maxOf(temperatureC, apparentTempC)
+            when {
+                temperatureC >= 30.0 || effectiveHeat >= 32.0 -> {
+                    escalate(WalkSafetyLevel.DANGER)
+                    warnings.add("Verbrennungsgefahr für Pfoten: Asphalt kann über 55 °C heiß werden.")
+                    warnings.add("Hitzschlag-Risiko – besonders für kurzschnäuzige, alte oder junge Hunde.")
+                }
+                temperatureC >= 25.0 || effectiveHeat >= 27.0 -> {
+                    escalate(WalkSafetyLevel.CAUTION)
+                    warnings.add("Warmer Asphalt möglich: Vor dem Losgehen den 5-Sekunden-Handrücken-Test machen.")
+                }
+            }
+
+            if (tempMaxC != null && tempMaxC >= 28.0 && temperatureC < 25.0) {
+                warnings.add("Tageshöchstwert heute ca. ${tempMaxC.roundToInt()} °C – längere Runden früh morgens planen.")
+            }
+
+            // Kälte, Frost & Streusalz
+            when {
+                temperatureC <= -5.0 || apparentTempC <= -8.0 -> {
+                    escalate(WalkSafetyLevel.DANGER)
+                    warnings.add("Starker Frost: Risiko für Unterkühlung und rissige Pfoten.")
+                }
+                temperatureC <= 2.0 || apparentTempC <= 0.0 -> {
+                    escalate(WalkSafetyLevel.CAUTION)
+                    warnings.add("Glätte- & Streusalz-Warnung: Pfoten nach dem Gassi lauwarm abspülen.")
+                }
+            }
+
+            // Gewitter, Sturm, Regen, Schnee
+            if (isThunderstorm) {
+                escalate(WalkSafetyLevel.DANGER)
+                warnings.add("Gewitterwarnung: Offene Felder, Bäume und Wasser meiden.")
+            }
+            if (windSpeedKmh >= 50.0) {
+                escalate(WalkSafetyLevel.DANGER)
+                warnings.add("Starke Sturmböen (${windSpeedKmh.roundToInt()} km/h): Gefahr durch herabfallende Äste.")
+            } else if (windSpeedKmh >= 35.0) {
+                escalate(WalkSafetyLevel.CAUTION)
+                warnings.add("Kräftiger Wind (${windSpeedKmh.roundToInt()} km/h): Auf Parks mit alten Bäumen achten.")
+            }
+            if (isSnowOrIce) {
+                escalate(WalkSafetyLevel.CAUTION)
+                warnings.add("Schnee oder Schneeglätte: Schnee zwischen den Ballen regelmäßig entfernen.")
+            } else if (isHeavyRain) {
+                escalate(WalkSafetyLevel.CAUTION)
+                warnings.add("Starkregen: Sichtbarkeit eingeschränkt und schnelles Auskühlen möglich.")
+            } else if (isRain) {
+                warnings.add("Regen: Handtuch bereitlegen; kurzhaarige oder ältere Hunde ggf. abtrocknen.")
+            }
+
+            val headline = when (level) {
+                WalkSafetyLevel.DANGER -> when {
+                    isThunderstorm || windSpeedKmh >= 50.0 -> "Aktuell besser drin bleiben"
+                    temperatureC >= 30.0 || effectiveHeat >= 32.0 -> "Hitzewarnung – Gassi verschieben"
+                    else -> "Frostwarnung – nur kurze Runden"
+                }
+                WalkSafetyLevel.CAUTION -> when {
+                    temperatureC >= 25.0 || effectiveHeat >= 27.0 -> "Achtung: Asphalt & Wärme prüfen"
+                    temperatureC <= 2.0 || apparentTempC <= 0.0 -> "Achtung: Kälte & Streusalz"
+                    else -> "Mit Vorsicht nach draußen"
+                }
+                WalkSafetyLevel.SAFE -> "Gute Bedingungen fürs Gassi"
+            }
+
+            val advice = when (level) {
+                WalkSafetyLevel.DANGER -> when {
+                    isThunderstorm || windSpeedKmh >= 50.0 ->
+                        "Nur eine ganz kurze Löserunde im geschützten Bereich drehen und Kopfarbeit in der Wohnung anbieten."
+                    temperatureC >= 30.0 || effectiveHeat >= 32.0 ->
+                        "Runden in den frühen Morgen oder späten Abend verlegen, Schattenwege wählen und immer Wasser mitnehmen."
+                    else ->
+                        "Nur kurze Runden gehen, Pfotenbalsam auftragen und bei kleinen oder kurzhaarigen Hunden einen Mantel nutzen."
+                }
+                WalkSafetyLevel.CAUTION -> when {
+                    temperatureC >= 25.0 || effectiveHeat >= 27.0 ->
+                        "Lieber auf Gras oder Waldwegen laufen, Trinkpausen einlegen und anstrengendes Spielen meiden."
+                    temperatureC <= 2.0 || apparentTempC <= 0.0 ->
+                        "Nach der Rückkehr Ballen kurz mit lauwarmem Wasser reinigen und gut abtrocknen (Salz & Split)."
+                    else ->
+                        "Route an das Wetter anpassen und das Tier gut beobachten."
+                }
+                WalkSafetyLevel.SAFE ->
+                    "Angenehme Temperaturen für entspannte Spaziergänge. Trinkwasser bei längeren Touren nicht vergessen."
+            }
+
+            return WalkSafetyEvaluation(
+                level = level,
+                headlineDe = headline,
+                warningsDe = warnings,
+                adviceDe = advice
+            )
+        }
+
+        internal fun weatherCodeToGermanLabel(code: Int): String = when (code) {
+            0 -> "Klar"
+            1 -> "Überwiegend klar"
+            2 -> "Teilweise bewölkt"
+            3 -> "Bedeckt"
+            45, 48 -> "Nebel"
+            51, 53, 55 -> "Nieselregen"
+            56, 57 -> "Gefrierender Nieselregen"
+            61 -> "Leichter Regen"
+            63 -> "Mäßiger Regen"
+            65 -> "Starker Regen"
+            66, 67 -> "Gefrierender Regen"
+            71, 73, 75 -> "Schneefall"
+            77 -> "Schneegriesel"
+            80, 81, 82 -> "Regenschauer"
+            85, 86 -> "Schneeschauer"
+            95 -> "Gewitter"
+            96, 99 -> "Gewitter mit Hagel"
+            else -> "Wetterlage"
+        }
+
+        private fun readResponseBounded(response: Response, maxBytes: Int): String? {
+            val stream = response.body?.byteStream() ?: return null
+            stream.use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buf)
+                    if (read == -1) break
+                    total += read
+                    if (total > maxBytes) return null
+                    out.write(buf, 0, read)
+                }
+                return out.toString(Charsets.UTF_8.name())
+            }
+        }
+    }
+}

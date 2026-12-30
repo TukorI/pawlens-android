@@ -56,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import com.example.R
+import com.example.data.local.PetProfileEntity
+import com.example.model.PetSpecies
+import com.example.ui.components.GlobalPetSwitcherBar
 import com.example.ui.screens.EncyclopediaScreen
 import com.example.ui.screens.FoodNutritionScreen
 import com.example.ui.screens.ProfileHealthScreen
@@ -95,6 +98,23 @@ fun AppNavigation(
     var currentDestination by rememberSaveable { mutableStateOf(NavDestination.SCANNER) }
     val photoVersion by profileViewModel.photoVersion.collectAsStateWithLifecycle()
     val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
+    val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
+    val selectedPet by profileViewModel.selectedPet.collectAsStateWithLifecycle()
+
+    LaunchedEffect(profiles, selectedPet) {
+        if (profiles.isNotEmpty() && selectedPet == null) {
+            profileViewModel.selectPet(profiles.first())
+        }
+    }
+
+    val onSelectGlobalPet: (PetProfileEntity) -> Unit = { pet ->
+        profileViewModel.selectPet(pet)
+        scannerViewModel.setActivePet(pet)
+        foodViewModel.applyPetProfile(pet)
+        foodViewModel.setSpeciesFilter(if (pet.species == "CAT") PetSpecies.CAT else PetSpecies.DOG)
+    }
+
+    val showGlobalSwitcher = profiles.isNotEmpty() && currentDestination != NavDestination.SETTINGS
 
     LaunchedEffect(dataResetCount) {
         if (dataResetCount > 0) {
@@ -175,17 +195,33 @@ fun AppNavigation(
                             .imePadding(),
                         contentAlignment = Alignment.TopCenter
                     ) {
-                        CurrentDestinationContent(
-                            currentDestination = currentDestination,
-                            scannerViewModel = scannerViewModel,
-                            foodViewModel = foodViewModel,
-                            profileViewModel = profileViewModel,
-                            encyclopediaViewModel = encyclopediaViewModel,
-                            photoVersion = photoVersion,
-                            dataResetCount = dataResetCount,
-                            onNavigateTo = { currentDestination = it },
-                            modifier = Modifier.widthIn(max = 840.dp)
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(max = 840.dp)
+                        ) {
+                            if (showGlobalSwitcher) {
+                                GlobalPetSwitcherBar(
+                                    profiles = profiles,
+                                    selectedPetId = selectedPet?.id,
+                                    photoVersion = photoVersion,
+                                    onSelectPet = onSelectGlobalPet
+                                )
+                            }
+                            CurrentDestinationContent(
+                                currentDestination = currentDestination,
+                                scannerViewModel = scannerViewModel,
+                                foodViewModel = foodViewModel,
+                                profileViewModel = profileViewModel,
+                                encyclopediaViewModel = encyclopediaViewModel,
+                                photoVersion = photoVersion,
+                                dataResetCount = dataResetCount,
+                                showProfilePetSwitcher = !showGlobalSwitcher,
+                                onSelectGlobalPet = onSelectGlobalPet,
+                                onNavigateTo = { currentDestination = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -234,20 +270,35 @@ fun AppNavigation(
                     }
                 }
             ) { innerPadding ->
-                CurrentDestinationContent(
-                    currentDestination = currentDestination,
-                    scannerViewModel = scannerViewModel,
-                    foodViewModel = foodViewModel,
-                    profileViewModel = profileViewModel,
-                    encyclopediaViewModel = encyclopediaViewModel,
-                    photoVersion = photoVersion,
-                    dataResetCount = dataResetCount,
-                    onNavigateTo = { currentDestination = it },
+                Column(
                     modifier = Modifier
+                        .fillMaxSize()
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding)
                         .imePadding()
-                )
+                ) {
+                    if (showGlobalSwitcher) {
+                        GlobalPetSwitcherBar(
+                            profiles = profiles,
+                            selectedPetId = selectedPet?.id,
+                            photoVersion = photoVersion,
+                            onSelectPet = onSelectGlobalPet
+                        )
+                    }
+                    CurrentDestinationContent(
+                        currentDestination = currentDestination,
+                        scannerViewModel = scannerViewModel,
+                        foodViewModel = foodViewModel,
+                        profileViewModel = profileViewModel,
+                        encyclopediaViewModel = encyclopediaViewModel,
+                        photoVersion = photoVersion,
+                        dataResetCount = dataResetCount,
+                        showProfilePetSwitcher = !showGlobalSwitcher,
+                        onSelectGlobalPet = onSelectGlobalPet,
+                        onNavigateTo = { currentDestination = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -262,6 +313,8 @@ private fun CurrentDestinationContent(
     encyclopediaViewModel: EncyclopediaViewModel,
     photoVersion: Int,
     dataResetCount: Int,
+    showProfilePetSwitcher: Boolean,
+    onSelectGlobalPet: (PetProfileEntity) -> Unit,
     onNavigateTo: (NavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -272,12 +325,12 @@ private fun CurrentDestinationContent(
             dataResetCount = dataResetCount,
             onOpenTierpass = { pet ->
                 if (pet != null) {
-                    profileViewModel.selectPet(pet)
+                    onSelectGlobalPet(pet)
                 }
                 onNavigateTo(NavDestination.PROFILE)
             },
-            onSaveActivePetPhoto = { petId, uri ->
-                profileViewModel.savePetPhoto(petId, uri)
+            onSaveActivePetPhoto = { petId, uri, onResult ->
+                profileViewModel.savePetPhoto(petId, uri, onResult)
             },
             onOpenSettings = { onNavigateTo(NavDestination.SETTINGS) },
             modifier = modifier
@@ -289,8 +342,9 @@ private fun CurrentDestinationContent(
         )
         NavDestination.PROFILE -> ProfileHealthScreen(
             viewModel = profileViewModel,
+            showPetSwitcher = showProfilePetSwitcher,
             onOpenScannerWithPet = { pet ->
-                scannerViewModel.setActivePet(pet)
+                onSelectGlobalPet(pet)
                 onNavigateTo(NavDestination.SCANNER)
             },
             onOpenSettings = { onNavigateTo(NavDestination.SETTINGS) },

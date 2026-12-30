@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -317,7 +318,7 @@ fun SettingsPrivacyScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Sichert Profile, Gesundheitseinträge, Tierarztkontakt, Verhaltensscans & eigene Futtermittel lokal als JSON (ohne Fotos & Schlüssel).",
+                        text = stringResource(R.string.settings_backup_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -343,7 +344,13 @@ fun SettingsPrivacyScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = { exportBackupLauncher.launch("pawlens_backup.json") },
+                            onClick = {
+                                try {
+                                    exportBackupLauncher.launch("pawlens_backup.json")
+                                } catch (_: ActivityNotFoundException) {
+                                    profileViewModel.showBackupError("Auf diesem Gerät wurde kein Dateimanager zum Exportieren gefunden.")
+                                }
+                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("export_json_backup_button")
                         ) {
@@ -352,7 +359,13 @@ fun SettingsPrivacyScreen(
                             Text(stringResource(R.string.action_export), maxLines = 1)
                         }
                         OutlinedButton(
-                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain")) },
+                            onClick = {
+                                try {
+                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                                } catch (_: ActivityNotFoundException) {
+                                    profileViewModel.showBackupError("Auf diesem Gerät wurde kein Dateimanager zum Importieren gefunden.")
+                                }
+                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("import_json_backup_button")
                         ) {
@@ -440,7 +453,7 @@ fun SettingsPrivacyScreen(
                             val points = listOf(
                                 "• Lokal gespeichert: Profile, Gewichtsdaten und Einschätzungen bleiben auf deinem Gerät.",
                                 "• Keine Werbung & kein Tracking: Keine Play Services, kein Firebase, keine Analytics.",
-                                "• Opt-in Online-Dienste: Wikipedia, DuckDuckGo, Open Pet Food Facts & OpenStreetMap nur wenn oben aktiv.",
+                                "• Opt-in Online-Dienste: Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap & Open-Meteo nur wenn oben aktiv.",
                                 "• Kein automatisches Cloud-Backup: allowBackup ist deaktiviert.",
                                 "• Einzelfoto-Auswahl: Nutzt den Android Photo Picker ohne Galerie-Berechtigung.",
                                 "• Open Source (Apache 2.0): Alle Funktionen dauerhaft kostenlos & ohne Limits."

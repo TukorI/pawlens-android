@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -81,7 +82,7 @@ fun ScannerScreen(
     photoVersion: Int = 0,
     dataResetCount: Int = 0,
     onOpenTierpass: (PetProfileEntity?) -> Unit = {},
-    onSaveActivePetPhoto: (Long, Uri) -> Unit = { _, _ -> },
+    onSaveActivePetPhoto: (Long, Uri, (Boolean, String?) -> Unit) -> Unit = { _, _, _ -> },
     onOpenSettings: () -> Unit = {}
 ) {
     val species by viewModel.species.collectAsStateWithLifecycle()
@@ -106,6 +107,7 @@ fun ScannerScreen(
     var photoDescriptionInput by remember { mutableStateOf("") }
     var pickedImageUri by remember { mutableStateOf<String?>(null) }
     var pickedPreviewBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var pickedPreviewError by remember { mutableStateOf<String?>(null) }
     var breedSearchText by remember { mutableStateOf("") }
     val visionStatus by viewModel.visionStatus.collectAsStateWithLifecycle()
 
@@ -117,6 +119,7 @@ fun ScannerScreen(
         if (dataResetCount > 0) {
             pickedImageUri = null
             pickedPreviewBitmap = null
+            pickedPreviewError = null
             photoDescriptionInput = ""
             breedSearchText = ""
             showHistorySheet = false
@@ -128,15 +131,22 @@ fun ScannerScreen(
         val uriString = pickedImageUri
         if (uriString == null) {
             pickedPreviewBitmap = null
+            pickedPreviewError = null
             return@LaunchedEffect
         }
-        pickedPreviewBitmap = withContext(Dispatchers.IO) {
-            ImageProcessingUtils.decodeSampledOrientedBitmap(
-                context = context,
-                uri = Uri.parse(uriString),
-                maxDimensionPx = 1024
-            )?.asImageBitmap()
+        pickedPreviewError = null
+        val decoded = withContext(Dispatchers.IO) {
+            runCatching {
+                ImageProcessingUtils.decodeSampledOrientedBitmapOrThrow(
+                    context = context,
+                    uri = Uri.parse(uriString),
+                    maxDimensionPx = 1024
+                ).asImageBitmap()
+            }
         }
+        pickedPreviewBitmap = decoded.getOrNull()
+        pickedPreviewError = decoded.exceptionOrNull()?.message
+            ?: if (decoded.isFailure) "Die Vorschau für dieses Foto konnte nicht geladen werden." else null
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -173,6 +183,7 @@ fun ScannerScreen(
                 onPickCustomHeroPhoto = { viewModel.saveCustomHeroPhoto(it) },
                 onRemoveCustomHeroPhoto = { viewModel.removeCustomHeroPhoto() },
                 onSaveActivePetPhoto = onSaveActivePetPhoto,
+                onHeroError = { viewModel.showHeroMessage(it) },
                 onDismissHeroMessage = { viewModel.clearHeroMessage() },
                 onOpenHistory = { showHistorySheet = true }
             )
@@ -427,17 +438,23 @@ fun ScannerScreen(
                     visionStatus = visionStatus,
                     pickedImageUri = pickedImageUri,
                     pickedPreviewBitmap = pickedPreviewBitmap,
+                    pickedPreviewError = pickedPreviewError,
                     photoDescriptionInput = photoDescriptionInput,
                     isAnalyzing = isAnalyzing,
                     onDescriptionChange = { photoDescriptionInput = it },
                     onPickPhoto = {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        try {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            pickedPreviewError = "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
+                        }
                     },
                     onClearPhoto = {
                         pickedImageUri = null
                         pickedPreviewBitmap = null
+                        pickedPreviewError = null
                         viewModel.clearPickedPhoto()
                     },
                     onAnalyze = {

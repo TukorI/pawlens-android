@@ -101,6 +101,9 @@ fun FoodNutritionScreen(
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futterrechner
+    val filteredFoodItems = remember(searchQuery, speciesFilter) {
+        viewModel.getFilteredFoodItems()
+    }
 
     LazyColumn(
         modifier = modifier
@@ -253,8 +256,7 @@ fun FoodNutritionScreen(
                 }
             }
 
-            val items = viewModel.getFilteredFoodItems()
-            if (items.isEmpty()) {
+            if (filteredFoodItems.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier
@@ -263,19 +265,19 @@ fun FoodNutritionScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Kein lokales Lebensmittel gefunden für '$searchQuery'.\nNutze unten die DuckDuckGo-Suche oder frage im Zweifel den Tierarzt!",
+                            text = "Kein lokales Lebensmittel gefunden für „$searchQuery“.\nNutze unten die DuckDuckGo-Suche oder frage im Zweifel den Tierarzt!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.outline
                         )
                     }
                 }
             } else {
-                items(items, key = { it.id }) { item ->
+                items(filteredFoodItems, key = { it.id }) { item ->
                     FoodCard(
                         item = item,
                         effectiveSpecies = effectiveSpecies,
                         preferredSearchTerm = searchQuery.trim().takeIf { it.isNotEmpty() },
-                        forceExpanded = searchQuery.isNotBlank() && items.size == 1,
+                        forceExpanded = searchQuery.isNotBlank() && filteredFoodItems.size == 1,
                         isLiveSearchEnabled = isLiveSearchEnabled,
                         onFetchWiki = { viewModel.fetchOnlineKnowledge(it) }
                     )
@@ -323,7 +325,9 @@ private fun FoodCard(
     onFetchWiki: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val noBrowserMessage = stringResource(R.string.error_no_browser)
     var expanded by remember(item.id, forceExpanded) { mutableStateOf(forceExpanded) }
+    var browserError by remember(item.id) { mutableStateOf<String?>(null) }
 
     val semanticColors = LocalPawSemanticColors.current
     val levelBg = when (item.level) {
@@ -448,9 +452,10 @@ private fun FoodCard(
                     if (ddgUrl != null) {
                         OutlinedButton(
                             onClick = {
-                                runCatching {
+                                val opened = runCatching {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ddgUrl)))
-                                }
+                                }.isSuccess
+                                browserError = if (opened) null else noBrowserMessage
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -466,6 +471,14 @@ private fun FoodCard(
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (browserError != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = browserError.orEmpty(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
                     }
@@ -568,6 +581,8 @@ private fun OnlineFoodKnowledgeCard(
     onDismiss: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val noBrowserMessage = stringResource(R.string.error_no_browser)
+    var browserError by remember(searchQuery) { mutableStateOf<String?>(null) }
     val ddgQueryText = remember(searchQuery, effectiveSpecies) {
         OpenSearchService.buildDuckDuckGoFoodQuery(searchQuery, effectiveSpecies)
     }
@@ -627,9 +642,10 @@ private fun OnlineFoodKnowledgeCard(
                 )
                 Button(
                     onClick = {
-                        runCatching {
+                        val opened = runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ddgUrl)))
-                        }
+                        }.isSuccess
+                        browserError = if (opened) null else noBrowserMessage
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -731,9 +747,10 @@ private fun OnlineFoodKnowledgeCard(
                 if (ddgUrl != null) {
                     Button(
                         onClick = {
-                            runCatching {
+                            val opened = runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ddgUrl)))
-                            }
+                            }.isSuccess
+                            browserError = if (opened) null else noBrowserMessage
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -772,9 +789,10 @@ private fun OnlineFoodKnowledgeCard(
                     if (safeWebUrl != null) {
                         OutlinedButton(
                             onClick = {
-                                runCatching {
+                                val opened = runCatching {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safeWebUrl)))
-                                }
+                                }.isSuccess
+                                browserError = if (opened) null else noBrowserMessage
                             }
                         ) {
                             Icon(
@@ -828,6 +846,14 @@ private fun OnlineFoodKnowledgeCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            if (browserError != null) {
+                Text(
+                    text = browserError.orEmpty(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }

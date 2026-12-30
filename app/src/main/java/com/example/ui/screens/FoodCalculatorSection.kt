@@ -233,15 +233,15 @@ internal fun FoodCalculatorSection(
 
                 val activities = if (calcSpecies == PetSpecies.DOG) {
                     listOf(
-                        "Kastriert / Senior (Faktor 1.2)" to 1.2,
-                        "Normal aktiv (Faktor 1.6)" to 1.6,
-                        "Sport- / Arbeitshund (Faktor 2.0)" to 2.0
+                        "Kastriert / Senior (Faktor 1,2)" to 1.2,
+                        "Normal aktiv (Faktor 1,6)" to 1.6,
+                        "Sport- / Arbeitshund (Faktor 2,0)" to 2.0
                     )
                 } else {
                     listOf(
-                        "Wohnungskatze kastriert (1.2)" to 1.2,
-                        "Freigänger aktiv (1.4)" to 1.4,
-                        "Seniorkatze ruhig (1.1)" to 1.1
+                        "Wohnungskatze kastriert (1,2)" to 1.2,
+                        "Freigänger aktiv (1,4)" to 1.4,
+                        "Seniorkatze ruhig (1,1)" to 1.1
                     )
                 }
 
@@ -503,7 +503,7 @@ internal fun FoodCalculatorSection(
 
                 if (customFoods.isEmpty()) {
                     Text(
-                        text = "Lege das genaue Futter deines Tieres an (inkl. kcal/100g oder berechnet aus Rohprotein & Rohfett) – oder wähle unten direkt eine Marke aus dem Katalog.",
+                        text = "Lege das genaue Futter deines Tieres an (inkl. kcal/100 g oder berechnet aus Rohprotein & Rohfett) – oder wähle unten direkt eine Marke aus dem Katalog.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -783,7 +783,7 @@ private fun CustomFoodRow(
                     else -> "Hund & Katze"
                 }
                 Text(
-                    text = "$speciesLabel • ${food.foodType} • ${String.format(Locale.GERMANY, "%.0f", food.kcalPer100g)} kcal/100g",
+                    text = "$speciesLabel • ${food.foodType} • ${String.format(Locale.GERMANY, "%.0f", food.kcalPer100g)} kcal/100 g",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -851,9 +851,9 @@ private fun BrandFoodRow(
                 )
                 val macros = buildList {
                     add(item.foodType)
-                    add("${String.format(Locale.GERMANY, "%.0f", item.kcalPer100g)} kcal/100g")
-                    item.proteinPercent?.let { add("Prot ${String.format(Locale.GERMANY, "%.0f", it)}%") }
-                    item.fatPercent?.let { add("Fett ${String.format(Locale.GERMANY, "%.0f", it)}%") }
+                    add("${String.format(Locale.GERMANY, "%.0f", item.kcalPer100g)} kcal/100 g")
+                    item.proteinPercent?.let { add("Prot ${String.format(Locale.GERMANY, "%.0f", it)} %") }
+                    item.fatPercent?.let { add("Fett ${String.format(Locale.GERMANY, "%.0f", it)} %") }
                 }.joinToString(" • ")
                 Text(
                     text = macros,
@@ -908,7 +908,7 @@ private fun OpenPetFoodResultRow(
                     product.kcalPer100g != null -> {
                         val grams = PetFoodCatalog.calculateDailyGrams(dailyKcal, product.kcalPer100g)
                         val suffix = if (product.kcalEstimated) " (geschätzt)" else ""
-                        "${String.format(Locale.GERMANY, "%.0f", product.kcalPer100g)} kcal/100g$suffix • ~$grams g/Tag"
+                        "${String.format(Locale.GERMANY, "%.0f", product.kcalPer100g)} kcal/100 g$suffix • ~$grams g/Tag"
                     }
                     else -> "Keine kcal in Open Pet Food Facts hinterlegt – beim Übernehmen eintragbar"
                 }

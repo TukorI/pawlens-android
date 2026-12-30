@@ -113,6 +113,13 @@ fun EncyclopediaScreen(
         return
     }
 
+    val articles = remember(searchQuery, speciesFilter) {
+        viewModel.getFilteredArticles()
+    }
+    val breeds = remember(breedSearchQuery, speciesFilter) {
+        viewModel.getFilteredBreeds()
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -177,7 +184,6 @@ fun EncyclopediaScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            val articles = viewModel.getFilteredArticles()
             if (articles.isEmpty()) {
                 item(key = "empty_articles") {
                     PawHairlineCard(cornerRadius = 14.dp) {
@@ -275,7 +281,6 @@ fun EncyclopediaScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            val breeds = viewModel.getFilteredBreeds()
             if (breeds.isEmpty()) {
                 item(key = "empty_breeds") {
                     PawHairlineCard(cornerRadius = 14.dp) {

@@ -67,7 +67,7 @@ internal fun AddCustomFoodDialog(
     var foodType by remember(initialDraft) { mutableStateOf(initialDraft.foodType) }
     var kcalText by remember(initialDraft) {
         mutableStateOf(
-            initialDraft.kcalPer100g?.let { String.format(Locale.US, "%.0f", it) }.orEmpty()
+            initialDraft.kcalPer100g?.let { String.format(Locale.GERMANY, "%.0f", it) }.orEmpty()
         )
     }
     var notes by remember(initialDraft) { mutableStateOf(initialDraft.notes) }
@@ -77,19 +77,19 @@ internal fun AddCustomFoodDialog(
         mutableStateOf(initialDraft.kcalPer100g == null && initialDraft.proteinPercent != null)
     }
     var proteinText by remember(initialDraft) {
-        mutableStateOf(initialDraft.proteinPercent?.let { String.format(Locale.US, "%.1f", it) }.orEmpty())
+        mutableStateOf(initialDraft.proteinPercent?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty())
     }
     var fatText by remember(initialDraft) {
-        mutableStateOf(initialDraft.fatPercent?.let { String.format(Locale.US, "%.1f", it) }.orEmpty())
+        mutableStateOf(initialDraft.fatPercent?.let { String.format(Locale.GERMANY, "%.1f", it) }.orEmpty())
     }
     var fiberText by remember(initialDraft) {
-        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "0.5" else "2.5")
+        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "0,5" else "2,5")
     }
     var ashText by remember(initialDraft) {
-        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "2.2" else "7.0")
+        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "2,2" else "7,0")
     }
     var moistureText by remember(initialDraft) {
-        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "79.0" else "9.0")
+        mutableStateOf(if (initialDraft.foodType == "Nassfutter") "79,0" else "9,0")
     }
 
     val parsedKcal = kcalText.replace(',', '.').toDoubleOrNull()
@@ -155,13 +155,13 @@ internal fun AddCustomFoodDialog(
                             onClick = {
                                 foodType = type
                                 if (type == "Nassfutter") {
-                                    moistureText = "79.0"
-                                    ashText = "2.2"
-                                    fiberText = "0.5"
+                                    moistureText = "79,0"
+                                    ashText = "2,2"
+                                    fiberText = "0,5"
                                 } else if (type == "Trockenfutter") {
-                                    moistureText = "9.0"
-                                    ashText = "7.0"
-                                    fiberText = "2.5"
+                                    moistureText = "9,0"
+                                    ashText = "7,0"
+                                    fiberText = "2,5"
                                 }
                             },
                             label = { Text(type, maxLines = 1) }
@@ -265,7 +265,7 @@ internal fun AddCustomFoodDialog(
                             OutlinedTextField(
                                 value = moistureText,
                                 onValueChange = { moistureText = it },
-                                label = { Text("Feuchtigkeit % (Trocken ~9%, Nass ~79%)") },
+                                label = { Text("Feuchtigkeit % (Trocken ~9 %, Nass ~79 %)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -288,13 +288,13 @@ internal fun AddCustomFoodDialog(
                                             ashPercent = ash,
                                             moisturePercent = moist
                                         )
-                                        kcalText = String.format(Locale.US, "%.0f", est)
+                                        kcalText = String.format(Locale.GERMANY, "%.0f", est)
                                     }
                                 },
                                 enabled = p != null && f != null,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("kcal/100g berechnen & übernehmen")
+                                Text("kcal / 100 g berechnen & übernehmen")
                             }
                         }
                     }
@@ -304,7 +304,7 @@ internal fun AddCustomFoodDialog(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Notiz (optional)") },
-                    placeholder = { Text("z. B. 400g Dose, gut verträglich") },
+                    placeholder = { Text("z. B. 400 g Dose, gut verträglich") },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )

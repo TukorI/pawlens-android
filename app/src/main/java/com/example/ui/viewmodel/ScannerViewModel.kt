@@ -13,6 +13,7 @@ import com.example.data.local.BehaviorScanEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.HeroBannerMode
 import com.example.data.privacy.HeroBannerStore
+import com.example.data.privacy.ImageProcessingUtils
 import com.example.data.pro.ProAccessManager
 import com.example.data.pro.ProAccessState
 import com.example.data.pro.ProFeatureReason
@@ -25,6 +26,7 @@ import com.example.model.MouthPosture
 import com.example.model.PetSpecies
 import com.example.model.PostureObservation
 import com.example.model.TailPosture
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,7 +37,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.util.UUID
 
 class ScannerViewModel(
@@ -162,6 +163,10 @@ class ScannerViewModel(
         aiRepository.close()
         refreshHeroBanner()
         refreshVisionStatus()
+    }
+
+    fun showHeroMessage(message: String) {
+        _heroMessage.value = message
     }
 
     fun clearHeroMessage() {
@@ -367,9 +372,37 @@ class ScannerViewModel(
                     }
                     if (needsCopy) {
                         val stalePhoto = if (!photoSavedInScan) photoUri?.toString() else null
-                        val copied = withContext(Dispatchers.IO) {
+                        val copyResult = withContext(Dispatchers.IO) {
                             if (stalePhoto != null) deletePrivatePhotoSafely(stalePhoto)
-                            runCatching { Uri.parse(photoUriString) }.getOrNull()?.let(::copySelectedImageToPrivateStorage)
+                            val parsed = runCatching { Uri.parse(photoUriString) }.getOrNull()
+                            if (parsed == null) {
+                                Result.failure(IllegalArgumentException("Der ausgewählte Bildpfad ist ungültig."))
+                            } else {
+                                copySelectedImageToPrivateStorage(parsed)
+                            }
+                        }
+                        val copied = copyResult.getOrElse { err ->
+                            photoUri = null
+                            lastSourcePhotoUri = null
+                            photoSavedInScan = false
+                            _analysisResult.value = BehaviorAnalysisResult(
+                                emotionTitle = "Foto konnte nicht geladen werden",
+                                emotionCategory = "UNKLAR",
+                                confidencePercent = 0,
+                                stressLevel = 0,
+                                summaryGerman = err.message ?: "Das ausgewählte Foto konnte nicht geöffnet oder verarbeitet werden.",
+                                detailedMeaning = "Mögliche Ursachen sind fehlender Zugriff auf die Datei, ein nicht unterstütztes Bildformat oder zu wenig Arbeitsspeicher.",
+                                whatToDo = listOf(
+                                    "Wähle ein anderes Foto (z. B. JPEG, PNG oder WebP) über die Foto-Auswahl.",
+                                    "Oder nutze den Tab „Merkmale“ für eine sofortige Verhaltenseinschätzung."
+                                ),
+                                whatToAvoid = listOf(
+                                    "Ohne geladenes Foto keine Vermutungen über Verhalten oder Rasse ableiten."
+                                ),
+                                expertBioInsight = "Das Foto wurde nicht an einen externen Dienst gesendet.",
+                                isOfflineEngine = true
+                            )
+                            return@launch
                         }
                         photoUri = copied
                         lastSourcePhotoUri = photoUriString
@@ -439,29 +472,35 @@ class ScannerViewModel(
         }
     }
 
-    private fun copySelectedImageToPrivateStorage(sourceUri: Uri): Uri? {
+    private fun copySelectedImageToPrivateStorage(sourceUri: Uri): Result<Uri> {
+        val photoDirectory = File(appContext.filesDir, PHOTO_SCANS_DIR)
+        if (!photoDirectory.exists() && !photoDirectory.mkdirs()) {
+            return Result.failure(IllegalStateException("Der lokale Bildordner konnte nicht erstellt werden."))
+        }
+        val target = File(photoDirectory, "${UUID.randomUUID()}.jpg")
         return try {
-            val photoDirectory = File(appContext.filesDir, PHOTO_SCANS_DIR).apply { mkdirs() }
-            val target = File(photoDirectory, "${UUID.randomUUID()}.jpg")
-            var totalBytes = 0L
-            appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                FileOutputStream(target).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        totalBytes += read
-                        if (totalBytes > MAX_PHOTO_COPY_BYTES) {
-                            target.delete()
-                            return null
-                        }
-                        output.write(buffer, 0, read)
-                    }
-                }
-            } ?: return null
-            Uri.fromFile(target)
-        } catch (_: Exception) {
-            null
+            ImageProcessingUtils.normalizeImageToJpegFile(
+                context = appContext,
+                sourceUri = sourceUri,
+                targetFile = target,
+                maxDimensionPx = 1440,
+                quality = 86,
+                errorMessage = "Das ausgewählte Foto konnte nicht verarbeitet werden."
+            )
+            Result.success(Uri.fromFile(target))
+        } catch (ce: CancellationException) {
+            target.delete()
+            throw ce
+        } catch (_: OutOfMemoryError) {
+            target.delete()
+            Result.failure(IllegalStateException("Das Foto ist zu groß für den verfügbaren Arbeitsspeicher."))
+        } catch (e: Exception) {
+            target.delete()
+            Result.failure(
+                IllegalStateException(
+                    e.message?.takeIf { it.isNotBlank() } ?: "Das ausgewählte Foto konnte nicht geladen werden."
+                )
+            )
         }
     }
 
@@ -502,6 +541,5 @@ class ScannerViewModel(
 
     companion object {
         private const val PHOTO_SCANS_DIR = "photo_scans"
-        private const val MAX_PHOTO_COPY_BYTES = 25L * 1024L * 1024L
     }
 }

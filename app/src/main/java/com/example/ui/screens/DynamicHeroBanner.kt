@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -92,7 +94,8 @@ internal fun DynamicHeroBanner(
     onSelectMode: (HeroBannerMode) -> Unit,
     onPickCustomHeroPhoto: (Uri) -> Unit,
     onRemoveCustomHeroPhoto: () -> Unit,
-    onSaveActivePetPhoto: (Long, Uri) -> Unit,
+    onSaveActivePetPhoto: (Long, Uri, (Boolean, String?) -> Unit) -> Unit,
+    onHeroError: (String) -> Unit,
     onDismissHeroMessage: () -> Unit,
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier
@@ -165,8 +168,13 @@ internal fun DynamicHeroBanner(
     ) { uri ->
         val pet = activePet
         if (uri != null && pet != null) {
-            onSaveActivePetPhoto(pet.id, uri)
-            onSelectMode(HeroBannerMode.DYNAMIC)
+            onSaveActivePetPhoto(pet.id, uri) { success, errorMessage ->
+                if (success) {
+                    onSelectMode(HeroBannerMode.DYNAMIC)
+                } else {
+                    onHeroError(errorMessage ?: "Das Tierfoto konnte nicht gespeichert werden.")
+                }
+            }
         }
     }
 
@@ -293,6 +301,35 @@ internal fun DynamicHeroBanner(
         }
     }
 
+    if (heroMessage != null && !showPickerSheet) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp)
+                .testTag("hero_error_banner")
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = heroMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onDismissHeroMessage) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            }
+        }
+    }
+
     if (showPickerSheet) {
         HeroBannerPickerSheet(
             mode = mode,
@@ -309,15 +346,23 @@ internal fun DynamicHeroBanner(
             onDismissHeroMessage = onDismissHeroMessage,
             onSelectMode = onSelectMode,
             onPickCustomPhoto = {
-                customBannerPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
+                try {
+                    customBannerPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                } catch (_: ActivityNotFoundException) {
+                    onHeroError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+                }
             },
             onRemoveCustomHeroPhoto = onRemoveCustomHeroPhoto,
             onPickActivePetPhoto = {
-                activePetPhotoPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
+                try {
+                    activePetPhotoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                } catch (_: ActivityNotFoundException) {
+                    onHeroError("Auf diesem Gerät ist keine Foto-Auswahl verfügbar.")
+                }
             }
         )
     }

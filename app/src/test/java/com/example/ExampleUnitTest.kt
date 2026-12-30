@@ -299,7 +299,7 @@ class ExampleUnitTest {
         assertEquals(true, inTenDays.isDueSoon)
 
         val overdue = com.example.ui.screens.computeDueCountdown(now - 3 * dayMs, now)
-        assertEquals("Überfällig (3 T.)", overdue.label)
+        assertEquals("Überfällig (3 Tage)", overdue.label)
         assertEquals(true, overdue.isOverdue)
     }
 

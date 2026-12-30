@@ -66,7 +66,7 @@ android {
     buildConfig = true
   }
   androidResources {
-    noCompress += "tflite"
+    noCompress += listOf("tflite", "traineddata")
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {

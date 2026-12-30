@@ -18,21 +18,33 @@ object TierpassParser {
         val keywords: List<String>,
         val category: String,
         val defaultTitle: String
-    )
+    ) {
+        val matchers: List<Regex> = keywords.map { kw ->
+            val escaped = Regex.escape(kw.trim())
+            if (kw.trim().length <= 5 && kw.trim().all { it.isLetterOrDigit() }) {
+                Regex("""(?i)\b$escaped\b""")
+            } else {
+                Regex("""(?i)$escaped""")
+            }
+        }
+    }
 
     private val vaccinePatterns = listOf(
         VaccinePattern(
-            keywords = listOf("tollwut", "rabies", "rabisin", "nobivac r", "versiguard"),
+            keywords = listOf("tollwut", "rabies", "rabisin", "nobivac r", "nobivac rl", "versiguard"),
             category = "IMPFUNG",
             defaultTitle = "Tollwut-Impfung"
         ),
         VaccinePattern(
-            keywords = listOf("shppi", "shp", "staupe", "parvo", "hepatitis", "virbagen canis"),
+            keywords = listOf(
+                "shppi", "dhppi", "dhpp", "shp", "staupe", "parvo", "hepatitis",
+                "virbagen canis", "eurican", "versican", "vanguard", "biocan", "nobivac dhppi"
+            ),
             category = "IMPFUNG",
             defaultTitle = "Kombi-Impfung (SHPPi)"
         ),
         VaccinePattern(
-            keywords = listOf("leptospirose", "lepto", "nobivac l4", " l4 "),
+            keywords = listOf("leptospirose", "lepto", "nobivac l4", "l4"),
             category = "IMPFUNG",
             defaultTitle = "Leptospirose-Impfung (L4)"
         ),
@@ -42,12 +54,12 @@ object TierpassParser {
             defaultTitle = "Zwingerhusten-Impfung"
         ),
         VaccinePattern(
-            keywords = listOf("katzenschnupfen", "katzenseuche", "rcp", "purevax", "feligen", "versifel"),
+            keywords = listOf("katzenschnupfen", "katzenseuche", "rcp", "purevax", "feligen", "versifel", "felocell"),
             category = "IMPFUNG",
             defaultTitle = "Katzenschnupfen / -seuche (RCP)"
         ),
         VaccinePattern(
-            keywords = listOf("felv", "leukose", "leukämie"),
+            keywords = listOf("felv", "leukose", "leukämie", "leucogen"),
             category = "IMPFUNG",
             defaultTitle = "Leukose-Impfung (FeLV)"
         ),
@@ -63,15 +75,25 @@ object TierpassParser {
         )
     )
 
+    private val catSignalRegexes = listOf(
+        "katze", "felis", "cat", "kater", "kätzin", "europäisch kurzhaar", "bkh", "maine coon"
+    ).map { Regex("""(?i)\b${Regex.escape(it)}\b""") }
+
+    private val dogSignalRegexes = listOf(
+        "hund", "canis", "dog", "rüde", "hündin", "retriever", "schäferhund", "dackel", "pudel"
+    ).map { Regex("""(?i)\b${Regex.escape(it)}\b""") }
+
     private val boilerplateNameWords = setOf(
         "eu", "heimtierausweis", "eu-heimtierausweis", "tierpass", "impfpass",
         "pet passport", "passport", "tierhalter", "besitzer", "owner",
         "vorname", "adresse", "anschrift", "tierarzt", "unterschrift",
-        "beschreibung", "description", "animal", "tier", "deutschland", "germany"
+        "beschreibung", "description", "animal", "tier", "deutschland", "germany",
+        "name", "nom", "geschlecht", "sex", "rasse", "breed"
     )
 
     private val isoChipRegex = Regex("""(?<!\d)(\d[\d\s\-]{13,20}\d)(?!\d)""")
-    private val dateRegex = Regex("""\b(\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{2,4}|\d{4}-\d{2}-\d{2})\b""")
+    private val ocrChipCandidateRegex = Regex("""(?<![A-Za-z0-9])([0-9OoIl|BSZ][0-9OoIl|BSZ\s\-]{13,22}[0-9OoIl|BSZ])(?![A-Za-z0-9])""")
+    private val dateRegex = Regex("""\b(\d{1,2}\s*[./,\-]\s*\d{1,2}\s*[./,\-]\s*\d{2,4}|\d{4}-\d{2}-\d{2})\b""")
     private val weightRegex = Regex("""(?i)\b(\d{1,3}(?:[.,]\d{1,2})?)\s*kg\b""")
 
     fun parseOcrText(
@@ -121,15 +143,15 @@ object TierpassParser {
         val jsonObj = extractJsonObject(modelText) ?: return ocrFallback.copy(
             source = TierpassScanSource.LOCAL_OCR_FALLBACK,
             providerLabel = providerLabel,
-            warningMessage = "$providerLabel lieferte kein lesbares JSON – Offline-OCR-Daten werden verwendet."
+            warningMessage = "$providerLabel lieferte kein lesbares JSON – Offline-Texterkennung wird verwendet."
         )
 
         val visionName = jsonObj.optString("petName").trim()
             .ifBlank { jsonObj.optString("name").trim() }
         val rawSpecies = jsonObj.optString("species").trim().lowercase(Locale.GERMANY)
         val visionSpecies = when {
-            rawSpecies.contains("katz") || rawSpecies.contains("cat") || rawSpecies.contains("felis") -> "CAT"
-            rawSpecies.contains("hund") || rawSpecies.contains("dog") || rawSpecies.contains("canis") -> "DOG"
+            rawSpecies.contains("katz") || Regex("""\bcat\b""").containsMatchIn(rawSpecies) || rawSpecies.contains("felis") -> "CAT"
+            rawSpecies.contains("hund") || Regex("""\bdog\b""").containsMatchIn(rawSpecies) || rawSpecies.contains("canis") -> "DOG"
             else -> ocrFallback.species
         }
         val visionBreed = jsonObj.optString("breed").trim()
@@ -168,25 +190,35 @@ object TierpassParser {
     }
 
     private fun detectSpecies(fullLower: String): String {
-        val catSignals = listOf("katze", "felis", "cat", "kater", "kätzin", "europäisch kurzhaar", "bkh", "maine coon")
-        val dogSignals = listOf("hund", "canis", "dog", "rüde", "hündin", "retriever", "schäferhund", "dackel", "pudel")
-        val catScore = catSignals.count { fullLower.contains(it) }
-        val dogScore = dogSignals.count { fullLower.contains(it) }
+        // Use word boundaries so "vaccination" or "certificate" never match "cat".
+        val catScore = catSignalRegexes.count { it.containsMatchIn(fullLower) }
+        val dogScore = dogSignalRegexes.count { it.containsMatchIn(fullLower) }
         return if (catScore > dogScore) "CAT" else "DOG"
     }
 
     private fun extractChipNumber(lines: List<String>): String {
-        // Prioritize lines explicitly mentioning transponder/chip/mikrochip
-        val prioritized = lines.sortedByDescending { line ->
+        // Prioritize lines explicitly mentioning transponder/chip/mikrochip/ISO
+        val chipLines = lines.filter { line ->
             val l = line.lowercase(Locale.GERMANY)
-            if (l.contains("chip") || l.contains("transponder") || l.contains("mikro")) 1 else 0
+            l.contains("chip") || l.contains("transponder") || l.contains("mikro") || l.contains("iso")
         }
+        val prioritized = chipLines + lines.filterNot { it in chipLines }
+
         for (line in prioritized) {
             for (match in isoChipRegex.findAll(line)) {
                 val digits = match.value.filter { it.isDigit() }
                 if (digits.length == 15) return digits
             }
         }
+
+        // Safe OCR digit repair only on lines explicitly mentioning chip/transponder/mikro/iso.
+        for (line in chipLines) {
+            for (match in ocrChipCandidateRegex.findAll(line)) {
+                val repaired = repairOcrDigits(match.value)
+                if (repaired.length == 15) return repaired
+            }
+        }
+
         // Fallback: accept 14-16 digit transponder fragments cleanly
         for (line in prioritized) {
             for (match in isoChipRegex.findAll(line)) {
@@ -197,17 +229,34 @@ object TierpassParser {
         return ""
     }
 
+    private fun repairOcrDigits(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            when (ch) {
+                in '0'..'9' -> sb.append(ch)
+                'O', 'o' -> sb.append('0')
+                'I', 'l', '|' -> sb.append('1')
+                'B' -> sb.append('8')
+                'S', 's' -> sb.append('5')
+                'Z', 'z' -> sb.append('2')
+            }
+        }
+        return sb.toString()
+    }
+
     private fun normalizeChipDigits(raw: String): String {
         val digits = raw.filter { it.isDigit() }
         return if (digits.length in 10..16) digits else raw.trim()
     }
 
     private fun extractPetName(lines: List<String>): String {
-        val labelRegex = Regex("""(?i)^(?:ii\.?\s*)?(?:rufname|tiername|name\s+des\s+tieres|name)\s*[:.\-]?\s*(.*)$""")
+        val labelRegex = Regex(
+            """(?i)^(?:(?:ii|iii|a)\.?\s*)?(?:rufname|tiername|name\s+des\s+tieres|name\s*/\s*nom|name)\s*[:.\-]?\s*(.*)$"""
+        )
         for (i in lines.indices) {
             val line = lines[i]
             val lower = line.lowercase(Locale.GERMANY)
-            if (lower.contains("tierhalter") || lower.contains("owner") || lower.contains("tierarzt") || lower.contains("praxis")) {
+            if (lower.contains("tierhalter") || lower.contains("owner") || lower.contains("tierarzt") || lower.contains("praxis") || lower.contains("vorname")) {
                 continue
             }
             val match = labelRegex.find(line) ?: continue
@@ -225,7 +274,7 @@ object TierpassParser {
     }
 
     private fun extractBreed(lines: List<String>, fullLower: String, species: String): String {
-        val breedLabelRegex = Regex("""(?i)^(?:rasse|breed)\s*[:.\-]?\s*(.+)$""")
+        val breedLabelRegex = Regex("""(?i)^(?:rasse\s*/\s*breed|rasse|breed)\s*[:.\-]?\s*(.+)$""")
         for (line in lines) {
             val m = breedLabelRegex.find(line)
             if (m != null) {
@@ -286,9 +335,9 @@ object TierpassParser {
 
         for (i in lines.indices) {
             val line = lines[i]
-            val lower = " ${line.lowercase(Locale.GERMANY)} "
+            val lower = line.lowercase(Locale.GERMANY)
             val matchedPattern = vaccinePatterns.firstOrNull { pattern ->
-                pattern.keywords.any { kw -> lower.contains(kw) }
+                pattern.matchers.any { regex -> regex.containsMatchIn(lower) }
             } ?: continue
 
             val windowText = listOfNotNull(
@@ -406,21 +455,30 @@ object TierpassParser {
         raw: String,
         currentYear: Int = Calendar.getInstance().get(Calendar.YEAR)
     ): Long? {
-        val cleaned = raw.trim().replace(Regex("""\s*([./-])\s*"""), "$1")
-        if (cleaned.isEmpty()) return null
+        val normalizedSeparators = raw.trim()
+            .replace(Regex("""\s*([./,\-])\s*"""), "$1")
+            .replace(',', '.')
+        if (normalizedSeparators.isEmpty()) return null
 
-        val patterns = listOf("dd.MM.yyyy", "dd/MM/yyyy", "dd-MM-yyyy", "yyyy-MM-dd", "dd.MM.yy", "dd/MM/yy")
+        // Handle explicit 2-digit year dates cleanly with an accurate century window.
+        val twoDigitMatch = Regex("""^(\d{1,2})[./\-](\d{1,2})[./\-](\d{2})$""").matchEntire(normalizedSeparators)
+        val candidate = if (twoDigitMatch != null) {
+            val day = twoDigitMatch.groupValues[1].padStart(2, '0')
+            val month = twoDigitMatch.groupValues[2].padStart(2, '0')
+            val shortYear = twoDigitMatch.groupValues[3].toInt()
+            var fullYear = (currentYear / 100) * 100 + shortYear
+            if (fullYear > currentYear + 15) fullYear -= 100
+            "$day.$month.$fullYear"
+        } else {
+            normalizedSeparators
+        }
+
+        val patterns = listOf("dd.MM.yyyy", "dd/MM/yyyy", "dd-MM-yyyy", "yyyy-MM-dd")
         for (pattern in patterns) {
             val parser = SimpleDateFormat(pattern, Locale.GERMANY).apply { isLenient = false }
-            val parsed = runCatching { parser.parse(cleaned) }.getOrNull() ?: continue
+            val parsed = runCatching { parser.parse(candidate) }.getOrNull() ?: continue
             val cal = Calendar.getInstance().apply { time = parsed }
-            var year = cal.get(Calendar.YEAR)
-            if (pattern.endsWith("yy") && year < 100) {
-                val century = (currentYear / 100) * 100
-                year = century + year
-                if (year > currentYear + 10) year -= 100
-                cal.set(Calendar.YEAR, year)
-            }
+            val year = cal.get(Calendar.YEAR)
             if (year in 1990..(currentYear + 15)) {
                 cal.set(Calendar.HOUR_OF_DAY, 9)
                 cal.set(Calendar.MINUTE, 0)

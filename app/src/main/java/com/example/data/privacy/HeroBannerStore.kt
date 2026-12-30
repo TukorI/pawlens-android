@@ -2,9 +2,11 @@ package com.example.data.privacy
 
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 enum class HeroBannerMode(val storageKey: String) {
     /**
@@ -33,10 +35,15 @@ class HeroBannerStore(private val context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    private val heroDir: File
-        get() = File(context.filesDir, DIR_NAME).apply { mkdirs() }
+    private fun ensureHeroDir(): File {
+        val dir = File(context.filesDir, DIR_NAME)
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw IOException("Der Speicherordner für das Titelbild konnte nicht erstellt werden.")
+        }
+        return dir
+    }
 
-    private fun customPhotoFile(): File = File(heroDir, CUSTOM_FILE_NAME)
+    private fun customPhotoFile(): File = File(File(context.filesDir, DIR_NAME), CUSTOM_FILE_NAME)
 
     var mode: HeroBannerMode
         get() = HeroBannerMode.fromKey(prefs.getString(KEY_MODE, HeroBannerMode.DYNAMIC.storageKey))
@@ -52,25 +59,30 @@ class HeroBannerStore(private val context: Context) {
     }
 
     suspend fun saveCustomPhoto(sourceUri: Uri): Result<File> = withContext(Dispatchers.IO) {
-        runCatching {
-            val bitmap = ImageProcessingUtils.decodeSampledOrientedBitmapOrThrow(
+        try {
+            val dir = ensureHeroDir()
+            val targetFile = File(dir, CUSTOM_FILE_NAME)
+            val saved = ImageProcessingUtils.normalizeImageToJpegFile(
                 context = context,
-                uri = sourceUri,
-                maxDimensionPx = MAX_DIMENSION_PX
+                sourceUri = sourceUri,
+                targetFile = targetFile,
+                maxDimensionPx = MAX_DIMENSION_PX,
+                quality = JPEG_QUALITY,
+                errorMessage = "Das Titelbild konnte nicht gespeichert werden."
             )
-            val saved = try {
-                ImageProcessingUtils.saveBitmapAsJpegAtomically(
-                    bitmap = bitmap,
-                    targetFile = customPhotoFile(),
-                    tempFile = File(heroDir, "hero_custom.tmp"),
-                    quality = JPEG_QUALITY,
-                    errorMessage = "Das Titelbild konnte nicht gespeichert werden."
-                )
-            } finally {
-                bitmap.recycle()
-            }
             mode = HeroBannerMode.CUSTOM_PHOTO
-            saved
+            Result.success(saved)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: OutOfMemoryError) {
+            Result.failure(IllegalStateException("Das ausgewählte Foto ist zu groß für den Arbeitsspeicher.", e))
+        } catch (e: Exception) {
+            Result.failure(
+                IllegalStateException(
+                    e.message?.takeIf { it.isNotBlank() } ?: "Das Titelbild konnte nicht geladen oder gespeichert werden.",
+                    e
+                )
+            )
         }
     }
 

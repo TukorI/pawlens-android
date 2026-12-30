@@ -5,13 +5,14 @@ import android.net.Uri
 import com.example.data.ai.VisionSettingsStore
 import com.example.data.network.OpenVisionService
 import com.example.data.privacy.ImageProcessingUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
  * Coordinates the hybrid Tierpass digitization pipeline:
  * 1. Always runs 100% offline Tesseract OCR locally.
- * 2. If the user explicitly enabled a Vision provider under "Privat", sends the photo + OCR pre-text
+ * 2. If the user explicitly enabled a Vision provider under "Einstellungen", sends the photo + OCR pre-text
  *    to that provider for higher accuracy on handwriting, stamps, and two-column vaccination tables,
  *    merging verified local OCR results (e.g., 15-digit chip number) with Vision output.
  * 3. Falls back seamlessly to local OCR if Vision is disabled or unreachable.
@@ -26,13 +27,19 @@ class TierpassScanCoordinator(
     private val appContext: Context = context.applicationContext
 
     suspend fun scanPassportPhoto(imageUri: Uri): Result<ParsedTierpassResult> = withContext(Dispatchers.IO) {
-        val ocrBitmap = runCatching {
+        val ocrBitmap = try {
             ImageProcessingUtils.decodeSampledOrientedBitmapOrThrow(
                 context = appContext,
                 uri = imageUri,
                 maxDimensionPx = OCR_MAX_DIMENSION_PX
             )
-        }.getOrElse { err ->
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: OutOfMemoryError) {
+            return@withContext Result.failure(
+                IllegalStateException("Das Tierpass-Foto ist zu groß für den Arbeitsspeicher. Bitte wähle ein kleineres Foto.", e)
+            )
+        } catch (err: Exception) {
             return@withContext Result.failure(
                 IllegalArgumentException(err.message ?: "Das Tierpass-Foto konnte nicht geladen werden.")
             )
@@ -40,6 +47,8 @@ class TierpassScanCoordinator(
 
         val ocrResult = try {
             ocrEngine.recognizeText(ocrBitmap)
+        } catch (ce: CancellationException) {
+            throw ce
         } finally {
             ocrBitmap.recycle()
         }
@@ -53,7 +62,7 @@ class TierpassScanCoordinator(
                 val hint = ocrResult.exceptionOrNull()?.message?.let { "$it " }.orEmpty()
                 Result.success(
                     localParsed.copy(
-                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Du kannst die Felder unten direkt ergänzen oder in den Einstellungen zusätzlich einen Vision-Dienst aktivieren."
+                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Fotografiere möglichst gerade bei gutem Licht ohne Spiegelung – oder ergänze die Felder direkt unten."
                     )
                 )
             } else {
@@ -85,7 +94,7 @@ class TierpassScanCoordinator(
                     localParsed.copy(
                         source = TierpassScanSource.LOCAL_OCR_FALLBACK,
                         providerLabel = remoteConfig.provider.labelDe,
-                        warningMessage = "${err.message ?: "Vision-Dienst nicht erreichbar."} Es wurde stattdessen die Offline-OCR verwendet."
+                        warningMessage = "${err.message ?: "Bilddienst nicht erreichbar."} Es wurde stattdessen die Offline-Texterkennung verwendet."
                     )
                 )
             }

@@ -70,7 +70,7 @@ internal fun computeDueCountdown(
     val diffMillis = startOfDueDay - startOfToday
     val days = Math.round(diffMillis.toDouble() / TimeUnit.DAYS.toMillis(1).toDouble()).toInt()
     val label = when {
-        days < -1 -> "Überfällig (${-days} T.)"
+        days < -1 -> "Überfällig (${-days} Tage)"
         days == -1 -> "Seit gestern überfällig"
         days == 0 -> "Heute fällig"
         days == 1 -> "Morgen fällig"
@@ -171,7 +171,7 @@ internal fun UpcomingRemindersCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 PawEyebrow(text = "TERMINKALENDER")
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -179,7 +179,14 @@ internal fun UpcomingRemindersCard(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.reminders_auto_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Default.NotificationsActive,
                 contentDescription = null,
