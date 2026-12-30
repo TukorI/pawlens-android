@@ -168,10 +168,11 @@ object HealthReminderScheduler {
                 val due = entry.nextDueDate
                 due != null && due > nowMillis
             }
+        val localizedContext = AppLanguageStore.wrapContext(context)
         pendingEntries.forEach { entry ->
             val due = entry.nextDueDate ?: return@forEach
             val petName = petNamesById[entry.petId].orEmpty().ifBlank {
-                context.getString(R.string.reminder_default_pet)
+                localizedContext.getString(R.string.reminder_default_pet)
             }
             scheduleReminder(
                 context = context,

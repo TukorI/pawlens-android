@@ -85,6 +85,11 @@ class MainActivity : ComponentActivity() {
         val profileViewModel = provider[PetProfileViewModel::class.java]
         val encyclopediaViewModel = provider[EncyclopediaViewModel::class.java]
 
+        scannerViewModel.refreshLanguage()
+        foodViewModel.refreshLanguage()
+        profileViewModel.refreshLanguage()
+        encyclopediaViewModel.refreshLanguage()
+
         setContent {
             val themeMode by profileViewModel.themeMode.collectAsStateWithLifecycle()
             val darkTheme = when (themeMode) {

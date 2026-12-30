@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -76,6 +75,7 @@ import com.example.data.privacy.AppLanguageMode
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.AppThemeMode
 import com.example.data.privacy.PrivacyPreferences
+import com.example.data.privacy.findActivity
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
@@ -326,7 +326,7 @@ fun SettingsPrivacyScreen(
                                     if (selectedLanguage != option) {
                                         selectedLanguage = option
                                         languageStore.languageMode = option
-                                        (context as? Activity)?.recreate()
+                                        context.findActivity()?.recreate()
                                     }
                                 },
                                 label = { Text(stringResource(labelRes), maxLines = 1) },

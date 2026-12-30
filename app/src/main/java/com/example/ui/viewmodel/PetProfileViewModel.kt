@@ -68,6 +68,18 @@ class PetProfileViewModel(
     @SuppressLint("StaticFieldLeak")
     private val appContext: Context = context.applicationContext
     private fun isGerman(): Boolean = AppLanguageStore.isGerman(appContext)
+    private var lastIsGerman: Boolean = isGerman()
+
+    fun refreshLanguage() {
+        val currentIsGerman = isGerman()
+        if (currentIsGerman != lastIsGerman) {
+            lastIsGerman = currentIsGerman
+            _operationMessage.value = null
+            _backupMessage.value = null
+            _nearbyError.value = null
+            _walkWeatherError.value = null
+        }
+    }
     private val vetStore = VetContactStore(appContext)
     private val petPhotoStore = PetPhotoStore(appContext)
     private val themeStore = ThemePreferenceStore(appContext)

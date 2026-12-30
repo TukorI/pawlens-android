@@ -1,6 +1,8 @@
 package com.example.data.privacy
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.Configuration
 import java.util.Locale
 
@@ -15,22 +17,28 @@ enum class AppLanguageMode(val storageKey: String, val languageTag: String?) {
     }
 }
 
+tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 class AppLanguageStore(private val context: Context) {
 
     private val prefs by lazy {
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        (context.applicationContext ?: context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     var languageMode: AppLanguageMode
         get() = AppLanguageMode.fromKey(prefs.getString(KEY_LANGUAGE_MODE, AppLanguageMode.SYSTEM.storageKey))
         set(value) {
             prefs.edit().putString(KEY_LANGUAGE_MODE, value.storageKey).apply()
-            applyProcessLocale(value)
+            applyProcessLocale(value, context)
         }
 
     fun clear() {
         prefs.edit().clear().apply()
-        applyProcessLocale(AppLanguageMode.SYSTEM)
+        applyProcessLocale(AppLanguageMode.SYSTEM, context)
     }
 
     companion object {
@@ -40,14 +48,33 @@ class AppLanguageStore(private val context: Context) {
         @Volatile
         private var initialSystemLocale: Locale? = null
 
-        private fun captureSystemLocale(): Locale {
-            return initialSystemLocale ?: Locale.getDefault().also { initialSystemLocale = it }
+        private fun captureSystemLocale(context: Context? = null): Locale {
+            val existing = initialSystemLocale
+            if (existing != null) return existing
+            val detected = context?.resources?.configuration?.locales?.get(0) ?: Locale.getDefault()
+            initialSystemLocale = detected
+            return detected
         }
 
-        fun applyProcessLocale(mode: AppLanguageMode) {
-            val systemLocale = captureSystemLocale()
+        /**
+         * Resolves any device locale to the app's supported locales:
+         * - English ("en*") stays English
+         * - German ("de*") stays German
+         * - Any other unsupported language falls back to German (Locale.GERMANY)
+         */
+        fun resolveSupportedLocale(locale: Locale?): Locale {
+            val lang = locale?.language?.lowercase(Locale.ROOT).orEmpty()
+            return when (lang) {
+                "en" -> locale ?: Locale.US
+                "de" -> locale ?: Locale.GERMANY
+                else -> Locale.GERMANY
+            }
+        }
+
+        fun applyProcessLocale(mode: AppLanguageMode, context: Context? = null) {
+            val systemLocale = captureSystemLocale(context)
             val target = when (mode) {
-                AppLanguageMode.SYSTEM -> systemLocale
+                AppLanguageMode.SYSTEM -> resolveSupportedLocale(systemLocale)
                 AppLanguageMode.GERMAN -> Locale.GERMANY
                 AppLanguageMode.ENGLISH -> Locale.US
             }
@@ -62,11 +89,11 @@ class AppLanguageStore(private val context: Context) {
                     AppLanguageMode.ENGLISH -> return Locale.US
                     AppLanguageMode.SYSTEM -> {
                         val configLocale = context.resources.configuration.locales.get(0)
-                        if (configLocale != null) return configLocale
+                        return resolveSupportedLocale(configLocale)
                     }
                 }
             }
-            return Locale.getDefault()
+            return resolveSupportedLocale(Locale.getDefault())
         }
 
         fun isGerman(context: Context? = null): Boolean {
@@ -74,21 +101,25 @@ class AppLanguageStore(private val context: Context) {
         }
 
         fun wrapContext(base: Context): Context {
-            captureSystemLocale()
-            val prefs = base.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val configLocale = base.resources.configuration.locales.get(0)
+            captureSystemLocale(base)
+            val prefs = (base.applicationContext ?: base).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val mode = AppLanguageMode.fromKey(prefs.getString(KEY_LANGUAGE_MODE, AppLanguageMode.SYSTEM.storageKey))
-            if (mode == AppLanguageMode.SYSTEM) {
-                return base
-            }
-            val locale = when (mode) {
+            val targetLocale = when (mode) {
                 AppLanguageMode.GERMAN -> Locale.GERMANY
                 AppLanguageMode.ENGLISH -> Locale.US
-                AppLanguageMode.SYSTEM -> return base
+                AppLanguageMode.SYSTEM -> resolveSupportedLocale(configLocale)
             }
-            Locale.setDefault(locale)
+            Locale.setDefault(targetLocale)
+            if (mode == AppLanguageMode.SYSTEM &&
+                configLocale != null &&
+                configLocale.language.equals(targetLocale.language, ignoreCase = true)
+            ) {
+                return base
+            }
             val config = Configuration(base.resources.configuration)
-            config.setLocale(locale)
-            config.setLayoutDirection(locale)
+            config.setLocale(targetLocale)
+            config.setLayoutDirection(targetLocale)
             return base.createConfigurationContext(config)
         }
     }

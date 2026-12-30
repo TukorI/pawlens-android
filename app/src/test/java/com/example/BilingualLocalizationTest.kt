@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.backup.DataBackupManager
 import com.example.data.food.ToxicFoodDatabase
 import com.example.data.local.HealthEntryEntity
 import com.example.data.network.OpenStreetMapService
@@ -21,16 +22,19 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Calendar
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class BilingualLocalizationTest {
 
     @Test
-    fun appLanguageStore_switchesBetweenEnglishAndGermanResources() {
+    fun appLanguageStore_defaultsToSystemAndSwitchesBetweenEnglishAndGermanResources() {
         val baseContext = ApplicationProvider.getApplicationContext<Context>()
         val store = AppLanguageStore(baseContext)
         try {
+            assertEquals(AppLanguageMode.SYSTEM, store.languageMode)
+
             store.languageMode = AppLanguageMode.ENGLISH
             assertFalse(AppLanguageStore.isGerman(baseContext))
             val enCtx = AppLanguageStore.wrapContext(baseContext)
@@ -50,6 +54,78 @@ class BilingualLocalizationTest {
         } finally {
             store.clear()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR")
+    fun unsupportedSystemLanguage_fallsBackToGermanByDefaultAndStillAllowsSwitchingToEnglish() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppLanguageStore(baseContext)
+        try {
+            store.clear()
+            assertEquals(AppLanguageMode.SYSTEM, store.languageMode)
+            assertTrue(AppLanguageStore.isGerman(baseContext))
+            assertEquals("de", AppLanguageStore.resolveLocale(baseContext).language)
+
+            val wrappedSystem = AppLanguageStore.wrapContext(baseContext)
+            assertEquals("Optionen", wrappedSystem.getString(R.string.nav_settings))
+            assertEquals("Sprache", wrappedSystem.getString(R.string.settings_language_title))
+
+            // User can still override to English in Settings
+            store.languageMode = AppLanguageMode.ENGLISH
+            assertFalse(AppLanguageStore.isGerman(baseContext))
+            val wrappedEn = AppLanguageStore.wrapContext(baseContext)
+            assertEquals("Settings", wrappedEn.getString(R.string.nav_settings))
+            assertEquals("Language", wrappedEn.getString(R.string.settings_language_title))
+
+            // Switching back to System falls back to German again on French device
+            store.languageMode = AppLanguageMode.SYSTEM
+            assertTrue(AppLanguageStore.isGerman(baseContext))
+            assertEquals("Optionen", AppLanguageStore.wrapContext(baseContext).getString(R.string.nav_settings))
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun englishSystemLanguage_usesEnglishInSystemMode() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppLanguageStore(baseContext)
+        try {
+            store.clear()
+            assertEquals(AppLanguageMode.SYSTEM, store.languageMode)
+            assertFalse(AppLanguageStore.isGerman(baseContext))
+            val wrapped = AppLanguageStore.wrapContext(baseContext)
+            assertEquals("Settings", wrapped.getString(R.string.nav_settings))
+            assertEquals("Language", wrapped.getString(R.string.settings_language_title))
+        } finally {
+            store.clear()
+        }
+    }
+
+    @Test
+    fun resolveSupportedLocale_handlesGermanEnglishAndUnsupportedLocales() {
+        assertEquals("en", AppLanguageStore.resolveSupportedLocale(Locale.UK).language)
+        assertEquals("en", AppLanguageStore.resolveSupportedLocale(Locale.US).language)
+        assertEquals("de", AppLanguageStore.resolveSupportedLocale(Locale.GERMANY).language)
+        assertEquals("de", AppLanguageStore.resolveSupportedLocale(Locale.forLanguageTag("de-AT")).language)
+        // Unsupported languages fall back to German
+        assertEquals("de", AppLanguageStore.resolveSupportedLocale(Locale.FRANCE).language)
+        assertEquals("de", AppLanguageStore.resolveSupportedLocale(Locale.JAPAN).language)
+        assertEquals("de", AppLanguageStore.resolveSupportedLocale(Locale.forLanguageTag("es-ES")).language)
+        assertEquals("de", AppLanguageStore.resolveSupportedLocale(null).language)
+    }
+
+    @Test
+    fun backupErrors_localizeInGermanAndEnglish() {
+        val deErr = runCatching { DataBackupManager.parseBackupJson("{\"app\":\"Other\"}", isGerman = true) }
+            .exceptionOrNull()?.message.orEmpty()
+        assertTrue(deErr.contains("PawLens-Backup-Datei"))
+
+        val enErr = runCatching { DataBackupManager.parseBackupJson("{\"app\":\"Other\"}", isGerman = false) }
+            .exceptionOrNull()?.message.orEmpty()
+        assertTrue(enErr.contains("valid PawLens backup file"))
     }
 
     @Test

@@ -66,7 +66,10 @@ class DataBackupManager(
             appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
                 out.write(bytes)
                 out.flush()
-            } ?: error("Die Ausgabedatei konnte nicht geöffnet werden.")
+            } ?: error(
+                if (AppLanguageStore.isGerman(appContext)) "Die Ausgabedatei konnte nicht geöffnet werden."
+                else "Could not open the output file."
+            )
 
             Result.success(BackupSummary(profiles.size, entries.size, scans.size, customFoods.size))
         } catch (ce: CancellationException) {
@@ -103,7 +106,10 @@ class DataBackupManager(
                     petPhotoStore = if (includePhotos) photoStore else null,
                     heroBannerStore = if (includePhotos) heroStore else null
                 )
-            } ?: error("Die Ausgabedatei konnte nicht geöffnet werden.")
+            } ?: error(
+                if (AppLanguageStore.isGerman(appContext)) "Die Ausgabedatei konnte nicht geöffnet werden."
+                else "Could not open the output file."
+            )
 
             Result.success(
                 BackupSummary(
@@ -122,18 +128,29 @@ class DataBackupManager(
     }
 
     suspend fun importBackupAuto(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        val german = AppLanguageStore.isGerman(appContext)
         try {
             val bytes = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                readBoundedBytes(input, MAX_ZIP_BACKUP_BYTES, "Die Backup-Datei ist größer als 30 MB.")
-            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+                readBoundedBytes(
+                    input,
+                    MAX_ZIP_BACKUP_BYTES,
+                    if (german) "Die Backup-Datei ist größer als 30 MB." else "The backup file is larger than 30 MB."
+                )
+            } ?: throw IllegalArgumentException(
+                if (german) "Die ausgewählte Backup-Datei konnte nicht gelesen werden."
+                else "Could not read the selected backup file."
+            )
 
             if (isZipMagic(bytes)) {
                 importZipBytes(bytes)
             } else {
                 if (bytes.size > MAX_BACKUP_BYTES) {
-                    throw IllegalArgumentException("Die JSON-Backup-Datei ist größer als 5 MB.")
+                    throw IllegalArgumentException(
+                        if (german) "Die JSON-Backup-Datei ist größer als 5 MB."
+                        else "The JSON backup file is larger than 5 MB."
+                    )
                 }
-                val parsed = parseBackupJson(String(bytes, Charsets.UTF_8))
+                val parsed = parseBackupJson(String(bytes, Charsets.UTF_8), isGerman = german)
                 val summary = persistParsedBackup(parsed)
                 Result.success(summary)
             }
@@ -145,10 +162,18 @@ class DataBackupManager(
     }
 
     suspend fun importZipBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        val german = AppLanguageStore.isGerman(appContext)
         try {
             val bytes = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                readBoundedBytes(input, MAX_ZIP_BACKUP_BYTES, "Die ZIP-Backup-Datei ist größer als 30 MB.")
-            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+                readBoundedBytes(
+                    input,
+                    MAX_ZIP_BACKUP_BYTES,
+                    if (german) "Die ZIP-Backup-Datei ist größer als 30 MB." else "The ZIP backup file is larger than 30 MB."
+                )
+            } ?: throw IllegalArgumentException(
+                if (german) "Die ausgewählte Backup-Datei konnte nicht gelesen werden."
+                else "Could not read the selected backup file."
+            )
             importZipBytes(bytes)
         } catch (ce: CancellationException) {
             throw ce
@@ -158,9 +183,10 @@ class DataBackupManager(
     }
 
     internal suspend fun importZipBytes(zipBytes: ByteArray): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        val german = AppLanguageStore.isGerman(appContext)
         try {
-            val contents = readZipArchive(ByteArrayInputStream(zipBytes))
-            val parsed = parseBackupJson(contents.jsonText)
+            val contents = readZipArchive(ByteArrayInputStream(zipBytes), isGerman = german)
+            val parsed = parseBackupJson(contents.jsonText, isGerman = german)
             val petPhotoStore = PetPhotoStore(appContext)
             val heroBannerStore = HeroBannerStore(appContext)
             val (summary, oldToNewPetId) = persistParsedBackupWithMap(parsed)
@@ -187,13 +213,21 @@ class DataBackupManager(
     }
 
     suspend fun importJsonBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        val german = AppLanguageStore.isGerman(appContext)
         try {
             val rawJson = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                val bytes = readBoundedBytes(input, MAX_BACKUP_BYTES, "Die Backup-Datei ist größer als 5 MB.")
+                val bytes = readBoundedBytes(
+                    input,
+                    MAX_BACKUP_BYTES,
+                    if (german) "Die Backup-Datei ist größer als 5 MB." else "The backup file is larger than 5 MB."
+                )
                 String(bytes, Charsets.UTF_8)
-            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+            } ?: throw IllegalArgumentException(
+                if (german) "Die ausgewählte Backup-Datei konnte nicht gelesen werden."
+                else "Could not read the selected backup file."
+            )
 
-            val parsed = parseBackupJson(rawJson)
+            val parsed = parseBackupJson(rawJson, isGerman = german)
             Result.success(persistParsedBackup(parsed))
         } catch (ce: CancellationException) {
             throw ce
@@ -517,7 +551,10 @@ class DataBackupManager(
                         }
                     }
                     if (!written) {
-                        error("Die PDF-Datei konnte nicht geschrieben werden.")
+                        error(
+                            if (AppLanguageStore.isGerman(appContext)) "Die PDF-Datei konnte nicht geschrieben werden."
+                            else "Could not write the PDF file."
+                        )
                     }
                 } finally {
                     tempFile.delete()
@@ -624,7 +661,10 @@ class DataBackupManager(
             return photoCount
         }
 
-        internal fun readZipArchive(inputStream: InputStream): ZipBackupContents {
+        internal fun readZipArchive(
+            inputStream: InputStream,
+            isGerman: Boolean = AppLanguageStore.isGerman()
+        ): ZipBackupContents {
             var jsonText: String? = null
             val petPhotos = mutableMapOf<Long, ByteArray>()
             var heroBytes: ByteArray? = null
@@ -636,27 +676,47 @@ class DataBackupManager(
                     val entry = zis.nextEntry ?: break
                     entryCount++
                     if (entryCount > MAX_ZIP_ENTRIES) {
-                        throw IllegalArgumentException("Das ZIP-Archiv enthält zu viele Einträge.")
+                        throw IllegalArgumentException(
+                            if (isGerman) "Das ZIP-Archiv enthält zu viele Einträge."
+                            else "The ZIP archive contains too many entries."
+                        )
                     }
                     val entryName = entry.name.replace('\\', '/')
                     if (entryName.startsWith("/") || entryName.contains("..")) {
-                        throw IllegalArgumentException("Unsicherer Pfad im ZIP-Archiv abgelehnt.")
+                        throw IllegalArgumentException(
+                            if (isGerman) "Unsicherer Pfad im ZIP-Archiv abgelehnt."
+                            else "Unsafe path rejected in ZIP archive."
+                        )
                     }
                     if (!entry.isDirectory) {
                         when {
                             entryName == ZIP_JSON_ENTRY -> {
-                                val bytes = readBoundedBytes(zis, MAX_BACKUP_BYTES, "Die backup.json im Archiv ist größer als 5 MB.")
+                                val bytes = readBoundedBytes(
+                                    zis,
+                                    MAX_BACKUP_BYTES,
+                                    if (isGerman) "Die backup.json im Archiv ist größer als 5 MB." else "backup.json in the archive is larger than 5 MB."
+                                )
                                 totalUncompressed += bytes.size
                                 if (totalUncompressed > MAX_ZIP_BACKUP_BYTES) {
-                                    throw IllegalArgumentException("Das entpackte Backup überschreitet 30 MB.")
+                                    throw IllegalArgumentException(
+                                        if (isGerman) "Das entpackte Backup überschreitet 30 MB."
+                                        else "The extracted backup exceeds 30 MB."
+                                    )
                                 }
                                 jsonText = String(bytes, Charsets.UTF_8)
                             }
                             entryName == ZIP_HERO_PHOTO_ENTRY -> {
-                                val bytes = readBoundedBytes(zis, MAX_SINGLE_PHOTO_BYTES, "Ein Bild im Archiv ist größer als 6 MB.")
+                                val bytes = readBoundedBytes(
+                                    zis,
+                                    MAX_SINGLE_PHOTO_BYTES,
+                                    if (isGerman) "Ein Bild im Archiv ist größer als 6 MB." else "An image in the archive is larger than 6 MB."
+                                )
                                 totalUncompressed += bytes.size
                                 if (totalUncompressed > MAX_ZIP_BACKUP_BYTES) {
-                                    throw IllegalArgumentException("Das entpackte Backup überschreitet 30 MB.")
+                                    throw IllegalArgumentException(
+                                        if (isGerman) "Das entpackte Backup überschreitet 30 MB."
+                                        else "The extracted backup exceeds 30 MB."
+                                    )
                                 }
                                 heroBytes = bytes
                             }
@@ -664,10 +724,17 @@ class DataBackupManager(
                                 val match = ZIP_PET_PHOTO_REGEX.matchEntire(entryName)
                                 val oldPetId = match?.groupValues?.getOrNull(1)?.toLongOrNull()
                                 if (oldPetId != null && oldPetId > 0L) {
-                                    val bytes = readBoundedBytes(zis, MAX_SINGLE_PHOTO_BYTES, "Ein Tierfoto im Archiv ist größer als 6 MB.")
+                                    val bytes = readBoundedBytes(
+                                        zis,
+                                        MAX_SINGLE_PHOTO_BYTES,
+                                        if (isGerman) "Ein Tierfoto im Archiv ist größer als 6 MB." else "A pet photo in the archive is larger than 6 MB."
+                                    )
                                     totalUncompressed += bytes.size
                                     if (totalUncompressed > MAX_ZIP_BACKUP_BYTES) {
-                                        throw IllegalArgumentException("Das entpackte Backup überschreitet 30 MB.")
+                                        throw IllegalArgumentException(
+                                            if (isGerman) "Das entpackte Backup überschreitet 30 MB."
+                                            else "The extracted backup exceeds 30 MB."
+                                        )
                                     }
                                     petPhotos[oldPetId] = bytes
                                 }
@@ -679,7 +746,10 @@ class DataBackupManager(
             }
 
             val finalJson = jsonText
-                ?: throw IllegalArgumentException("Im ZIP-Archiv wurde keine gültige backup.json gefunden.")
+                ?: throw IllegalArgumentException(
+                    if (isGerman) "Im ZIP-Archiv wurde keine gültige backup.json gefunden."
+                    else "No valid backup.json was found in the ZIP archive."
+                )
             return ZipBackupContents(finalJson, petPhotos, heroBytes)
         }
 
@@ -755,20 +825,32 @@ class DataBackupManager(
             }
         }
 
-        internal fun parseBackupJson(rawJson: String): ParsedBackup {
+        internal fun parseBackupJson(
+            rawJson: String,
+            isGerman: Boolean = AppLanguageStore.isGerman()
+        ): ParsedBackup {
             val root = JSONObject(rawJson)
             val appName = root.optString("app")
             if (appName != "PawLens") {
-                throw IllegalArgumentException("Dies ist keine gültige PawLens-Backup-Datei.")
+                throw IllegalArgumentException(
+                    if (isGerman) "Dies ist keine gültige PawLens-Backup-Datei."
+                    else "This is not a valid PawLens backup file."
+                )
             }
             val version = root.optInt("schemaVersion", -1)
             if (version != BACKUP_FORMAT_VERSION) {
-                throw IllegalArgumentException("Nicht unterstützte Backup-Version ($version).")
+                throw IllegalArgumentException(
+                    if (isGerman) "Nicht unterstützte Backup-Version ($version)."
+                    else "Unsupported backup version ($version)."
+                )
             }
 
             val profilesArr = root.optJSONArray("profiles") ?: JSONArray()
             if (profilesArr.length() > MAX_PROFILES) {
-                throw IllegalArgumentException("Zu viele Profile in der Backup-Datei.")
+                throw IllegalArgumentException(
+                    if (isGerman) "Zu viele Profile in der Backup-Datei."
+                    else "Too many profiles in the backup file."
+                )
             }
             val profiles = buildList {
                 for (i in 0 until profilesArr.length()) {
@@ -798,7 +880,10 @@ class DataBackupManager(
             val validCategories = setOf("IMPFUNG", "WURMKUR", "GEWICHT", "TIERARZT")
             val entriesArr = root.optJSONArray("healthEntries") ?: JSONArray()
             if (entriesArr.length() > MAX_ENTRIES) {
-                throw IllegalArgumentException("Zu viele Gesundheitseinträge in der Backup-Datei.")
+                throw IllegalArgumentException(
+                    if (isGerman) "Zu viele Gesundheitseinträge in der Backup-Datei."
+                    else "Too many health entries in the backup file."
+                )
             }
             val entries = buildList {
                 for (i in 0 until entriesArr.length()) {
@@ -807,7 +892,7 @@ class DataBackupManager(
                     if (petId <= 0L) continue
                     val category = obj.optString("category", "TIERARZT").uppercase()
                     val safeCategory = if (category in validCategories) category else "TIERARZT"
-                    val title = obj.optString("title").trim().take(120).ifEmpty { "Eintrag" }
+                    val title = obj.optString("title").trim().take(120).ifEmpty { if (isGerman) "Eintrag" else "Entry" }
                     val weightVal = if (obj.has("weightValue") && !obj.isNull("weightValue")) {
                         obj.optDouble("weightValue").takeIf { it.isFinite() && it in 0.1..150.0 }
                     } else null
@@ -830,7 +915,10 @@ class DataBackupManager(
 
             val scansArr = root.optJSONArray("scans") ?: JSONArray()
             if (scansArr.length() > MAX_SCANS) {
-                throw IllegalArgumentException("Zu viele Verhaltensscans in der Backup-Datei.")
+                throw IllegalArgumentException(
+                    if (isGerman) "Zu viele Verhaltensscans in der Backup-Datei."
+                    else "Too many behavior scans in the backup file."
+                )
             }
             val scans = buildList {
                 for (i in 0 until scansArr.length()) {
@@ -841,7 +929,7 @@ class DataBackupManager(
                     add(
                         BehaviorScanEntity(
                             petId = petId,
-                            petName = obj.optString("petName", "Haustier").trim().take(80),
+                            petName = obj.optString("petName", if (isGerman) "Haustier" else "Pet").trim().take(80),
                             timestamp = obj.optLong("timestamp", System.currentTimeMillis()).coerceAtLeast(1L),
                             species = if (obj.optString("species") == "CAT") "CAT" else "DOG",
                             emotionTitle = obj.optString("emotionTitle").trim().take(120),
@@ -858,7 +946,10 @@ class DataBackupManager(
             val validFoodSpecies = setOf("DOG", "CAT", "BOTH")
             val foodsArr = root.optJSONArray("customFoods") ?: JSONArray()
             if (foodsArr.length() > MAX_CUSTOM_FOODS) {
-                throw IllegalArgumentException("Zu viele eigene Futtermittel in der Backup-Datei.")
+                throw IllegalArgumentException(
+                    if (isGerman) "Zu viele eigene Futtermittel in der Backup-Datei."
+                    else "Too many custom foods in the backup file."
+                )
             }
             val customFoods = buildList {
                 for (i in 0 until foodsArr.length()) {

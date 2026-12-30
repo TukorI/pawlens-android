@@ -71,6 +71,14 @@ class ScannerViewModel(
     private val _selectedPetName = MutableStateFlow(defaultPetName())
     val selectedPetName: StateFlow<String> = _selectedPetName.asStateFlow()
 
+    fun refreshLanguage() {
+        if (_activePet.value == null &&
+            (_selectedPetName.value == "Mein Haustier" || _selectedPetName.value == "My Pet")
+        ) {
+            _selectedPetName.value = defaultPetName()
+        }
+    }
+
     private val _activePet = MutableStateFlow<PetProfileEntity?>(null)
     val activePet: StateFlow<PetProfileEntity?> = _activePet.asStateFlow()
 

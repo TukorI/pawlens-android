@@ -47,7 +47,27 @@ class FoodNutritionViewModel(
     private val privacyPreferences: PrivacyPreferences? = appContext?.let { PrivacyPreferences(it) }
 
     private fun isGerman(): Boolean = appContext?.let { AppLanguageStore.isGerman(it) }
-        ?: java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        ?: AppLanguageStore.isGerman(null)
+
+    private var lastIsGerman: Boolean = isGerman()
+
+    fun refreshLanguage() {
+        val currentIsGerman = isGerman()
+        if (currentIsGerman != lastIsGerman) {
+            lastIsGerman = currentIsGerman
+            _opffStatusMessage.value = null
+            _selectedFood.value?.let { selected ->
+                val updatedSource = when (selected.sourceLabel) {
+                    "Mein Futter", "My food" -> if (currentIsGerman) "Mein Futter" else "My food"
+                    "Markenkatalog", "Brand catalog" -> if (currentIsGerman) "Markenkatalog" else "Brand catalog"
+                    else -> selected.sourceLabel
+                }
+                if (updatedSource != selected.sourceLabel) {
+                    _selectedFood.value = selected.copy(sourceLabel = updatedSource)
+                }
+            }
+        }
+    }
 
     private val _isLiveSearchEnabled = MutableStateFlow(privacyPreferences?.liveSearchEnabled ?: false)
     val isLiveSearchEnabled: StateFlow<Boolean> = _isLiveSearchEnabled.asStateFlow()

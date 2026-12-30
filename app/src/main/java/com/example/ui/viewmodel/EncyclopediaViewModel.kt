@@ -84,6 +84,13 @@ class EncyclopediaViewModel(
         )
     )
 
+    fun refreshLanguage() {
+        val current = _qaMessages.value
+        if (current.size == 1 && current.first().sender == "AI") {
+            _qaMessages.value = initialGreetingMessages()
+        }
+    }
+
     fun refreshPrivacySettings() {
         val enabled = privacyPreferences.liveSearchEnabled
         _isLiveSearchEnabled.value = enabled
