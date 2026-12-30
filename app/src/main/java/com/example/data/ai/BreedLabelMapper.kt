@@ -147,9 +147,9 @@ object BreedLabelMapper {
         return looksLikeDog(rawLabel) || looksLikeCat(rawLabel)
     }
 
-    fun displayNameForLabel(rawLabel: String): String {
+    fun displayNameForLabel(rawLabel: String, isGerman: Boolean = true): String {
         val matched = matchBreed(rawLabel)
-        if (matched != null) return matched.nameGerman
+        if (matched != null) return BreedDatabase.localize(matched, isGerman).nameGerman
         val normalized = normalizeRawLabel(rawLabel)
         return normalized.split(' ').joinToString(" ") { part ->
             part.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }

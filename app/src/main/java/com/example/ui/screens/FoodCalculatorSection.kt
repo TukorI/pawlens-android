@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.food.BrandFoodItem
 import com.example.data.food.PetFoodCatalog
+import com.example.data.food.PetFoodCatalogEnglishData
 import com.example.data.local.CustomFoodEntity
 import com.example.data.network.OpenPetFoodProduct
 import com.example.data.privacy.AppLanguageStore
@@ -97,10 +98,13 @@ internal fun FoodCalculatorSection(
     var showBarcodeScanner by remember { mutableStateOf(false) }
     var lastScannedOfflineCode by remember { mutableStateOf<String?>(null) }
 
+    val effectiveFactor = remember(calcSpecies, calcActivityFactor, lifeStageFactor) {
+        viewModel.getEffectiveMerFactor()
+    }
     val result = remember(calcSpecies, calcWeightKg, calcActivityFactor, lifeStageFactor) {
         viewModel.getNutritionCalculation()
     }
-    val filteredBrands = remember(calcSpecies, brandSearchQuery, brandTypeFilter) {
+    val filteredBrands = remember(calcSpecies, brandSearchQuery, brandTypeFilter, isGerman) {
         viewModel.getFilteredBrandFoods()
     }
 
@@ -182,7 +186,7 @@ internal fun FoodCalculatorSection(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                val maxWeight = if (calcSpecies == PetSpecies.DOG) 80f else 15f
+                val maxWeight = if (calcSpecies == PetSpecies.DOG) 100f else 15f
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -201,12 +205,12 @@ internal fun FoodCalculatorSection(
                 }
 
                 Slider(
-                    value = calcWeightKg.toFloat().coerceIn(1f, maxWeight),
+                    value = calcWeightKg.toFloat().coerceIn(0.5f, maxWeight),
                     onValueChange = { raw ->
                         val snapped = kotlin.math.round(raw * 2.0) / 2.0
-                        viewModel.setCalcWeight(snapped.coerceIn(1.0, maxWeight.toDouble()))
+                        viewModel.setCalcWeight(snapped.coerceIn(0.5, maxWeight.toDouble()))
                     },
-                    valueRange = 1f..maxWeight,
+                    valueRange = 0.5f..maxWeight,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -223,9 +227,9 @@ internal fun FoodCalculatorSection(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val stages = if (isGerman) {
-                        listOf("Wachstum" to 1.2, "Erwachsen" to 1.0, "Senior" to 0.9)
+                        listOf("Wachstum" to 2.0, "Erwachsen" to 1.0, "Senior" to 0.9)
                     } else {
-                        listOf("Growth" to 1.2, "Adult" to 1.0, "Senior" to 0.9)
+                        listOf("Growth" to 2.0, "Adult" to 1.0, "Senior" to 0.9)
                     }
                     stages.forEach { (label, factor) ->
                         FilterChip(
@@ -238,23 +242,46 @@ internal fun FoodCalculatorSection(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val isGrowthStage = lifeStageFactor >= 1.8
                 Text(
                     text = stringResource(R.string.food_calc_activity),
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isGrowthStage) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(6.dp))
+
+                if (isGrowthStage) {
+                    Text(
+                        text = if (isGerman) {
+                            if (calcSpecies == PetSpecies.CAT) {
+                                "Wachstum nutzt den festen FEDIAF-Aufzuchtfaktor (2,5× RER) unabhängig von der Erwachsenen-Aktivität."
+                            } else {
+                                "Wachstum nutzt den festen FEDIAF-Aufzuchtfaktor (2,0× RER) unabhängig von der Erwachsenen-Aktivität."
+                            }
+                        } else {
+                            if (calcSpecies == PetSpecies.CAT) {
+                                "Growth uses the fixed FEDIAF kitten factor (2.5× RER) instead of adult activity."
+                            } else {
+                                "Growth uses the fixed FEDIAF puppy factor (2.0× RER) instead of adult activity."
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
 
                 val activities = if (calcSpecies == PetSpecies.DOG) {
                     if (isGerman) {
                         listOf(
-                            "Kastriert / Senior (Faktor 1,2)" to 1.2,
+                            "Kastriert / ruhig (Faktor 1,2)" to 1.2,
                             "Normal aktiv (Faktor 1,6)" to 1.6,
                             "Sport- / Arbeitshund (Faktor 2,0)" to 2.0
                         )
                     } else {
                         listOf(
-                            "Neutered / Senior (factor 1.2)" to 1.2,
+                            "Neutered / calm (factor 1.2)" to 1.2,
                             "Normal activity (factor 1.6)" to 1.6,
                             "Active / Working dog (factor 2.0)" to 2.0
                         )
@@ -262,21 +289,21 @@ internal fun FoodCalculatorSection(
                 } else {
                     if (isGerman) {
                         listOf(
+                            "Ruhige Wohnungskatze (1,1)" to 1.1,
                             "Wohnungskatze kastriert (1,2)" to 1.2,
-                            "Freigänger aktiv (1,4)" to 1.4,
-                            "Seniorkatze ruhig (1,1)" to 1.1
+                            "Freigänger aktiv (1,4)" to 1.4
                         )
                     } else {
                         listOf(
+                            "Calm indoor cat (1.1)" to 1.1,
                             "Indoor cat neutered (1.2)" to 1.2,
-                            "Active outdoor cat (1.4)" to 1.4,
-                            "Calm senior cat (1.1)" to 1.1
+                            "Active outdoor cat (1.4)" to 1.4
                         )
                     }
                 }
 
                 activities.forEach { (label, factor) ->
-                    val isSelected = kotlin.math.abs(calcActivityFactor - factor) < 0.05
+                    val isSelected = !isGrowthStage && kotlin.math.abs(calcActivityFactor - factor) < 0.05
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
@@ -284,14 +311,18 @@ internal fun FoodCalculatorSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
-                            .clickable { viewModel.setCalcActivity(factor) }
+                            .clickable(enabled = !isGrowthStage) { viewModel.setCalcActivity(factor) }
                             .padding(vertical = 2.dp)
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            color = when {
+                                isGrowthStage -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )
                     }
@@ -339,8 +370,13 @@ internal fun FoodCalculatorSection(
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.primary
                 )
+                val formattedFactor = String.format(locale, "%.2f", effectiveFactor)
                 Text(
-                    text = if (isGerman) "Ruhebedarf (RER): ${result.rerKcal} kcal" else "Resting energy (RER): ${result.rerKcal} kcal",
+                    text = if (isGerman) {
+                        "Ruhebedarf (RER): ${result.rerKcal} kcal • Faktor $formattedFactor×"
+                    } else {
+                        "Resting energy (RER): ${result.rerKcal} kcal • Factor $formattedFactor×"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -431,7 +467,7 @@ internal fun FoodCalculatorSection(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "${if (isGerman) "Basis" else "Basis"}: ${String.format(locale, "%.0f", food.kcalPer100g)} kcal / 100 g (${food.sourceLabel})",
+                                text = "${if (isGerman) "Basis" else "Based on"}: ${String.format(locale, "%.0f", food.kcalPer100g)} kcal / 100 g (${food.sourceLabel})",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -734,7 +770,7 @@ internal fun FoodCalculatorSection(
                                     dailyKcal = result.totalDailyKcal,
                                     onAdopt = {
                                         dialogDraft = CustomFoodDraft(
-                                            name = product.displayTitle,
+                                            name = product.localizedDisplayTitle(isGerman),
                                             species = calcSpecies.name,
                                             foodType = product.guessedFoodType,
                                             kcalPer100g = product.kcalPer100g,
@@ -844,16 +880,8 @@ internal fun FoodCalculatorSection(
     }
 }
 
-private fun localizedFoodType(foodType: String, isGerman: Boolean): String = if (isGerman) {
-    foodType
-} else {
-    when (foodType) {
-        "Trockenfutter" -> "Dry food"
-        "Nassfutter" -> "Wet food"
-        "Halbfeucht" -> "Semi-moist"
-        else -> foodType
-    }
-}
+private fun localizedFoodType(foodType: String, isGerman: Boolean): String =
+    PetFoodCatalogEnglishData.localizeFoodType(foodType, isGerman)
 
 @Composable
 private fun CustomFoodRow(
@@ -922,7 +950,7 @@ private fun CustomFoodRow(
                 )
                 if (food.notes.isNotBlank()) {
                     Text(
-                        text = food.notes,
+                        text = PetFoodCatalogEnglishData.localizeNotes(food.notes, isGerman),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                         maxLines = 1,
@@ -993,6 +1021,15 @@ private fun BrandFoodRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (item.notes.isNotBlank()) {
+                    Text(
+                        text = PetFoodCatalogEnglishData.localizeNotes(item.notes, isGerman),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
                     text = if (isGerman) "Ration: ~$dailyGrams g / Tag" else "Ration: ~$dailyGrams g / day",
                     style = MaterialTheme.typography.labelMedium,
@@ -1033,7 +1070,7 @@ private fun OpenPetFoodResultRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = product.displayTitle,
+                    text = product.localizedDisplayTitle(isGerman),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,

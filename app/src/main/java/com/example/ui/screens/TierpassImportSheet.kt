@@ -95,7 +95,7 @@ internal fun TierpassScanSheet(
 ) {
     if (scanState is TierpassScanUiState.Idle) return
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -185,8 +185,8 @@ private fun TierpassReviewContent(
     ) -> Unit
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
-    val locale = remember(context) { AppLanguageStore.resolveLocale(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val semanticColors = LocalPawSemanticColors.current
     val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val dateFmt = remember(isGerman, locale) {
@@ -237,7 +237,7 @@ private fun TierpassReviewContent(
     val petSpeciesEnum = if (species == "DOG") PetSpecies.DOG else PetSpecies.CAT
     val mixedBreedLabel = if (isGerman) "Mischling" else "Mixed breed"
     val breedSuggestions = remember(breed, petSpeciesEnum, isGerman) {
-        val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum)
+        val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum, isGerman = isGerman)
             .map { it.nameGerman }
             .distinct()
         val withMix = if (breed.isBlank() || mixedBreedLabel.contains(breed.trim(), ignoreCase = true) || "mischling".contains(breed.trim(), ignoreCase = true)) {
@@ -467,6 +467,7 @@ private fun TierpassReviewContent(
                 }
             }
         } else {
+            val existingPet = selectedExistingPet
             PawHairlineCard {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -474,36 +475,76 @@ private fun TierpassReviewContent(
                 ) {
                     PawEyebrow(
                         text = if (isGerman) {
-                            "ERGÄNZUNG FÜR ${selectedExistingPet?.name.orEmpty()}"
+                            "ERGÄNZUNG FÜR ${existingPet?.name.orEmpty()}"
                         } else {
-                            "ADD TO ${selectedExistingPet?.name.orEmpty()}"
+                            "ADD TO ${existingPet?.name.orEmpty()}"
                         }
                     )
-                    OutlinedTextField(
-                        value = chipNumber,
-                        onValueChange = { chipNumber = it },
-                        label = {
-                            Text(
-                                if (isGerman) "Chipnummer übernehmen (leer = unverändert)"
-                                else "Update microchip no. (blank = keep existing)"
-                            )
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = breed,
-                        onValueChange = { breed = it },
-                        label = {
-                            Text(
-                                if (isGerman) "Rasse übernehmen (leer = unverändert)"
-                                else "Update breed (blank = keep existing)"
-                            )
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (existingPet != null && existingPet.chipNumber.isNotBlank()) {
+                        Text(
+                            text = if (isGerman) {
+                                "Chipnummer (bereits hinterlegt): ${existingPet.chipNumber}"
+                            } else {
+                                "Microchip (already saved): ${existingPet.chipNumber}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = chipNumber,
+                            onValueChange = { chipNumber = it },
+                            label = {
+                                Text(
+                                    if (isGerman) "Fehlende Chipnummer ergänzen (leer = offen lassen)"
+                                    else "Add missing microchip (blank = skip)"
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (existingPet != null && existingPet.breed.isNotBlank()) {
+                        val localizedExistingBreed = BreedDatabase.displayBreedName(
+                            rawBreed = existingPet.breed,
+                            speciesCode = existingPet.species,
+                            isGerman = isGerman
+                        )
+                        Text(
+                            text = if (isGerman) {
+                                "Rasse (bereits hinterlegt): $localizedExistingBreed"
+                            } else {
+                                "Breed (already saved): $localizedExistingBreed"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = breed,
+                            onValueChange = { breed = it },
+                            label = {
+                                Text(
+                                    if (isGerman) "Fehlende Rasse ergänzen (leer = offen lassen)"
+                                    else "Add missing breed (blank = skip)"
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (existingPet != null && existingPet.chipNumber.isNotBlank() && existingPet.breed.isNotBlank()) {
+                        Text(
+                            text = if (isGerman) {
+                                "Vorhandene Stammdaten bleiben unverändert – nur ausgewählte Einträge werden ergänzt."
+                            } else {
+                                "Existing pet details stay unchanged — only selected entries will be added."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 }
             }
         }

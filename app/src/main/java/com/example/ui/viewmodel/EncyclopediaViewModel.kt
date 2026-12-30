@@ -85,9 +85,20 @@ class EncyclopediaViewModel(
     )
 
     fun refreshLanguage() {
+        val isGerman = AppLanguageStore.isGerman(appContext)
         val current = _qaMessages.value
         if (current.size == 1 && current.first().sender == "AI") {
             _qaMessages.value = initialGreetingMessages()
+        }
+        _selectedArticle.value?.let { selected ->
+            PetEncyclopedia.articles.firstOrNull { it.id == selected.id }?.let { raw ->
+                _selectedArticle.value = PetEncyclopedia.localize(raw, isGerman)
+            }
+        }
+        _selectedBreed.value?.let { selected ->
+            BreedDatabase.breeds.firstOrNull { it.id == selected.id }?.let { raw ->
+                _selectedBreed.value = BreedDatabase.localize(raw, isGerman)
+            }
         }
     }
 
@@ -154,11 +165,19 @@ class EncyclopediaViewModel(
     }
 
     fun getFilteredArticles(): List<EncyclopediaArticle> {
-        return PetEncyclopedia.searchArticles(_searchQuery.value, _speciesFilter.value)
+        return PetEncyclopedia.searchArticles(
+            query = _searchQuery.value,
+            species = _speciesFilter.value,
+            isGerman = AppLanguageStore.isGerman(appContext)
+        )
     }
 
     fun getFilteredBreeds(): List<BreedInfo> {
-        return BreedDatabase.searchBreeds(_breedSearchQuery.value, _speciesFilter.value)
+        return BreedDatabase.searchBreeds(
+            query = _breedSearchQuery.value,
+            species = _speciesFilter.value,
+            isGerman = AppLanguageStore.isGerman(appContext)
+        )
     }
 
     fun performLiveSearch(query: String) {
@@ -204,7 +223,8 @@ class EncyclopediaViewModel(
             try {
                 val localAnswer = aiRepository.askPetAdvice(
                     species = speciesSnapshot,
-                    query = trimmed
+                    query = trimmed,
+                    isGerman = AppLanguageStore.isGerman(appContext)
                 )
                 if (qaSessionGeneration != generation) return@launch
                 _qaMessages.value = _qaMessages.value + QaMessage(

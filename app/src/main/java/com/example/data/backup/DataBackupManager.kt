@@ -404,17 +404,18 @@ class DataBackupManager(
                         if (isGerman) "Hund" else "Dog"
                     }
                     val weightStr = String.format(locale, "%.1f kg", pet.weightKg)
+                    val localizedBreed = com.example.data.breed.BreedDatabase.displayBreedName(pet.breed, pet.species, isGerman)
                     val infoLines = if (isGerman) {
                         listOf(
                             "Name: ${pet.name} ($speciesLabel)",
-                            "Rasse: ${pet.breed.ifBlank { "Keine Angabe" }}",
+                            "Rasse: ${localizedBreed.ifBlank { "Keine Angabe" }}",
                             "Geburtsjahr: ${pet.birthYear} • Gewicht: $weightStr",
                             "Chipnummer: ${pet.chipNumber.ifBlank { "Keine hinterlegt" }}"
                         )
                     } else {
                         listOf(
                             "Name: ${pet.name} ($speciesLabel)",
-                            "Breed: ${pet.breed.ifBlank { "Not specified" }}",
+                            "Breed: ${localizedBreed.ifBlank { "Not specified" }}",
                             "Birth year: ${pet.birthYear} • Weight: $weightStr",
                             "Microchip: ${pet.chipNumber.ifBlank { "None recorded" }}"
                         )

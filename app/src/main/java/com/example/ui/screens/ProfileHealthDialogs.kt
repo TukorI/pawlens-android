@@ -92,7 +92,7 @@ internal fun PetProfileEditorDialog(
     val petSpeciesEnum = if (species == "DOG") PetSpecies.DOG else PetSpecies.CAT
     val mixLabel = if (isGerman) "Mischling" else "Mixed breed"
     val breedSuggestions = remember(breed, petSpeciesEnum, isGerman) {
-        val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum)
+        val matches = BreedDatabase.searchBreeds(breed.trim(), petSpeciesEnum, isGerman = isGerman)
             .map { it.nameGerman }
             .distinct()
         val withMix = if (
@@ -189,8 +189,8 @@ internal fun PetProfileEditorDialog(
                     }
                 }
 
-                val popularBreeds = remember(petSpeciesEnum) {
-                    BreedDatabase.breeds.filter { it.species == petSpeciesEnum }.take(4)
+                val popularBreeds = remember(petSpeciesEnum, isGerman) {
+                    BreedDatabase.searchBreeds("", petSpeciesEnum, isGerman = isGerman).take(4)
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(popularBreeds) { b ->

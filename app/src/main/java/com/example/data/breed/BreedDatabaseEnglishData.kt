@@ -1,0 +1,570 @@
+package com.example.data.breed
+
+internal data class BreedEnglishTranslation(
+    val nameEnglish: String,
+    val originCountry: String,
+    val category: String,
+    val characterTraits: List<String>,
+    val temperamentDescription: String,
+    val typicalBodyLanguageQuirks: String,
+    val typicalVocalizations: String,
+    val healthPredispositions: List<String>,
+    val exerciseNeeds: String,
+    val groomingNeeds: String,
+    val wikipediaTitle: String? = null,
+    val extraAliases: List<String> = emptyList()
+)
+
+internal object BreedDatabaseEnglishData {
+
+    private val translations: Map<String, BreedEnglishTranslation> = mapOf(
+        // ==========================================
+        // DOGS (26)
+        // ==========================================
+        "golden_retriever" to BreedEnglishTranslation(
+            nameEnglish = "Golden Retriever",
+            originCountry = "United Kingdom",
+            category = "FCI Group 8: Retrievers",
+            characterTraits = listOf("Friendly", "Smart", "Gentle", "Cooperative", "Good with kids"),
+            temperamentDescription = "Balanced, eager to learn, and very adaptable. Seeks close family connection and loves working alongside people.",
+            typicalBodyLanguageQuirks = "Often carries a toy or slipper in its mouth to greet you and channel excitement. Shows a soft, wide tail wag when happy.",
+            typicalVocalizations = "Rarely barks without good reason; makes quiet grumbles and cooing sounds when happy.",
+            healthPredispositions = listOf("Hip dysplasia (HD)", "Elbow dysplasia (ED)", "Eye conditions (PRA)", "Prone to hot spots"),
+            exerciseNeeds = "High: At least 1.5 to 2 hours daily; loves swimming, fetching, and scent games.",
+            groomingNeeds = "Brush 2–3 times per week; remove undercoat daily during shedding season.",
+            extraAliases = listOf("Goldie", "Golden")
+        ),
+        "labrador_retriever" to BreedEnglishTranslation(
+            nameEnglish = "Labrador Retriever",
+            originCountry = "Canada / United Kingdom",
+            category = "FCI Group 8: Retrievers",
+            characterTraits = listOf("Active", "Cheerful", "Food-motivated", "Patient", "Water-loving"),
+            temperamentDescription = "Reliable, good-natured family dog with a big appetite. Always open, gentle, and deeply people-oriented.",
+            typicalBodyLanguageQuirks = "Wags the entire hindquarters with joy. Its thick 'otter tail' can swing vigorously against legs and furniture.",
+            typicalVocalizations = "Short, eager barks when food or balls are involved.",
+            healthPredispositions = listOf("Prone to obesity", "Joint issues (HD/ED)", "Exercise-induced collapse (EIC)"),
+            exerciseNeeds = "Very high: Dummy training, scent work, and swimming keep both body and mind engaged.",
+            groomingNeeds = "Short coat with dense undercoat; sheds year-round, brush weekly.",
+            extraAliases = listOf("Lab", "Labrador")
+        ),
+        "schaeferhund" to BreedEnglishTranslation(
+            nameEnglish = "German Shepherd",
+            originCountry = "Germany",
+            category = "FCI Group 1: Sheepdogs & Herding",
+            characterTraits = listOf("Attentive", "Watchful", "Hardworking", "Loyal", "Resilient"),
+            temperamentDescription = "Highly developed working and family dog with strong protective instincts and a deep bond with its handler.",
+            typicalBodyLanguageQuirks = "Very expressive upright ears that lock onto every sound. Watches attentively and often lies in strategic spots.",
+            typicalVocalizations = "Strong, clear alert bark at doors and garden fences.",
+            healthPredispositions = listOf("Hip and elbow dysplasia", "Degenerative myelopathy (DM)", "Sensitive stomach"),
+            exerciseNeeds = "Very high: Daily intensive training, obedience work, and tracking are essential.",
+            groomingNeeds = "Heavy undercoat in spring and fall; brush regularly with an undercoat rake.",
+            wikipediaTitle = "German_Shepherd",
+            extraAliases = listOf("GSD", "Alsatian", "German Shepherd Dog")
+        ),
+        "chihuahua" to BreedEnglishTranslation(
+            nameEnglish = "Chihuahua",
+            originCountry = "Mexico",
+            category = "FCI Group 9: Companion & Toy Dogs",
+            characterTraits = listOf("Brave", "Affectionate", "Alert", "Confident", "Lively"),
+            temperamentDescription = "The world's smallest dog breed with a giant personality. Rarely underestimates itself and craves close contact with its favorite person.",
+            typicalBodyLanguageQuirks = "Classic trembling: can signal cold, but often reflects high excitement or tension. Swivels large ears like radar dishes.",
+            typicalVocalizations = "High, watchful barking; alerts to every unusual noise.",
+            healthPredispositions = listOf("Patellar luxation (kneecap)", "Tartar & crowded teeth", "Tracheal collapse (coughing from collar pressure)"),
+            exerciseNeeds = "Moderate yet surprisingly sturdy: loves walks, sniffing games, and mental puzzles.",
+            groomingNeeds = "Short hair is low maintenance; brush long hair regularly. Use a chest harness instead of a collar.",
+            wikipediaTitle = "Chihuahua_(dog_breed)"
+        ),
+        "mops" to BreedEnglishTranslation(
+            nameEnglish = "Pug",
+            originCountry = "China / United Kingdom",
+            category = "FCI Group 9: Companion & Toy Dogs",
+            characterTraits = listOf("Cheerful", "Charming", "Affectionate", "Peaceful", "Comical"),
+            temperamentDescription = "Happy, peaceful companion with a strong sense of family. 'A lot of dog in a small space' — loves closeness and relaxing together.",
+            typicalBodyLanguageQuirks = "Distinctive curled tail over the back. Facial wrinkles can make expressions harder to read; pants heavily in heat.",
+            typicalVocalizations = "Grunts, snorts, and snores caused by brachycephaly (short muzzle).",
+            healthPredispositions = listOf("Brachycephalic airway syndrome (BOAS)", "Heatstroke risk in summer", "Corneal ulcers / eye irritation"),
+            exerciseNeeds = "Easygoing: Several calm walks a day; rest in shade above 23°C (73°F).",
+            groomingNeeds = "Heavy shedder; gently wipe and dry facial folds daily.",
+            wikipediaTitle = "Pug"
+        ),
+        "franz_bulldogge" to BreedEnglishTranslation(
+            nameEnglish = "French Bulldog",
+            originCountry = "France",
+            category = "FCI Group 9: Companion & Toy Dogs",
+            characterTraits = listOf("Playful", "Affectionate", "Charming", "Stubborn", "Easygoing"),
+            temperamentDescription = "Sociable, people-oriented companion with a mind of its own that seeks close bonds and loves making people laugh.",
+            typicalBodyLanguageQuirks = "Bat ears always upright. Short stub tail limits tail-based communication with other dogs.",
+            typicalVocalizations = "Snoring and grunting sounds; rarely barks, though sometimes 'talks' melodically.",
+            healthPredispositions = listOf("Breathing issues (BOAS)", "Disc herniation (hemivertebrae)", "Skin fold infections"),
+            exerciseNeeds = "Moderate: Relaxed outings; protect carefully from heat in summer.",
+            groomingNeeds = "Keep folds around nose and eyes dry daily; occasionally brush the soft short coat.",
+            wikipediaTitle = "French_Bulldog",
+            extraAliases = listOf("Frenchie", "French Bulldog")
+        ),
+        "dackel" to BreedEnglishTranslation(
+            nameEnglish = "Dachshund",
+            originCountry = "Germany",
+            category = "FCI Group 4: Dachshunds",
+            characterTraits = listOf("Brave", "Independent", "Hunting drive", "Loyal", "Strong-willed"),
+            temperamentDescription = "Small dog with tremendous courage. Bred for independent badger and fox hunting — always keeps a mind of its own.",
+            typicalBodyLanguageQuirks = "Freezes on scent trails with tail held straight out along the spine.",
+            typicalVocalizations = "Surprisingly resonant, deep voice when alerting.",
+            healthPredispositions = listOf("IVDD / disc disease (long spine)", "Avoid excess weight"),
+            exerciseNeeds = "Moderate to high: loves tracking and sniffing work; avoid stairs and high jumps off sofas.",
+            groomingNeeds = "Depends on coat (smooth, wire, long). Wire-haired needs stripping 2–3 times yearly.",
+            wikipediaTitle = "Dachshund",
+            extraAliases = listOf("Sausage dog", "Wiener dog", "Teckel")
+        ),
+        "beagle" to BreedEnglishTranslation(
+            nameEnglish = "Beagle",
+            originCountry = "United Kingdom",
+            category = "FCI Group 6: Scenthounds",
+            characterTraits = listOf("Gentle", "Cheerful", "Stubborn", "Very food-driven", "Sociable"),
+            temperamentDescription = "Exceptionally friendly pack hound with tireless determination for scents and food. Gets along great with other dogs.",
+            typicalBodyLanguageQuirks = "Nose permanently 'glued' to the ground; tunes out calls completely when tracking.",
+            typicalVocalizations = "Famous 'beagle bay' (deep, melodic howl when picking up a trail).",
+            healthPredispositions = listOf("Prone to obesity", "Floppy ear infections", "Spinal disc issues"),
+            exerciseNeeds = "Very high: Long hikes, scent games, and mantrailing channel its tracking instincts.",
+            groomingNeeds = "Brush short weather-resistant coat weekly; check floppy ears regularly for airflow.",
+            wikipediaTitle = "Beagle"
+        ),
+        "australian_shepherd" to BreedEnglishTranslation(
+            nameEnglish = "Australian Shepherd",
+            originCountry = "USA",
+            category = "FCI Group 1: Herding Dogs",
+            characterTraits = listOf("Highly intelligent", "Active", "Sensitive", "Herding instinct", "Eager to work"),
+            temperamentDescription = "Working dog par excellence with rapid learning speed. Needs calm, clear leadership and deliberate rest training to avoid over-arousal.",
+            typicalBodyLanguageQuirks = "Crouched stalking and circling; may try to 'herd' cars, bicycles, or children when under-stimulated.",
+            typicalVocalizations = "Quick, high-pitched barking when overexcited; enjoys vocalizing.",
+            healthPredispositions = listOf("MDR1 gene mutation (drug sensitivity)", "Hip dysplasia", "Eye disorders (CEA)"),
+            exerciseNeeds = "Extremely high: Agility, obedience, or scent work balanced with strict rest phases.",
+            groomingNeeds = "Comb dense double coat regularly, especially behind ears and feathering.",
+            wikipediaTitle = "Australian_Shepherd",
+            extraAliases = listOf("Aussie")
+        ),
+        "border_collie" to BreedEnglishTranslation(
+            nameEnglish = "Border Collie",
+            originCountry = "United Kingdom",
+            category = "FCI Group 1: Herding Dogs",
+            characterTraits = listOf("Extremely trainable", "Sensitive", "Focused", "Work-driven", "Fast"),
+            temperamentDescription = "Widely considered the most intelligent dog breed. Links cues in seconds and thrives on challenging tasks.",
+            typicalBodyLanguageQuirks = "The 'eye' stare: crouches low and locks intensely onto objects or movement.",
+            typicalVocalizations = "Responds subtly to whistles and quiet cues; alerts quickly to changes.",
+            healthPredispositions = listOf("MDR1 mutation", "Epilepsy", "Border Collie Collapse (BCC)"),
+            exerciseNeeds = "Extremely high: Needs high-level mental stimulation and equally consistent relaxation practice.",
+            groomingNeeds = "Comb thoroughly twice weekly; daily during seasonal shedding.",
+            wikipediaTitle = "Border_Collie"
+        ),
+        "berner_sennenhund" to BreedEnglishTranslation(
+            nameEnglish = "Bernese Mountain Dog",
+            originCountry = "Switzerland",
+            category = "FCI Group 2: Swiss Mountain Dogs",
+            characterTraits = listOf("Good-natured", "Loyal", "Calm", "Watchful", "Affectionate"),
+            temperamentDescription = "Gentle giant with a tricolor coat. Calm, deeply devoted to its family, and composed in busy surroundings.",
+            typicalBodyLanguageQuirks = "Trustingly leans its full weight against its person's legs ('Bernese lean').",
+            typicalVocalizations = "Deep, calm voice; barks only when there is a real reason to alert.",
+            healthPredispositions = listOf("Joint dysplasia (HD/ED)", "Histiocytic sarcoma (cancers)", "Heat sensitivity"),
+            exerciseNeeds = "Moderate: Leisurely walks; loves snow and cold, keep cool in summer.",
+            groomingNeeds = "Brush long thick coat several times a week; sheds heavily during coat blows.",
+            wikipediaTitle = "Bernese_Mountain_Dog",
+            extraAliases = listOf("Berner", "Bernese")
+        ),
+        "boxer" to BreedEnglishTranslation(
+            nameEnglish = "Boxer",
+            originCountry = "Germany",
+            category = "FCI Group 2: Molossoids",
+            characterTraits = listOf("Playful", "Spirited", "Loyal", "Steady", "Friendly"),
+            temperamentDescription = "The eternal clown of working dogs: stays playful, brave, and deeply affectionate well into old age.",
+            typicalBodyLanguageQuirks = "Uses front paws like boxing gloves in play; wiggles its whole body during greetings.",
+            typicalVocalizations = "Signature snorting and soft grumbling when delighted.",
+            healthPredispositions = listOf("Heart conditions (aortic stenosis)", "Bloat / GDV", "Tumor susceptibility", "Spondylosis"),
+            exerciseNeeds = "High: Loves active games, play, and tracking; enforce rest after meals.",
+            groomingNeeds = "Very low-maintenance short coat; occasionally wipe jowls and eye area.",
+            wikipediaTitle = "Boxer_(dog_breed)"
+        ),
+        "rottweiler" to BreedEnglishTranslation(
+            nameEnglish = "Rottweiler",
+            originCountry = "Germany",
+            category = "FCI Group 2: Molossoids",
+            characterTraits = listOf("Steady", "Fearless", "Affectionate", "Obedient", "Peaceful"),
+            temperamentDescription = "Confident, balanced working and family dog with a high threshold and unconditional loyalty.",
+            typicalBodyLanguageQuirks = "Produces a deep contented 'Rottweiler rumble' when petted — not to be confused with a warning growl.",
+            typicalVocalizations = "Very quiet watchdog; barks only purposefully.",
+            healthPredispositions = listOf("HD/ED", "Cruciate ligament tears", "Heart muscle disease"),
+            exerciseNeeds = "High: Brisk walks, scent games, and clear, friendly guidance.",
+            groomingNeeds = "Easy-care short double coat; brush weekly.",
+            wikipediaTitle = "Rottweiler",
+            extraAliases = listOf("Rottie")
+        ),
+        "dobermann" to BreedEnglishTranslation(
+            nameEnglish = "Doberman Pinscher",
+            originCountry = "Germany",
+            category = "FCI Group 2: Pinschers & Schnauzers",
+            characterTraits = listOf("Elegant", "Alert", "Sensitive", "Lightning-fast", "Loyal"),
+            temperamentDescription = "Highly elegant, sensitive athlete with strong protective instincts. Needs close companionship and dependable leadership.",
+            typicalBodyLanguageQuirks = "Proud, upright stance; locks onto even tiny sounds instantaneously.",
+            typicalVocalizations = "Distinctive alert bark; sometimes whines in eager anticipation.",
+            healthPredispositions = listOf("DCM (dilated cardiomyopathy)", "Wobbler syndrome", "Von Willebrand disease"),
+            exerciseNeeds = "Very high: Needs generous daily running and brain games.",
+            groomingNeeds = "Sleek single coat without undercoat; chills easily in winter — coat recommended.",
+            wikipediaTitle = "Dobermann",
+            extraAliases = listOf("Doberman", "Dobie")
+        ),
+        "yorkshire_terrier" to BreedEnglishTranslation(
+            nameEnglish = "Yorkshire Terrier",
+            originCountry = "United Kingdom",
+            category = "FCI Group 3: Toy Terriers",
+            characterTraits = listOf("Fearless", "Lively", "Affectionate", "Clever", "Watchful"),
+            temperamentDescription = "Despite its tiny frame, a true terrier: bold, bright, and always ready to announce visitors.",
+            typicalBodyLanguageQuirks = "Trots with a bouncy step and head held high; remarkably confident around larger dogs.",
+            typicalVocalizations = "Bright, sharp voice when alerting to visitors.",
+            healthPredispositions = listOf("Dental tartar buildup", "Tracheal collapse", "Patellar luxation"),
+            exerciseNeeds = "Moderate: Loves walks and learning tricks; not just a lap dog.",
+            groomingNeeds = "Low shedding, but long fine hair needs daily combing and regular trims.",
+            wikipediaTitle = "Yorkshire_Terrier",
+            extraAliases = listOf("Yorkie")
+        ),
+        "malteser" to BreedEnglishTranslation(
+            nameEnglish = "Maltese",
+            originCountry = "Mediterranean",
+            category = "FCI Group 9: Companion & Toy Dogs",
+            characterTraits = listOf("Gentle", "Playful", "Affectionate", "Quick learner", "Cheerful"),
+            temperamentDescription = "Snow-white, peaceful companion dog with charming manners. Adapts seamlessly to its person's routine.",
+            typicalBodyLanguageQuirks = "Frequently seeks soft eye contact; happily hops on hind legs when excited.",
+            typicalVocalizations = "Generally quiet; alerts briefly to unfamiliar sounds and settles quickly.",
+            healthPredispositions = listOf("Blocked tear ducts (reddish tear stains)", "Patellar luxation", "Heart valve disease with age"),
+            exerciseNeeds = "Moderate: Enjoys daily walks and sniffing games.",
+            groomingNeeds = "No undercoat (hardly sheds), but needs daily combing to prevent tangles.",
+            wikipediaTitle = "Maltese_(dog_breed)"
+        ),
+        "havaneser" to BreedEnglishTranslation(
+            nameEnglish = "Havanese",
+            originCountry = "Cuba / Mediterranean",
+            category = "FCI Group 9: Companion & Toy Dogs",
+            characterTraits = listOf("Sunny", "Playful", "Good with kids", "Outgoing", "Adaptable"),
+            temperamentDescription = "A sunny spirit on four paws: easygoing, cheerful, and well suited to families with children.",
+            typicalBodyLanguageQuirks = "Tail curls loosely over the back; moves with a springy gait.",
+            typicalVocalizations = "Not overly barky; often communicates with playful little sounds.",
+            healthPredispositions = listOf("Patellar luxation", "Cataracts"),
+            exerciseNeeds = "Moderate: Enjoys garden play and walks in any weather.",
+            groomingNeeds = "Brush fluffy long coat regularly; sheds very little indoors.",
+            wikipediaTitle = "Havanese_dog"
+        ),
+        "pudel" to BreedEnglishTranslation(
+            nameEnglish = "Poodle",
+            originCountry = "France / Germany",
+            category = "FCI Group 9: Companion & Toy Dogs",
+            characterTraits = listOf("Very intelligent", "Athletic", "Sensitive", "Playful", "Eager to learn"),
+            temperamentDescription = "Highly sensitive, athletic dog with phenomenal comprehension. Non-shedding and often easier for some allergy sufferers.",
+            typicalBodyLanguageQuirks = "Springy, almost dancing gait; attuned to tone of voice and subtle body tension.",
+            typicalVocalizations = "Alert; reliably announces strangers.",
+            healthPredispositions = listOf("Eye disease (PRA)", "Patellar luxation", "Bloat (Standard Poodle)"),
+            exerciseNeeds = "High: Loves mental puzzles, agility, retrieving, and nose work.",
+            groomingNeeds = "Non-shedding; requires regular brushing and clipping every 6–8 weeks.",
+            wikipediaTitle = "Poodle",
+            extraAliases = listOf("Standard Poodle", "Miniature Poodle", "Toy Poodle")
+        ),
+        "cockapoo" to BreedEnglishTranslation(
+            nameEnglish = "Cockapoo",
+            originCountry = "USA / United Kingdom",
+            category = "Designer breed (Cocker Spaniel × Poodle)",
+            characterTraits = listOf("Friendly", "Attentive", "Playful", "Affectionate", "Quick learner"),
+            temperamentDescription = "Open, cheerful family dog blending the Poodle's eagerness to learn with the Spaniel's cozy nature.",
+            typicalBodyLanguageQuirks = "Long floppy ears mask ear tension — watch the eyes and tail instead.",
+            typicalVocalizations = "Alerts briefly to visitors; moderately vocal otherwise.",
+            healthPredispositions = listOf("Ear infections", "Patellar luxation", "Eye issues"),
+            exerciseNeeds = "Moderate to high: Daily walks plus small puzzle games.",
+            groomingNeeds = "Comb and trim curly coat regularly; keep ears dry.",
+            wikipediaTitle = "Cockapoo"
+        ),
+        "cocker_spaniel" to BreedEnglishTranslation(
+            nameEnglish = "Cocker Spaniel",
+            originCountry = "United Kingdom",
+            category = "FCI Group 8: Flushing Dogs",
+            characterTraits = listOf("Merry", "Affectionate", "Gentle", "Lively", "Loves fetching"),
+            temperamentDescription = "Cheerful, energetic sporting dog with tireless tail wagging and a big heart for family.",
+            typicalBodyLanguageQuirks = "Almost nonstop low tail wagging when happy; long ears mute ear-posture signals.",
+            typicalVocalizations = "Hunting vocalization on scent trails; soft whining with deep affection.",
+            healthPredispositions = listOf("Chronic outer ear infections (otitis externa)", "Progressive retinal atrophy (PRA)", "Cardiomyopathy"),
+            exerciseNeeds = "High: Generous daily walks, sniffing games, and swimming.",
+            groomingNeeds = "Comb silky coat daily; clean and air ears regularly.",
+            wikipediaTitle = "English_Cocker_Spaniel"
+        ),
+        "jack_russell" to BreedEnglishTranslation(
+            nameEnglish = "Jack Russell Terrier",
+            originCountry = "United Kingdom / Australia",
+            category = "FCI Group 3: Short-legged Terriers",
+            characterTraits = listOf("Fearless", "Lively", "Persistent", "Fast", "Sharp"),
+            temperamentDescription = "Bundle of pure energy, bravery, and smarts. Needs consistent training and plenty of exercise.",
+            typicalBodyLanguageQuirks = "Springs straight up from a standstill like a rubber ball when excited; tail held bolt upright.",
+            typicalVocalizations = "Bright, spirited barking during prey games or excitement.",
+            healthPredispositions = listOf("Patellar luxation", "Deafness in mostly white coats", "Ataxia"),
+            exerciseNeeds = "Very high: Running, fetch, scent work, and structured rest periods.",
+            groomingNeeds = "Smooth coat sheds year-round; wire coat needs periodic stripping.",
+            wikipediaTitle = "Jack_Russell_Terrier"
+        ),
+        "shiba_inu" to BreedEnglishTranslation(
+            nameEnglish = "Shiba Inu",
+            originCountry = "Japan",
+            category = "FCI Group 5: Spitz & Primitive Types",
+            characterTraits = listOf("Independent", "Proud", "Clean", "Loyal", "Cat-like"),
+            temperamentDescription = "Ancient Japanese breed with a proud, almost cat-like nature. Very clean, reserved with strangers, deeply loyal to family.",
+            typicalBodyLanguageQuirks = "Tightly curled upright tail; often instinctively avoids mud and puddles.",
+            typicalVocalizations = "Famous 'Shiba scream' (high-pitched cry during protest or fear).",
+            healthPredispositions = listOf("Patellar luxation", "Allergies / atopic dermatitis", "Glaucoma"),
+            exerciseNeeds = "Moderate to high: Self-directed exploration walks; strong prey drive.",
+            groomingNeeds = "Very dense plush double coat; drops heavy tufts during seasonal sheds.",
+            wikipediaTitle = "Shiba_Inu"
+        ),
+        "siberian_husky" to BreedEnglishTranslation(
+            nameEnglish = "Siberian Husky",
+            originCountry = "Siberia / USA",
+            category = "FCI Group 5: Nordic Sled Dogs",
+            characterTraits = listOf("Enduring", "Free-spirited", "Friendly", "Pack-oriented", "High prey drive"),
+            temperamentDescription = "Born sled dog with boundless forward drive. Little guarding instinct, loves people, and thrives in an active pack.",
+            typicalBodyLanguageQuirks = "Classic group howling; happily sleeps outdoors in deep winter snow.",
+            typicalVocalizations = "Howls melodically like a wolf; rarely barks.",
+            healthPredispositions = listOf("Zinc-responsive dermatosis", "Cataracts / PRA", "Hip dysplasia"),
+            exerciseNeeds = "Extremely high: Pulling sports (bikejoring, sledding) or many kilometers of daily running.",
+            groomingNeeds = "Explosive spring coat blow; needs daily combing during shedding.",
+            wikipediaTitle = "Siberian_Husky"
+        ),
+        "dalmatiner" to BreedEnglishTranslation(
+            nameEnglish = "Dalmatian",
+            originCountry = "Croatia",
+            category = "FCI Group 6: Scenthounds",
+            characterTraits = listOf("Enduring", "Lively", "Sensitive", "Friendly", "Elegant"),
+            temperamentDescription = "Former carriage dog with iconic spots and impressive stamina. Sensitive and affectionate.",
+            typicalBodyLanguageQuirks = "The 'Dalmatian smile': lifts lips to show teeth during greetings as pure happy appeasement.",
+            typicalVocalizations = "Pleasantly quiet indoors; seldom barks outside.",
+            healthPredispositions = listOf("Uric acid metabolism issue (urate bladder stones)", "Congenital deafness"),
+            exerciseNeeds = "Extremely high: Joyfully joins joggers, riders, and cyclists.",
+            groomingNeeds = "Short white bristle hairs stick to fabrics; feed a low-purine diet.",
+            wikipediaTitle = "Dalmatian_(dog)"
+        ),
+        "rhodesian_ridgeback" to BreedEnglishTranslation(
+            nameEnglish = "Rhodesian Ridgeback",
+            originCountry = "Zimbabwe / South Africa",
+            category = "FCI Group 6: Scenthounds",
+            characterTraits = listOf("Dignified", "Brave", "Sensitive", "Loyal", "Aloof observer"),
+            temperamentDescription = "Proud athlete originally bred for tracking big game. Slow to mature (adult around age 3), loyal and gentle indoors.",
+            typicalBodyLanguageQuirks = "Signature dorsal 'ridge' of hair growing backward; observes strangers calmly from a distance.",
+            typicalVocalizations = "Almost never barks without cause; known as a very quiet guardian.",
+            healthPredispositions = listOf("Dermoid sinus (skin tract on back)", "Hypothyroidism", "HD/ED"),
+            exerciseNeeds = "Very high: Sustained sprints and long hikes; dislikes cold and rain.",
+            groomingNeeds = "Short glossy coat; brush regularly.",
+            wikipediaTitle = "Rhodesian_Ridgeback"
+        ),
+        "mischling_hund" to BreedEnglishTranslation(
+            nameEnglish = "Mixed Breed (Dog)",
+            originCountry = "Worldwide",
+            category = "Unique crossbreed",
+            characterTraits = listOf("One-of-a-kind", "Adaptable", "Individual", "Hardy", "Loyal companion"),
+            temperamentDescription = "Combines traits of different breeds into an unmistakable personality.",
+            typicalBodyLanguageQuirks = "Body language reflects its dominant ancestors; watch ear and tail posture closely.",
+            typicalVocalizations = "Individual depending on temperament and genetics.",
+            healthPredispositions = listOf("General preventive care: keep an eye on teeth, joints, and weight"),
+            exerciseNeeds = "Tailored individually to the dog's build and age.",
+            groomingNeeds = "Matches coat texture (wire, short, or long).",
+            wikipediaTitle = "Mongrel",
+            extraAliases = listOf("Mixed breed", "Mutt", "Crossbreed")
+        ),
+
+        // ==========================================
+        // CATS (12)
+        // ==========================================
+        "europaeisch_kurzhaar" to BreedEnglishTranslation(
+            nameEnglish = "European Shorthair",
+            originCountry = "Europe",
+            category = "Shorthair cat",
+            characterTraits = listOf("Hardy", "Curious", "Affectionate", "Independent", "Playful"),
+            temperamentDescription = "Classic European house cat: resilient, clever, and deeply bonded with its people.",
+            typicalBodyLanguageQuirks = "Greets trusted people with a straight upright tail and gently hooked tip ('question mark').",
+            typicalVocalizations = "Rich vocal range — from soft trills to excited chattering at birds through the window.",
+            healthPredispositions = listOf("Very robust health; monitor kidney values and teeth with age"),
+            exerciseNeeds = "Outdoor cats stay very active; indoor cats need daily climbing and hunting games.",
+            groomingNeeds = "Easy care; weekly brushing strengthens bonding and reduces hairballs.",
+            wikipediaTitle = "European_Shorthair",
+            extraAliases = listOf("Domestic Shorthair", "DSH", "House cat")
+        ),
+        "britisch_kurzhaar" to BreedEnglishTranslation(
+            nameEnglish = "British Shorthair",
+            originCountry = "United Kingdom",
+            category = "Shorthair cat",
+            characterTraits = listOf("Calm", "Composed", "Easygoing", "Family-friendly", "Balanced"),
+            temperamentDescription = "The 'teddy bear' of cats: round face, plush coat, and total composure. Enjoys company without being clingy.",
+            typicalBodyLanguageQuirks = "Often rests tucked up like a calm 'loaf' with paws folded under; quietly retreats when things get loud.",
+            typicalVocalizations = "Surprisingly soft, delicate voice compared with its sturdy body.",
+            healthPredispositions = listOf("Hypertrophic cardiomyopathy (HCM)", "Polycystic kidney disease (PKD)", "Overweight"),
+            exerciseNeeds = "Rather calm: responds well to wand toys and food puzzles.",
+            groomingNeeds = "Dense 'crisp' coat with thick undercoat; brush twice weekly during shedding.",
+            wikipediaTitle = "British_Shorthair",
+            extraAliases = listOf("BSH", "British Shorthair")
+        ),
+        "maine_coon" to BreedEnglishTranslation(
+            nameEnglish = "Maine Coon",
+            originCountry = "USA",
+            category = "Semi-longhair cat",
+            characterTraits = listOf("Gentle", "Sociable", "Water-loving", "Playful", "Giant"),
+            temperamentDescription = "The 'gentle giant' of cats: can exceed 1 meter in length, loves fetching small balls, and shadows people from room to room.",
+            typicalBodyLanguageQuirks = "Bats water with a paw before drinking; often sleeps stretched flat on its back.",
+            typicalVocalizations = "Famous for high chirping trills ('Brrrup?') instead of typical meows.",
+            healthPredispositions = listOf("HCM (heart wall thickening)", "Hip dysplasia", "Spinal muscular atrophy (SMA)"),
+            exerciseNeeds = "High: Needs XXL scratching trees and sturdy climbing perches.",
+            groomingNeeds = "Dense water-resistant semi-long coat; comb twice weekly.",
+            wikipediaTitle = "Maine_Coon"
+        ),
+        "ragdoll" to BreedEnglishTranslation(
+            nameEnglish = "Ragdoll",
+            originCountry = "USA",
+            category = "Semi-longhair cat",
+            characterTraits = listOf("Deeply relaxed", "Gentle", "Cuddly", "Trusting", "People-oriented"),
+            temperamentDescription = "Named for its tendency to go completely limp and relaxed like a ragdoll when picked up.",
+            typicalBodyLanguageQuirks = "Follows people like a puppy; almost instantly closes its eyes to nap.",
+            typicalVocalizations = "Very gentle, quiet voice.",
+            healthPredispositions = listOf("HCM (heart muscle)", "Kidney disease"),
+            exerciseNeeds = "Moderate: Ideal for indoor homes with plenty of cuddle time.",
+            groomingNeeds = "Silky coat without thick undercoat; rarely knots.",
+            wikipediaTitle = "Ragdoll"
+        ),
+        "bengal" to BreedEnglishTranslation(
+            nameEnglish = "Bengal",
+            originCountry = "USA",
+            category = "Hybrid breed (Asian leopard cat × domestic cat)",
+            characterTraits = listOf("High-energy", "Loves climbing", "Curious", "Water-loving", "Talkative"),
+            temperamentDescription = "Wildcat looks with leopard rosettes: brilliantly intelligent, athletic jumper, and constantly on the move.",
+            typicalBodyLanguageQuirks = "Effortlessly climbs doors and tall cabinets; may hop straight into the shower or tub.",
+            typicalVocalizations = "Very loud, demanding calls and guttural chirps.",
+            healthPredispositions = listOf("Progressive retinal atrophy (PRA-b)", "Pyruvate kinase deficiency (PK-def)", "HCM"),
+            exerciseNeeds = "Extremely high: Needs floor-to-ceiling trees, exercise wheels, and puzzle enrichment.",
+            groomingNeeds = "Short silky coat with a 'glitter' sheen; minimal shedding.",
+            wikipediaTitle = "Bengal_cat"
+        ),
+        "siam" to BreedEnglishTranslation(
+            nameEnglish = "Siamese",
+            originCountry = "Thailand",
+            category = "Oriental shorthair cat",
+            characterTraits = listOf("Extremely vocal", "Smart", "Affectionate", "Sensitive", "Social"),
+            temperamentDescription = "The 'philosopher' among cats: holds lengthy conversations with its people and craves close attention.",
+            typicalBodyLanguageQuirks = "Very sleek, muscular build; loves sleeping right under the blanket.",
+            typicalVocalizations = "Unmistakable loud, raspy voice — narrates the entire day.",
+            healthPredispositions = listOf("Gum inflammation", "Crossed eyes (strabismus)", "Digestive sensitivity"),
+            exerciseNeeds = "High: Strongly benefits from feline companionship and interaction.",
+            groomingNeeds = "Very short coat without undercoat; effortless to maintain.",
+            wikipediaTitle = "Siamese_cat",
+            extraAliases = listOf("Siamese cat")
+        ),
+        "perser" to BreedEnglishTranslation(
+            nameEnglish = "Persian",
+            originCountry = "Iran / United Kingdom",
+            category = "Longhair cat",
+            characterTraits = listOf("Calm", "Composed", "Regal", "Friendly", "Unhurried"),
+            temperamentDescription = "Majestic beauty with a serene temperament. Loves comfort, predictable routines, and quiet spaces.",
+            typicalBodyLanguageQuirks = "Moves slowly and gracefully; seldom leaps onto high cupboards.",
+            typicalVocalizations = "Very rare and soft.",
+            healthPredispositions = listOf("PKD (kidney cysts)", "Breathing issues in flat-faced lines", "Blocked tear ducts"),
+            exerciseNeeds = "Low: Relaxed play sessions at floor level.",
+            groomingNeeds = "Very demanding: daily combing is essential to prevent painful mats.",
+            wikipediaTitle = "Persian_cat",
+            extraAliases = listOf("Persian cat")
+        ),
+        "norwegische_waldkatze" to BreedEnglishTranslation(
+            nameEnglish = "Norwegian Forest Cat",
+            originCountry = "Norway",
+            category = "Semi-longhair cat",
+            characterTraits = listOf("Natural climber", "Gentle", "Sociable", "Hardy", "Playful"),
+            temperamentDescription = "Nordic beauty with a water-repellent double coat and furry 'snowshoes' between its toes. Even climbs down trees headfirst.",
+            typicalBodyLanguageQuirks = "Lynx tufts on ears and bushy ruff; masters vertical climbing.",
+            typicalVocalizations = "Soft chirping and trilling.",
+            healthPredispositions = listOf("GSD IV (glycogen storage disease)", "HCM", "Joint issues"),
+            exerciseNeeds = "High: Loves enclosed balconies, gardens, and vertical climbing routes.",
+            groomingNeeds = "Comb semi-long coat twice a week; extra brushing during spring shed.",
+            wikipediaTitle = "Norwegian_Forest_Cat",
+            extraAliases = listOf("Wegie")
+        ),
+        "russisch_blau" to BreedEnglishTranslation(
+            nameEnglish = "Russian Blue",
+            originCountry = "Russia",
+            category = "Shorthair cat",
+            characterTraits = listOf("Gentle", "Quiet", "Intelligent", "Reserved", "Loyal"),
+            temperamentDescription = "Silver-tipped blue coat and emerald-green eyes. Exceptionally gentle, values calm spaces, and bonds deeply with favorite people.",
+            typicalBodyLanguageQuirks = "Walks silently on velvet paws; cautious and observant with strangers.",
+            typicalVocalizations = "Very fine, delicate meow.",
+            healthPredispositions = listOf("Very robust natural breed with few hereditary issues"),
+            exerciseNeeds = "Moderate: Enjoys puzzle toys, fetching small balls, and calm routines.",
+            groomingNeeds = "Unique silver-tipped double coat; minimal shedding, brush weekly.",
+            wikipediaTitle = "Russian_Blue"
+        ),
+        "heilige_birma" to BreedEnglishTranslation(
+            nameEnglish = "Birman",
+            originCountry = "France / Myanmar",
+            category = "Semi-longhair cat",
+            characterTraits = listOf("Gentle", "Affectionate", "Peaceful", "Sociable", "Loving"),
+            temperamentDescription = "Golden balance between Persian and Siamese: striking pointed coat, sapphire eyes, and snow-white 'gloved' paws.",
+            typicalBodyLanguageQuirks = "Seeks constant eye contact and gently presses its head against chins and hands.",
+            typicalVocalizations = "Soft, melodic purring and trills.",
+            healthPredispositions = listOf("HCM", "Prone to kidney stones"),
+            exerciseNeeds = "Moderate: Appreciates a peaceful, harmonious home.",
+            groomingNeeds = "Silky coat without undercoat; seldom mats, brush once weekly.",
+            wikipediaTitle = "Birman",
+            extraAliases = listOf("Sacred Birman")
+        ),
+        "sphynx" to BreedEnglishTranslation(
+            nameEnglish = "Sphynx",
+            originCountry = "Canada",
+            category = "Hairless cat",
+            characterTraits = listOf("Extremely affectionate", "Seeks warmth", "Playful", "Intelligent", "Extroverted"),
+            temperamentDescription = "Fascinating 'hairless' cat with velvety, warm skin. Deeply people-oriented — needs affection plus protection from cold and sun.",
+            typicalBodyLanguageQuirks = "Loves curling up directly under sweaters, blankets, or against your neck.",
+            typicalVocalizations = "Soft chirps paired with a loud, deep purr.",
+            healthPredispositions = listOf("Skin care needed (oil buildup)", "Sensitive to cold & sunburn", "HCM"),
+            exerciseNeeds = "Moderate to high: Active indoor cat; never leave unprotected in direct sun.",
+            groomingNeeds = "Without hair, skin oils accumulate — wipe gently with a damp cloth regularly.",
+            wikipediaTitle = "Sphynx_cat",
+            extraAliases = listOf("Sphynx cat")
+        ),
+        "mischling_katze" to BreedEnglishTranslation(
+            nameEnglish = "Mixed Breed (Cat)",
+            originCountry = "Worldwide",
+            category = "Everyday house cat",
+            characterTraits = listOf("Individual", "Hardy", "Curious", "Independent", "Clever"),
+            temperamentDescription = "Every house cat brings its own charming mix of play drive, cuddling, and cleverness.",
+            typicalBodyLanguageQuirks = "Ear posture, tail shape, and purring together give the clearest picture of mood.",
+            typicalVocalizations = "Ranges from quiet observer to lively chatterbox.",
+            healthPredispositions = listOf("General preventive care: regular dental, kidney, and weight checks"),
+            exerciseNeeds = "Depends on lifestyle (indoor vs. outdoor) and temperament.",
+            groomingNeeds = "Weekly brushing, more often during shedding season.",
+            wikipediaTitle = "Cat",
+            extraAliases = listOf("House cat", "Domestic cat", "Tabby", "Calico")
+        )
+    )
+
+    fun localize(breed: BreedInfo, isGerman: Boolean): BreedInfo {
+        if (isGerman) return breed
+        val tr = translations[breed.id] ?: return breed
+        return breed.copy(
+            nameGerman = tr.nameEnglish,
+            originCountry = tr.originCountry,
+            category = tr.category,
+            characterTraits = tr.characterTraits,
+            temperamentDescription = tr.temperamentDescription,
+            typicalBodyLanguageQuirks = tr.typicalBodyLanguageQuirks,
+            typicalVocalizations = tr.typicalVocalizations,
+            healthPredispositions = tr.healthPredispositions,
+            exerciseNeedsGerman = tr.exerciseNeeds,
+            groomingNeedsGerman = tr.groomingNeeds,
+            wikipediaTitle = tr.wikipediaTitle ?: breed.wikipediaTitle,
+            aliases = (breed.aliases + tr.extraAliases + breed.nameGerman).distinct()
+        )
+    }
+
+    fun searchTerms(id: String): List<String> {
+        val tr = translations[id] ?: return emptyList()
+        return buildList {
+            add(tr.nameEnglish)
+            add(tr.category)
+            addAll(tr.characterTraits)
+            addAll(tr.extraAliases)
+        }
+    }
+}

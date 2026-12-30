@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.food.BrandFoodItem
 import com.example.data.food.PetFoodCatalog
+import com.example.data.food.PetFoodCatalogEnglishData
 import com.example.data.food.ToxicFoodDatabase
 import com.example.data.local.CustomFoodEntity
 import com.example.data.local.FoodDao
@@ -57,13 +58,25 @@ class FoodNutritionViewModel(
             lastIsGerman = currentIsGerman
             _opffStatusMessage.value = null
             _selectedFood.value?.let { selected ->
-                val updatedSource = when (selected.sourceLabel) {
-                    "Mein Futter", "My food" -> if (currentIsGerman) "Mein Futter" else "My food"
-                    "Markenkatalog", "Brand catalog" -> if (currentIsGerman) "Markenkatalog" else "Brand catalog"
-                    else -> selected.sourceLabel
-                }
-                if (updatedSource != selected.sourceLabel) {
-                    _selectedFood.value = selected.copy(sourceLabel = updatedSource)
+                if (selected.id.startsWith("brand_")) {
+                    val brandId = selected.id.removePrefix("brand_")
+                    val catalogItem = PetFoodCatalog.items.firstOrNull { it.id == brandId }
+                    if (catalogItem != null) {
+                        _selectedFood.value = selected.copy(
+                            title = catalogItem.displayName,
+                            foodType = PetFoodCatalogEnglishData.localizeFoodType(catalogItem.foodType, currentIsGerman),
+                            sourceLabel = if (currentIsGerman) "Markenkatalog" else "Brand catalog"
+                        )
+                    }
+                } else {
+                    val updatedSource = when (selected.sourceLabel) {
+                        "Mein Futter", "My food" -> if (currentIsGerman) "Mein Futter" else "My food"
+                        "Markenkatalog", "Brand catalog" -> if (currentIsGerman) "Markenkatalog" else "Brand catalog"
+                        else -> selected.sourceLabel
+                    }
+                    if (updatedSource != selected.sourceLabel) {
+                        _selectedFood.value = selected.copy(sourceLabel = updatedSource)
+                    }
                 }
             }
         }
@@ -240,6 +253,7 @@ class FoodNutritionViewModel(
         _calcSpecies.value = targetSpecies
         _calcWeightKg.value = pet.weightKg.coerceIn(0.5, if (targetSpecies == PetSpecies.CAT) 15.0 else 100.0)
         _calcActivityFactor.value = if (targetSpecies == PetSpecies.CAT) 1.2 else 1.6
+        _lifeStageFactor.value = 1.0
         clearMismatchedBrandSelection(targetSpecies)
     }
 
@@ -258,7 +272,8 @@ class FoodNutritionViewModel(
         return PetFoodCatalog.search(
             query = _brandSearchQuery.value,
             species = _calcSpecies.value,
-            foodType = _brandTypeFilter.value
+            foodType = _brandTypeFilter.value,
+            isGerman = isGerman()
         )
     }
 
@@ -283,7 +298,7 @@ class FoodNutritionViewModel(
             _isOpffSearching.value = true
             _opffStatusMessage.value = null
             try {
-                val result = openPetFoodFactsService.searchProducts(trimmed)
+                val result = openPetFoodFactsService.searchProducts(trimmed, isGerman = german)
                 if (opffSearchRequestId != requestId) return@launch
                 result.onSuccess { list ->
                     _opffResults.value = list
@@ -347,13 +362,15 @@ class FoodNutritionViewModel(
             _calcWeightKg.value = 15.0
             _calcActivityFactor.value = 1.6
         }
+        _lifeStageFactor.value = 1.0
         // Clear brand selection if species switched and selected brand belongs to the other species
         clearMismatchedBrandSelection(species)
     }
 
     fun setCalcWeight(weight: Double) {
         if (weight.isFinite() && weight > 0.0) {
-            _calcWeightKg.value = weight.coerceIn(0.5, 100.0)
+            val maxWeight = if (_calcSpecies.value == PetSpecies.CAT) 15.0 else 100.0
+            _calcWeightKg.value = weight.coerceIn(0.5, maxWeight)
         }
     }
 
@@ -365,7 +382,7 @@ class FoodNutritionViewModel(
 
     fun setLifeStageFactor(factor: Double) {
         if (factor.isFinite()) {
-            _lifeStageFactor.value = factor.coerceIn(0.8, 1.2)
+            _lifeStageFactor.value = factor.coerceIn(0.8, 2.0)
         }
     }
 
@@ -416,18 +433,30 @@ class FoodNutritionViewModel(
 
     fun getFilteredFoodItems(): List<ToxicFoodItem> {
         val query = _searchQuery.value.trim()
-        val directHits = ToxicFoodDatabase.search(query, _speciesFilter.value)
+        val german = isGerman()
+        val directHits = ToxicFoodDatabase.search(query, _speciesFilter.value, isGerman = german)
         if (directHits.isEmpty() && query.isNotEmpty()) {
-            return listOf(ToxicFoodDatabase.evaluateFoodQuery(query, _speciesFilter.value))
+            return listOf(ToxicFoodDatabase.evaluateFoodQuery(query, _speciesFilter.value, isGerman = german))
         }
         return directHits
+    }
+
+    fun getEffectiveMerFactor(): Double {
+        val stage = _lifeStageFactor.value
+        return when {
+            // FEDIAF growth uses a dedicated life-stage MER independent of adult activity/neutering.
+            stage >= 1.8 -> if (_calcSpecies.value == PetSpecies.CAT) 2.5 else 2.0
+            // Senior applies a moderate reduction while preventing MER from dropping below resting energy (RER).
+            stage < 0.95 -> (_calcActivityFactor.value * stage).coerceIn(1.05, 3.0)
+            else -> _calcActivityFactor.value.coerceIn(1.0, 3.0)
+        }
     }
 
     fun getNutritionCalculation(): ToxicFoodDatabase.CalorieRequirement {
         return ToxicFoodDatabase.calculateDailyNutrition(
             species = _calcSpecies.value,
             weightKg = _calcWeightKg.value,
-            activityFactor = (_calcActivityFactor.value * _lifeStageFactor.value).coerceIn(1.0, 2.4)
+            activityFactor = getEffectiveMerFactor()
         )
     }
 }

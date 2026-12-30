@@ -75,7 +75,7 @@ internal fun HeroBannerPickerSheet(
     onPickActivePetPhoto: () -> Unit
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(

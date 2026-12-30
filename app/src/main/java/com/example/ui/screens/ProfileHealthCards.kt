@@ -156,8 +156,11 @@ internal fun PetProfileDetailCard(
                         val speciesFallback = stringResource(
                             if (pet.species == "DOG") R.string.species_dog_chip else R.string.species_cat_chip
                         )
+                        val shownBreed = com.example.data.breed.BreedDatabase
+                            .displayBreedName(pet.breed, pet.species, isGerman)
+                            .ifBlank { speciesFallback }
                         Text(
-                            text = "${pet.breed.ifBlank { speciesFallback }} • $ageLabel",
+                            text = "$shownBreed • $ageLabel",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.9f),
                             maxLines = 1,

@@ -1,4 +1,4 @@
-PawLens is an ad-free, offline-first open-source app (Apache 2.0) for dog and cat owners (UI language: German).
+PawLens is an ad-free, offline-first open-source app (Apache 2.0) for dog and cat owners (English & German, selectable in Settings).
 
 Features:
 • Behavior Guide: Structured interpretation of ears, tail, eyes, mouth, posture, and everyday situations – with a dynamic header photo (active pet photo, real CC-licensed pet photos, or your own gallery photo).

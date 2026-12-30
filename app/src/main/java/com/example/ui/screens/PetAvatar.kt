@@ -92,7 +92,7 @@ internal fun PetAvatar(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+                val isGerman = AppLanguageStore.isGerman(context)
                 Icon(
                     imageVector = Icons.Rounded.Pets,
                     contentDescription = if (isDog) {

@@ -5,6 +5,7 @@ import android.net.Uri
 import com.example.data.ai.BreedLabelMapper
 import com.example.data.ai.VisionConfig
 import com.example.data.ai.VisionProvider
+import com.example.data.breed.BreedDatabase
 import com.example.data.privacy.ImageProcessingUtils
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.PetSpecies
@@ -39,24 +40,33 @@ class OpenVisionService(
     fun validateEndpointUrl(
         rawUrl: String,
         provider: VisionProvider,
-        allowLocalHttp: Boolean
+        allowLocalHttp: Boolean,
+        isGerman: Boolean = true
     ): ValidatedUrlResult {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) {
-            return ValidatedUrlResult(errorGerman = "Bitte eine gültige Server-URL eingeben.")
+            return ValidatedUrlResult(
+                errorGerman = if (isGerman) "Bitte eine gültige Server-URL eingeben." else "Please enter a valid server URL."
+            )
         }
 
         val uri = runCatching { URI(trimmed) }.getOrNull()
-            ?: return ValidatedUrlResult(errorGerman = "Die eingegebene URL hat kein gültiges Format.")
+            ?: return ValidatedUrlResult(
+                errorGerman = if (isGerman) "Die eingegebene URL hat kein gültiges Format." else "The entered URL does not have a valid format."
+            )
 
         val scheme = uri.scheme?.lowercase().orEmpty()
         val host = uri.host?.lowercase().orEmpty()
 
         if (host.isBlank()) {
-            return ValidatedUrlResult(errorGerman = "In der URL fehlt ein gültiger Hostname.")
+            return ValidatedUrlResult(
+                errorGerman = if (isGerman) "In der URL fehlt ein gültiger Hostname." else "The URL is missing a valid hostname."
+            )
         }
         if (!uri.userInfo.isNullOrBlank()) {
-            return ValidatedUrlResult(errorGerman = "Aus Sicherheitsgründen dürfen keine Zugangsdaten in der URL stehen.")
+            return ValidatedUrlResult(
+                errorGerman = if (isGerman) "Aus Sicherheitsgründen dürfen keine Zugangsdaten in der URL stehen." else "For security reasons, credentials are not allowed in the URL."
+            )
         }
 
         val isLoopback = host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2"
@@ -67,22 +77,40 @@ class OpenVisionService(
             "http" -> {
                 if (!provider.supportsLocalHttp) {
                     return ValidatedUrlResult(
-                        errorGerman = "${provider.labelDe} erfordert eine verschlüsselte HTTPS-Verbindung."
+                        errorGerman = if (isGerman) {
+                            "${provider.labelDe} erfordert eine verschlüsselte HTTPS-Verbindung."
+                        } else {
+                            "${provider.labelEn} requires an encrypted HTTPS connection."
+                        }
                     )
                 }
                 if (!allowLocalHttp) {
                     return ValidatedUrlResult(
-                        errorGerman = "Unverschlüsseltes HTTP ist deaktiviert. Nutze HTTPS oder aktiviere lokales HTTP."
+                        errorGerman = if (isGerman) {
+                            "Unverschlüsseltes HTTP ist deaktiviert. Nutze HTTPS oder aktiviere lokales HTTP."
+                        } else {
+                            "Unencrypted HTTP is disabled. Use HTTPS or enable local HTTP."
+                        }
                     )
                 }
                 if (!isLoopback) {
                     return ValidatedUrlResult(
-                        errorGerman = "Unverschlüsseltes HTTP ist nur für localhost, 127.0.0.1 oder 10.0.2.2 freigegeben. Für andere Server bitte HTTPS (z. B. Reverse Proxy oder Tailscale) nutzen."
+                        errorGerman = if (isGerman) {
+                            "Unverschlüsseltes HTTP ist nur für localhost, 127.0.0.1 oder 10.0.2.2 freigegeben. Für andere Server bitte HTTPS (z. B. Reverse Proxy oder Tailscale) nutzen."
+                        } else {
+                            "Unencrypted HTTP is only allowed for localhost, 127.0.0.1, or 10.0.2.2. For other servers, please use HTTPS (e.g. reverse proxy or Tailscale)."
+                        }
                     )
                 }
             }
             else -> {
-                return ValidatedUrlResult(errorGerman = "Es sind nur https://- (und lokal optional http://-) URLs erlaubt.")
+                return ValidatedUrlResult(
+                    errorGerman = if (isGerman) {
+                        "Es sind nur https://- (und lokal optional http://-) URLs erlaubt."
+                    } else {
+                        "Only https:// (and optionally local http://) URLs are allowed."
+                    }
+                )
             }
         }
 
@@ -98,19 +126,31 @@ class OpenVisionService(
         return ValidatedUrlResult(normalizedUrl = normalized)
     }
 
-    suspend fun testConnection(config: VisionConfig, apiKey: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun testConnection(
+        config: VisionConfig,
+        apiKey: String,
+        isGerman: Boolean = true
+    ): Result<String> = withContext(Dispatchers.IO) {
         if (config.provider == VisionProvider.NONE) {
-            return@withContext Result.failure(IllegalStateException("Bitte zuerst einen Anbieter auswählen."))
+            return@withContext Result.failure(
+                IllegalStateException(if (isGerman) "Bitte zuerst einen Anbieter auswählen." else "Please select a provider first.")
+            )
         }
-        val urlCheck = validateEndpointUrl(config.endpointUrl, config.provider, config.allowLocalHttp)
+        val urlCheck = validateEndpointUrl(config.endpointUrl, config.provider, config.allowLocalHttp, isGerman)
         val endpoint = urlCheck.normalizedUrl
-            ?: return@withContext Result.failure(IllegalArgumentException(urlCheck.errorGerman ?: "Ungültige URL."))
+            ?: return@withContext Result.failure(
+                IllegalArgumentException(urlCheck.errorGerman ?: if (isGerman) "Ungültige URL." else "Invalid URL.")
+            )
 
         if (config.provider.requiresApiKey && apiKey.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Bitte einen eigenen API-Schlüssel eingeben."))
+            return@withContext Result.failure(
+                IllegalArgumentException(if (isGerman) "Bitte einen eigenen API-Schlüssel eingeben." else "Please enter your API key.")
+            )
         }
         if (config.modelName.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Bitte einen Modellnamen angeben."))
+            return@withContext Result.failure(
+                IllegalArgumentException(if (isGerman) "Bitte einen Modellnamen angeben." else "Please enter a model name.")
+            )
         }
 
         try {
@@ -135,7 +175,7 @@ class OpenVisionService(
                         JSONArray().put(
                             JSONObject().apply {
                                 put("role", "user")
-                                put("content", "Antworte nur mit OK.")
+                                put("content", if (isGerman) "Antworte nur mit OK." else "Reply only with OK.")
                             }
                         )
                     )
@@ -146,20 +186,47 @@ class OpenVisionService(
             client.newCall(request).execute().use { response ->
                 if (response.code in 300..399) {
                     return@withContext Result.failure(
-                        IllegalStateException("Weiterleitungen (HTTP ${response.code}) werden aus Sicherheitsgründen blockiert. Bitte die direkte Ziel-URL eingeben.")
+                        IllegalStateException(
+                            if (isGerman) {
+                                "Weiterleitungen (HTTP ${response.code}) werden aus Sicherheitsgründen blockiert. Bitte die direkte Ziel-URL eingeben."
+                            } else {
+                                "Redirects (HTTP ${response.code}) are blocked for security reasons. Please enter the direct target URL."
+                            }
+                        )
                     )
                 }
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        IllegalStateException("Server antwortete mit HTTP ${response.code}. Bitte URL, Modellname und Schlüssel prüfen.")
+                        IllegalStateException(
+                            if (isGerman) {
+                                "Server antwortete mit HTTP ${response.code}. Bitte URL, Modellname und Schlüssel prüfen."
+                            } else {
+                                "Server responded with HTTP ${response.code}. Please check URL, model name, and API key."
+                            }
+                        )
                     )
                 }
-                Result.success("Verbindung zu ${config.provider.labelDe} erfolgreich geprüft (ohne Foto-Upload).")
+                val providerLabel = config.provider.label(isGerman)
+                Result.success(
+                    if (isGerman) {
+                        "Verbindung zu $providerLabel erfolgreich geprüft (ohne Foto-Upload)."
+                    } else {
+                        "Connection to $providerLabel verified successfully (without uploading any photo)."
+                    }
+                )
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
-            Result.failure(IllegalStateException("Verbindung fehlgeschlagen (${e.javaClass.simpleName}). Bitte URL und Netzwerk prüfen."))
+            Result.failure(
+                IllegalStateException(
+                    if (isGerman) {
+                        "Verbindung fehlgeschlagen (${e.javaClass.simpleName}). Bitte URL und Netzwerk prüfen."
+                    } else {
+                        "Connection failed (${e.javaClass.simpleName}). Please check the URL and network connection."
+                    }
+                )
+            )
         }
     }
 
@@ -169,23 +236,36 @@ class OpenVisionService(
         apiKey: String,
         species: PetSpecies,
         imageDescription: String,
-        imageUri: Uri
+        imageUri: Uri,
+        isGerman: Boolean = true
     ): Result<BehaviorAnalysisResult> = withContext(Dispatchers.IO) {
-        val urlCheck = validateEndpointUrl(config.endpointUrl, config.provider, config.allowLocalHttp)
+        val urlCheck = validateEndpointUrl(config.endpointUrl, config.provider, config.allowLocalHttp, isGerman)
         val endpoint = urlCheck.normalizedUrl
-            ?: return@withContext Result.failure(IllegalArgumentException(urlCheck.errorGerman ?: "Ungültige URL."))
+            ?: return@withContext Result.failure(
+                IllegalArgumentException(urlCheck.errorGerman ?: if (isGerman) "Ungültige URL." else "Invalid URL.")
+            )
 
         if (config.provider.requiresApiKey && apiKey.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Es ist kein API-Schlüssel hinterlegt."))
+            return@withContext Result.failure(
+                IllegalArgumentException(if (isGerman) "Es ist kein API-Schlüssel hinterlegt." else "No API key is stored.")
+            )
         }
         if (config.modelName.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Es ist kein Modellname konfiguriert."))
+            return@withContext Result.failure(
+                IllegalArgumentException(if (isGerman) "Es ist kein Modellname konfiguriert." else "No model name is configured.")
+            )
         }
 
         val imageBase64 = encodeResizedJpegBase64(context, imageUri)
-            ?: return@withContext Result.failure(IllegalArgumentException("Das Foto konnte nicht für den Versand vorbereitet werden."))
+            ?: return@withContext Result.failure(
+                IllegalArgumentException(
+                    if (isGerman) "Das Foto konnte nicht für den Versand vorbereitet werden."
+                    else "Could not prepare the photo for upload."
+                )
+            )
 
-        val prompt = buildGermanPrompt(species, imageDescription)
+        val prompt = buildVisionPrompt(species, imageDescription, isGerman)
+        val providerLabel = config.provider.label(isGerman)
 
         try {
             val payload = if (config.provider == VisionProvider.OLLAMA) {
@@ -198,31 +278,58 @@ class OpenVisionService(
             client.newCall(request).execute().use { response ->
                 if (response.code in 300..399) {
                     return@withContext Result.failure(
-                        IllegalStateException("Weiterleitungen (HTTP ${response.code}) werden aus Sicherheitsgründen blockiert. Bitte die direkte Ziel-URL eingeben.")
+                        IllegalStateException(
+                            if (isGerman) {
+                                "Weiterleitungen (HTTP ${response.code}) werden aus Sicherheitsgründen blockiert. Bitte die direkte Ziel-URL eingeben."
+                            } else {
+                                "Redirects (HTTP ${response.code}) are blocked for security reasons. Please enter the direct target URL."
+                            }
+                        )
                     )
                 }
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        IllegalStateException("Der Bilddienst antwortete mit HTTP ${response.code}. Bitte Einstellungen und Schlüssel prüfen.")
+                        IllegalStateException(
+                            if (isGerman) {
+                                "Der Bilddienst antwortete mit HTTP ${response.code}. Bitte Einstellungen und Schlüssel prüfen."
+                            } else {
+                                "The vision service responded with HTTP ${response.code}. Please check settings and key."
+                            }
+                        )
                     )
                 }
                 val rawBody = readResponseBounded(response, MAX_RESPONSE_BYTES)
                     ?: return@withContext Result.failure(
-                        IllegalStateException("Die Antwort des Bilddienstes war zu groß und wurde aus Sicherheitsgründen verworfen.")
+                        IllegalStateException(
+                            if (isGerman) {
+                                "Die Antwort des Bilddienstes war zu groß und wurde aus Sicherheitsgründen verworfen."
+                            } else {
+                                "The vision service response was too large and was discarded for safety."
+                            }
+                        )
                     )
                 val modelText = extractAssistantContent(rawBody, config.provider)
                 if (modelText.isBlank()) {
                     return@withContext Result.failure(
-                        IllegalStateException("Der Bilddienst lieferte keine lesbare Antwort zurück.")
+                        IllegalStateException(
+                            if (isGerman) "Der Bilddienst lieferte keine lesbare Antwort zurück."
+                            else "The vision service did not return a readable answer."
+                        )
                     )
                 }
-                Result.success(parseVisionJsonResponse(modelText, config.provider.labelDe))
+                Result.success(parseVisionJsonResponse(modelText, providerLabel, isGerman))
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
             Result.failure(
-                IllegalStateException("Fehler bei der Bildanalyse über ${config.provider.labelDe} (${e.javaClass.simpleName}). Bitte Verbindung und Einstellungen prüfen.")
+                IllegalStateException(
+                    if (isGerman) {
+                        "Fehler bei der Bildanalyse über $providerLabel (${e.javaClass.simpleName}). Bitte Verbindung und Einstellungen prüfen."
+                    } else {
+                        "Image analysis error via $providerLabel (${e.javaClass.simpleName}). Please check connection and settings."
+                    }
+                )
             )
         }
     }
@@ -232,23 +339,36 @@ class OpenVisionService(
         config: VisionConfig,
         apiKey: String,
         imageUri: Uri,
-        ocrTextHint: String
+        ocrTextHint: String,
+        isGerman: Boolean = true
     ): Result<String> = withContext(Dispatchers.IO) {
-        val urlCheck = validateEndpointUrl(config.endpointUrl, config.provider, config.allowLocalHttp)
+        val urlCheck = validateEndpointUrl(config.endpointUrl, config.provider, config.allowLocalHttp, isGerman)
         val endpoint = urlCheck.normalizedUrl
-            ?: return@withContext Result.failure(IllegalArgumentException(urlCheck.errorGerman ?: "Ungültige URL."))
+            ?: return@withContext Result.failure(
+                IllegalArgumentException(urlCheck.errorGerman ?: if (isGerman) "Ungültige URL." else "Invalid URL.")
+            )
 
         if (config.provider.requiresApiKey && apiKey.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Es ist kein API-Schlüssel hinterlegt."))
+            return@withContext Result.failure(
+                IllegalArgumentException(if (isGerman) "Es ist kein API-Schlüssel hinterlegt." else "No API key is stored.")
+            )
         }
         if (config.modelName.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Es ist kein Modellname konfiguriert."))
+            return@withContext Result.failure(
+                IllegalArgumentException(if (isGerman) "Es ist kein Modellname konfiguriert." else "No model name is configured.")
+            )
         }
 
         val imageBase64 = encodeResizedJpegBase64(context, imageUri, MAX_PASSPORT_DIMENSION_PX)
-            ?: return@withContext Result.failure(IllegalArgumentException("Das Tierpass-Foto konnte nicht für den Versand vorbereitet werden."))
+            ?: return@withContext Result.failure(
+                IllegalArgumentException(
+                    if (isGerman) "Das Tierpass-Foto konnte nicht für den Versand vorbereitet werden."
+                    else "Could not prepare the passport photo for upload."
+                )
+            )
 
-        val prompt = buildPassportPrompt(ocrTextHint)
+        val prompt = buildPassportPrompt(ocrTextHint, isGerman)
+        val providerLabel = config.provider.label(isGerman)
 
         try {
             val payload = if (config.provider == VisionProvider.OLLAMA) {
@@ -261,22 +381,37 @@ class OpenVisionService(
             client.newCall(request).execute().use { response ->
                 if (response.code in 300..399) {
                     return@withContext Result.failure(
-                        IllegalStateException("Weiterleitungen (HTTP ${response.code}) werden aus Sicherheitsgründen blockiert.")
+                        IllegalStateException(
+                            if (isGerman) {
+                                "Weiterleitungen (HTTP ${response.code}) werden aus Sicherheitsgründen blockiert."
+                            } else {
+                                "Redirects (HTTP ${response.code}) are blocked for security reasons."
+                            }
+                        )
                     )
                 }
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        IllegalStateException("Der Bilddienst antwortete mit HTTP ${response.code}.")
+                        IllegalStateException(
+                            if (isGerman) "Der Bilddienst antwortete mit HTTP ${response.code}."
+                            else "The vision service responded with HTTP ${response.code}."
+                        )
                     )
                 }
                 val rawBody = readResponseBounded(response, MAX_RESPONSE_BYTES)
                     ?: return@withContext Result.failure(
-                        IllegalStateException("Die Antwort des Bilddienstes war zu groß und wurde verworfen.")
+                        IllegalStateException(
+                            if (isGerman) "Die Antwort des Bilddienstes war zu groß und wurde verworfen."
+                            else "The vision service response was too large and was discarded."
+                        )
                     )
                 val modelText = extractAssistantContent(rawBody, config.provider)
                 if (modelText.isBlank()) {
                     return@withContext Result.failure(
-                        IllegalStateException("Der Bilddienst lieferte keine lesbare Antwort zurück.")
+                        IllegalStateException(
+                            if (isGerman) "Der Bilddienst lieferte keine lesbare Antwort zurück."
+                            else "The vision service did not return a readable answer."
+                        )
                     )
                 }
                 Result.success(modelText)
@@ -285,7 +420,13 @@ class OpenVisionService(
             throw ce
         } catch (e: Exception) {
             Result.failure(
-                IllegalStateException("Fehler beim Auslesen über ${config.provider.labelDe} (${e.javaClass.simpleName}).")
+                IllegalStateException(
+                    if (isGerman) {
+                        "Fehler beim Auslesen über $providerLabel (${e.javaClass.simpleName})."
+                    } else {
+                        "Error reading passport via $providerLabel (${e.javaClass.simpleName})."
+                    }
+                )
             )
         }
     }
@@ -372,9 +513,14 @@ class OpenVisionService(
         }
     }
 
-    private fun buildGermanPrompt(species: PetSpecies, imageDescription: String): String {
-        val userHint = sanitizePromptHint(imageDescription)
-        return """
+    private fun buildVisionPrompt(
+        species: PetSpecies,
+        imageDescription: String,
+        isGerman: Boolean = true
+    ): String {
+        val userHint = sanitizePromptHint(imageDescription, isGerman)
+        return if (isGerman) {
+            """
 Du bist eine sachliche, deutschsprachige Hilfefunktion für Hunde- und Katzenhalter.
 Analysiere das beigefügte Foto ehrlich und vorsichtig.
 
@@ -399,18 +545,48 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesen Feldern:
   "whatToAvoid": ["max 2 konkrete Hinweise"],
   "expertBioInsight": "kurzer, sachlicher Zusatzhinweis"
 }
-        """.trimIndent()
+            """.trimIndent()
+        } else {
+            """
+You are a clear, objective assistant for dog and cat owners.
+Analyze the attached photo honestly and carefully.
+
+Important rules:
+- Reply exclusively in natural, clear English.
+- If you recognize a mixed breed or cross (e.g. Cockapoo = Cocker Spaniel + Poodle, Labradoodle, Maltipoo) or feel uncertain, state that openly — never invent a purebred match.
+- A single still photo shows no motion or sound. If behavior cannot be reliably read, set emotionCategory to "UNKLAR" and stressLevel to 0.
+- Do not make a medical diagnosis.
+- User context: preselected species "${species.localizedName(false)}", description: "$userHint".
+
+Reply exclusively as a valid JSON object with these exact keys:
+{
+  "species": "Dog" or "Cat" or "Unclear",
+  "breed": "probable breed or mixed breed (in English)",
+  "confidencePercent": 0 to 100,
+  "emotionTitle": "short title in English",
+  "emotionCategory": "WOHLBEFINDEN" | "SPIEL_AUFREGUNG" | "STRESS_BESCHWICHTIGUNG" | "WARNUNG_DISTANZ" | "UNKLAR",
+  "stressLevel": 0 to 10,
+  "summaryGerman": "1-2 clear sentences on breed/appearance and visible mood",
+  "detailedMeaning": "brief honest explanation including limitations of a still image",
+  "whatToDo": ["max 3 practical tips"],
+  "whatToAvoid": ["max 2 practical cautions"],
+  "expertBioInsight": "brief, helpful extra note"
+}
+            """.trimIndent()
+        }
     }
 
-    private fun buildPassportPrompt(ocrTextHint: String): String {
+    private fun buildPassportPrompt(ocrTextHint: String, isGerman: Boolean = true): String {
+        val fallbackOcrText = if (isGerman) "kein OCR-Vortext" else "no OCR pre-text"
         val sanitizedOcr = ocrTextHint
             .replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
             .replace("\"", "'")
             .trim()
             .take(1500)
-            .ifBlank { "kein OCR-Vortext" }
+            .ifBlank { fallbackOcrText }
 
-        return """
+        return if (isGerman) {
+            """
 Du liest ein Foto eines deutschen bzw. europäischen Heimtierausweises / Impfpasses aus.
 Ergänze und korrigiere handschriftliche Einträge, Aufkleber und Tabellen (auch "Gültig bis"-Spalten).
 Erfinde niemals Daten, die nicht sichtbar sind. Lasse unbekannte Felder einfach leer ("" oder null).
@@ -437,7 +613,37 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesem Schema:
     }
   ]
 }
-        """.trimIndent()
+            """.trimIndent()
+        } else {
+            """
+You are extracting data from a photo of a pet passport / vaccination booklet.
+Fill in and clean up handwritten entries, vaccine stickers, and tables (including "Valid until" columns).
+Never invent data that is not visible. Leave unknown fields empty ("" or null).
+
+Preliminary text from offline OCR for orientation:
+"$sanitizedOcr"
+
+Reply exclusively as a valid JSON object matching this exact schema:
+{
+  "petName": "pet name or empty",
+  "species": "Dog" or "Cat" or "Unclear",
+  "breed": "breed in English or empty",
+  "birthYear": 2021 or null,
+  "chipNumber": "15-digit microchip number without spaces or empty",
+  "weightKg": 12.5 or null,
+  "notes": "short note (e.g. coat color, vet clinic) or empty",
+  "entries": [
+    {
+      "category": "IMPFUNG" | "WURMKUR" | "GEWICHT" | "TIERARZT",
+      "title": "e.g. Rabies vaccination or DHPPi + L4 (in English)",
+      "date": "YYYY-MM-DD or DD.MM.YYYY",
+      "nextDueDate": "YYYY-MM-DD or DD.MM.YYYY or empty",
+      "notes": "vaccine / batch / clinic or empty"
+    }
+  ]
+}
+            """.trimIndent()
+        }
     }
 
     internal fun extractAssistantContent(rawBody: String, provider: VisionProvider): String {
@@ -465,7 +671,11 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesem Schema:
         }.getOrDefault("")
     }
 
-    internal fun parseVisionJsonResponse(modelText: String, providerLabel: String): BehaviorAnalysisResult {
+    internal fun parseVisionJsonResponse(
+        modelText: String,
+        providerLabel: String,
+        isGerman: Boolean = true
+    ): BehaviorAnalysisResult {
         val cleaned = modelText
             .trim()
             .removePrefix("```json")
@@ -483,26 +693,44 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesem Schema:
         val parsed = jsonCandidate?.let { runCatching { JSONObject(it) }.getOrNull() }
         if (parsed == null) {
             return BehaviorAnalysisResult(
-                emotionTitle = "Antwort von $providerLabel",
+                emotionTitle = if (isGerman) "Antwort von $providerLabel" else "Response from $providerLabel",
                 emotionCategory = "UNKLAR",
                 confidencePercent = 0,
                 stressLevel = 0,
-                summaryGerman = cleaned.take(450).ifBlank { "Es wurde keine auswertbare Textantwort empfangen." },
-                detailedMeaning = "Das gewählte Modell hat nicht im erwarteten JSON-Format geantwortet. Die Texteinschätzung wird daher direkt und ohne Stress-Skala angezeigt.",
-                whatToDo = listOf(
+                summaryGerman = cleaned.take(450).ifBlank {
+                    if (isGerman) "Es wurde keine auswertbare Textantwort empfangen."
+                    else "No readable text response was received."
+                },
+                detailedMeaning = if (isGerman) {
+                    "Das gewählte Modell hat nicht im erwarteten JSON-Format geantwortet. Die Texteinschätzung wird daher direkt und ohne Stress-Skala angezeigt."
+                } else {
+                    "The selected model did not reply in the expected JSON format. The plain-text assessment is shown directly without a stress scale."
+                },
+                whatToDo = if (isGerman) listOf(
                     "Die Haltung zusätzlich im Tab „Merkmale“ gegenchecken.",
                     "Bei Unsicherheit oder Stresssymptomen fachlichen Rat einholen."
+                ) else listOf(
+                    "Cross-check posture cues in the Features tab.",
+                    "Seek professional advice if uncertain or if stress signs persist."
                 ),
-                whatToAvoid = listOf(
+                whatToAvoid = if (isGerman) listOf(
                     "Die Antwort eines externen Sprachmodells nicht als Diagnose verstehen."
+                ) else listOf(
+                    "Do not treat an external language model's response as a diagnosis."
                 ),
-                expertBioInsight = "Quelle: $providerLabel (von dir aktiviert, nicht Google).",
+                expertBioInsight = if (isGerman) {
+                    "Quelle: $providerLabel (von dir aktiviert, nicht Google)."
+                } else {
+                    "Source: $providerLabel (enabled by you, not Google)."
+                },
                 isOfflineEngine = false
             )
         }
 
         val breedRaw = parsed.optString("breed").trim().ifBlank { null }
-        val matchedBreed = breedRaw?.let { BreedLabelMapper.matchBreed(it) }
+        val matchedBreed = breedRaw?.let { BreedLabelMapper.matchBreed(it) }?.let {
+            BreedDatabase.localize(it, isGerman)
+        }
         val validCategories = setOf(
             "WOHLBEFINDEN",
             "SPIEL_AUFREGUNG",
@@ -516,36 +744,66 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesem Schema:
         val stress = if (emotionCategory == "UNKLAR") 0 else parsed.optInt("stressLevel", 0).coerceIn(0, 10)
 
         val whatToDo = jsonArrayToList(parsed.optJSONArray("whatToDo"))
-            .ifEmpty { listOf("Beobachte Ohren, Rute und Blick zusätzlich in Bewegung.") }
+            .ifEmpty {
+                listOf(
+                    if (isGerman) "Beobachte Ohren, Rute und Blick zusätzlich in Bewegung."
+                    else "Also observe ears, tail, and gaze while in motion."
+                )
+            }
         val whatToAvoid = jsonArrayToList(parsed.optJSONArray("whatToAvoid"))
-            .ifEmpty { listOf("Nicht allein aus einem Einzelfoto auf Stress oder Sicherheit schließen.") }
+            .ifEmpty {
+                listOf(
+                    if (isGerman) "Nicht allein aus einem Einzelfoto auf Stress oder Sicherheit schließen."
+                    else "Do not conclude stress or safety from a single photo alone."
+                )
+            }
 
         val summaryBase = parsed.optString("summaryGerman")
-            .ifBlank { "Einschätzung durch $providerLabel abgeschlossen." }
+            .ifBlank {
+                if (isGerman) "Einschätzung durch $providerLabel abgeschlossen."
+                else "Assessment completed by $providerLabel."
+            }
         val fullSummary = buildString {
             if (breedRaw != null) {
-                append("Mögliche Rasse lt. $providerLabel: $breedRaw\n\n")
+                append(
+                    if (isGerman) "Mögliche Rasse lt. $providerLabel: $breedRaw\n\n"
+                    else "Possible breed per $providerLabel: $breedRaw\n\n"
+                )
             }
             append(summaryBase)
             if (matchedBreed != null) {
-                append("\n\nRasse-Hinweis (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}")
+                append(
+                    if (isGerman) "\n\nRasse-Hinweis (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}"
+                    else "\n\nBreed note (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}"
+                )
             }
         }
 
         return BehaviorAnalysisResult(
-            emotionTitle = parsed.optString("emotionTitle").ifBlank { "Einschätzung ($providerLabel)" },
+            emotionTitle = parsed.optString("emotionTitle").ifBlank {
+                if (isGerman) "Einschätzung ($providerLabel)" else "Assessment ($providerLabel)"
+            },
             emotionCategory = emotionCategory,
             confidencePercent = confidence,
             stressLevel = stress,
             summaryGerman = fullSummary,
             detailedMeaning = parsed.optString("detailedMeaning")
-                .ifBlank { "Hinweis: Ein einzelnes Standfoto kann Bewegung, Lautäußerungen und Kontext nicht vollständig abbilden." },
+                .ifBlank {
+                    if (isGerman) {
+                        "Hinweis: Ein einzelnes Standfoto kann Bewegung, Lautäußerungen und Kontext nicht vollständig abbilden."
+                    } else {
+                        "Note: A single still photo cannot fully capture movement, vocalizations, and context."
+                    }
+                },
             whatToDo = whatToDo,
             whatToAvoid = whatToAvoid,
             expertBioInsight = parsed.optString("expertBioInsight")
-                .ifBlank { "Ausgewertet über $providerLabel (von dir aktiviert, ohne Google)." },
+                .ifBlank {
+                    if (isGerman) "Ausgewertet über $providerLabel (von dir aktiviert, ohne Google)."
+                    else "Evaluated via $providerLabel (enabled by you, without Google)."
+                },
             isOfflineEngine = false,
-            breedName = breedRaw ?: matchedBreed?.nameGerman,
+            breedName = matchedBreed?.nameGerman ?: breedRaw,
             breedQuirks = matchedBreed?.typicalBodyLanguageQuirks
         )
     }
@@ -585,13 +843,13 @@ Antworte ausschließlich als gültiges JSON-Objekt mit genau diesem Schema:
         private const val MAX_RESPONSE_BYTES = 1024 * 1024
         private const val MAX_PROMPT_HINT_CHARS = 500
 
-        internal fun sanitizePromptHint(raw: String): String {
+        internal fun sanitizePromptHint(raw: String, isGerman: Boolean = true): String {
             return raw
                 .replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
                 .replace("\"", "'")
                 .trim()
                 .take(MAX_PROMPT_HINT_CHARS)
-                .ifBlank { "keine zusätzliche Beschreibung" }
+                .ifBlank { if (isGerman) "keine zusätzliche Beschreibung" else "no additional description" }
         }
 
         internal fun readResponseBounded(response: okhttp3.Response, maxBytes: Int): String? {

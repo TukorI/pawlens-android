@@ -238,7 +238,7 @@ fun PawSpeciesTag(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val label = when (species) {
         "DOG" -> if (isGerman) "Hund" else "Dog"
         "CAT" -> if (isGerman) "Katze" else "Cat"

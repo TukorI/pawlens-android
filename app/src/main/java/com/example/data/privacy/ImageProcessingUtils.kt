@@ -60,28 +60,33 @@ object ImageProcessingUtils {
         maxDimensionPx: Int
     ): Bitmap {
         val safeMaxDim = maxDimensionPx.coerceAtLeast(64)
+        val isGerman = AppLanguageStore.isGerman(context)
 
         // Direct file URIs don't need copying to cache.
         if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
             val directFile = File(uri.path.orEmpty())
             if (directFile.exists() && directFile.length() > 0L) {
-                return decodeFromFileOrThrow(directFile, safeMaxDim)
+                return decodeFromFileOrThrow(directFile, safeMaxDim, isGerman)
             }
         }
 
         // Copy content URI stream ONCE to a bounded temporary cache file.
-        val tempSource = copyUriToBoundedTempFile(context, uri)
+        val tempSource = copyUriToBoundedTempFile(context, uri, isGerman)
         return try {
-            decodeFromFileOrThrow(tempSource, safeMaxDim)
+            decodeFromFileOrThrow(tempSource, safeMaxDim, isGerman)
         } finally {
             tempSource.delete()
         }
     }
 
-    private fun copyUriToBoundedTempFile(context: Context, uri: Uri): File {
-        val cacheDir = context.cacheDir ?: throw IOException("Kein lokaler Zwischenspeicher verfügbar.")
+    private fun copyUriToBoundedTempFile(context: Context, uri: Uri, isGerman: Boolean): File {
+        val cacheDir = context.cacheDir ?: throw IOException(
+            if (isGerman) "Kein lokaler Zwischenspeicher verfügbar." else "No local cache directory available."
+        )
         if (!cacheDir.exists() && !cacheDir.mkdirs()) {
-            throw IOException("Zwischenspeicher konnte nicht erstellt werden.")
+            throw IOException(
+                if (isGerman) "Zwischenspeicher konnte nicht erstellt werden." else "Could not create local cache directory."
+            )
         }
         val tempFile = File.createTempFile("pawlens_img_", ".src", cacheDir)
         var success = false
@@ -89,10 +94,19 @@ object ImageProcessingUtils {
             val stream = try {
                 context.contentResolver.openInputStream(uri)
             } catch (_: SecurityException) {
-                throw IllegalArgumentException("Auf das ausgewählte Foto darf nicht zugegriffen werden. Bitte wähle es erneut aus.")
+                throw IllegalArgumentException(
+                    if (isGerman) "Auf das ausgewählte Foto darf nicht zugegriffen werden. Bitte wähle es erneut aus."
+                    else "Cannot access the selected photo. Please select it again."
+                )
             } catch (_: IOException) {
-                throw IllegalArgumentException("Das ausgewählte Foto konnte nicht geöffnet werden.")
-            } ?: throw IllegalArgumentException("Das ausgewählte Foto konnte nicht geöffnet werden.")
+                throw IllegalArgumentException(
+                    if (isGerman) "Das ausgewählte Foto konnte nicht geöffnet werden."
+                    else "Could not open the selected photo."
+                )
+            } ?: throw IllegalArgumentException(
+                if (isGerman) "Das ausgewählte Foto konnte nicht geöffnet werden."
+                else "Could not open the selected photo."
+            )
 
             stream.use { input ->
                 FileOutputStream(tempFile).use { output ->
@@ -103,13 +117,19 @@ object ImageProcessingUtils {
                         if (read == -1) break
                         totalBytes += read
                         if (totalBytes > MAX_SOURCE_BYTES) {
-                            throw IllegalArgumentException("Das ausgewählte Foto ist größer als 25 MB.")
+                            throw IllegalArgumentException(
+                                if (isGerman) "Das ausgewählte Foto ist größer als 25 MB."
+                                else "The selected photo exceeds 25 MB."
+                            )
                         }
                         output.write(buffer, 0, read)
                     }
                     output.flush()
                     if (totalBytes == 0L) {
-                        throw IllegalArgumentException("Die ausgewählte Datei ist leer.")
+                        throw IllegalArgumentException(
+                            if (isGerman) "Die ausgewählte Datei ist leer."
+                            else "The selected file is empty."
+                        )
                     }
                 }
             }
@@ -122,14 +142,14 @@ object ImageProcessingUtils {
         }
     }
 
-    private fun decodeFromFileOrThrow(file: File, maxDimensionPx: Int): Bitmap {
+    private fun decodeFromFileOrThrow(file: File, maxDimensionPx: Int, isGerman: Boolean): Bitmap {
         // On API 28+, prefer ImageDecoder first: handles HEIC/HEIF/AVIF/WebP/10-bit JPEG and EXIF orientation natively.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val decodedWithImageDecoder = runCatching {
                 decodeWithImageDecoder(file, maxDimensionPx)
             }.getOrNull()
             if (decodedWithImageDecoder != null) {
-                return ensureSoftwareArgbBitmap(decodedWithImageDecoder)
+                return ensureSoftwareArgbBitmap(decodedWithImageDecoder, isGerman)
             }
         }
 
@@ -140,7 +160,8 @@ object ImageProcessingUtils {
             BitmapFactory.decodeStream(input, null, bounds)
         }
         require(bounds.outWidth > 0 && bounds.outHeight > 0) {
-            "Die ausgewählte Datei ist kein unterstütztes Bildformat (z. B. JPEG, PNG oder WebP)."
+            if (isGerman) "Die ausgewählte Datei ist kein unterstütztes Bildformat (z. B. JPEG, PNG oder WebP)."
+            else "The selected file is not a supported image format (e.g. JPEG, PNG, or WebP)."
         }
 
         var sampleSize = 1
@@ -170,13 +191,16 @@ object ImageProcessingUtils {
         }
 
         val validBitmap = decoded
-            ?: throw IllegalArgumentException("Das ausgewählte Foto konnte nicht geladen werden (Format oder Speicherproblem).")
+            ?: throw IllegalArgumentException(
+                if (isGerman) "Das ausgewählte Foto konnte nicht geladen werden (Format oder Speicherproblem)."
+                else "Could not load the selected photo (format or memory issue)."
+            )
 
         val transformed = scaleAndOrientBitmap(validBitmap, maxDimensionPx, exifOrientation)
         if (transformed !== validBitmap) {
             validBitmap.recycle()
         }
-        return ensureSoftwareArgbBitmap(transformed)
+        return ensureSoftwareArgbBitmap(transformed, isGerman)
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
@@ -209,15 +233,18 @@ object ImageProcessingUtils {
 
     fun decodeBytesOrientedBitmapOrThrow(
         bytes: ByteArray,
-        maxDimensionPx: Int
+        maxDimensionPx: Int,
+        isGerman: Boolean = true
     ): Bitmap {
-        require(bytes.isNotEmpty()) { "Die ausgewählte Datei ist leer." }
+        require(bytes.isNotEmpty()) {
+            if (isGerman) "Die ausgewählte Datei ist leer." else "The selected file is empty."
+        }
         val safeMaxDim = maxDimensionPx.coerceAtLeast(64)
         val exifOrientation = ByteArrayInputStream(bytes).use { readExifOrientation(it) }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         require(bounds.outWidth > 0 && bounds.outHeight > 0) {
-            "Die ausgewählte Datei ist kein unterstütztes Bildformat."
+            if (isGerman) "Die ausgewählte Datei ist kein unterstütztes Bildformat." else "The selected file is not a supported image format."
         }
         var sampleSize = 1
         val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
@@ -243,15 +270,17 @@ object ImageProcessingUtils {
             }
         }
         val validBitmap = decoded
-            ?: throw IllegalArgumentException("Das ausgewählte Foto konnte nicht geladen werden.")
+            ?: throw IllegalArgumentException(
+                if (isGerman) "Das ausgewählte Foto konnte nicht geladen werden." else "Could not load the selected photo."
+            )
         val transformed = scaleAndOrientBitmap(validBitmap, safeMaxDim, exifOrientation)
         if (transformed !== validBitmap) {
             validBitmap.recycle()
         }
-        return ensureSoftwareArgbBitmap(transformed)
+        return ensureSoftwareArgbBitmap(transformed, isGerman)
     }
 
-    private fun ensureSoftwareArgbBitmap(bitmap: Bitmap): Bitmap {
+    private fun ensureSoftwareArgbBitmap(bitmap: Bitmap, isGerman: Boolean): Bitmap {
         val needsCopy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             bitmap.config == Bitmap.Config.HARDWARE || bitmap.config != Bitmap.Config.ARGB_8888
         } else {
@@ -259,7 +288,10 @@ object ImageProcessingUtils {
         }
         if (!needsCopy) return bitmap
         val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
-            ?: throw IllegalArgumentException("Das ausgewählte Foto konnte nicht für die Anzeige vorbereitet werden.")
+            ?: throw IllegalArgumentException(
+                if (isGerman) "Das ausgewählte Foto konnte nicht für die Anzeige vorbereitet werden."
+                else "Could not prepare the selected photo for display."
+            )
         if (copy !== bitmap) {
             bitmap.recycle()
         }
@@ -352,7 +384,11 @@ object ImageProcessingUtils {
         targetFile: File,
         maxDimensionPx: Int = 1440,
         quality: Int = 86,
-        errorMessage: String = "Das Foto konnte nicht gespeichert werden."
+        errorMessage: String = if (AppLanguageStore.isGerman(context)) {
+            "Das Foto konnte nicht gespeichert werden."
+        } else {
+            "Could not save the photo."
+        }
     ): File {
         val bitmap = decodeSampledOrientedBitmapOrThrow(context, sourceUri, maxDimensionPx)
         val tempFile = File(targetFile.parentFile ?: context.cacheDir, "${targetFile.name}.tmp")

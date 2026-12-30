@@ -210,34 +210,7 @@ class PetProfileViewModel(
         _backupMessage.value = null
     }
 
-    fun openProPrompt(reason: ProFeatureReason) {
-        proAccessManager.requestProPrompt(reason)
-    }
-
-    fun dismissProPrompt() {
-        proAccessManager.dismissProPrompt()
-    }
-
-    fun confirmSupporterPro() {
-        proAccessManager.unlockAsSupporter()
-        proAccessManager.dismissProPrompt()
-        _operationIsError.value = false
-        _operationMessage.value = AppLanguageStore.wrapContext(appContext).getString(R.string.pro_unlocked_toast)
-    }
-
-    fun resetSupporterPro() {
-        proAccessManager.lockSupporterPro()
-        proAccessManager.dismissProPrompt()
-    }
-
-    fun setDebugProEnabled(enabled: Boolean) {
-        proAccessManager.setDebugProEnabled(enabled)
-    }
-
-    fun resetWeeklyPhotoScans() {
-        proAccessManager.resetWeeklyScanQuota()
-    }
-
+    // All features are permanently free (FOSS policy); keep capability helpers for ViewModel callers.
     fun canCreatePetProfile(existingCount: Int = profiles.value.size): Boolean =
         proAccessManager.canCreatePetProfile(existingCount)
 
@@ -480,7 +453,9 @@ class PetProfileViewModel(
                 return@launch
             }
             val newId = petRepository.saveHealthEntry(entry)
-            syncLatestWeightToPetProfile(entry)
+            if (entry.category == "GEWICHT" && entry.weightValue != null) {
+                syncLatestWeightToPetProfile(entry.petId)
+            }
             val defaultPetName = if (isGerman()) "Dein Tier" else "Your pet"
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
                 ?: _selectedPet.value?.name
@@ -500,7 +475,7 @@ class PetProfileViewModel(
     fun updateHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
             petRepository.updateHealthEntry(entry)
-            syncLatestWeightToPetProfile(entry)
+            syncLatestWeightToPetProfile(entry.petId)
             HealthReminderScheduler.cancelReminder(appContext, entry.id)
             val defaultPetName = if (isGerman()) "Dein Tier" else "Your pet"
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
@@ -518,14 +493,13 @@ class PetProfileViewModel(
         }
     }
 
-    private suspend fun syncLatestWeightToPetProfile(entry: HealthEntryEntity) {
-        if (entry.category != "GEWICHT" || entry.weightValue == null) return
-        val latestWeight = petRepository.getHealthEntries(entry.petId)
+    private suspend fun syncLatestWeightToPetProfile(petId: Long) {
+        val latestWeight = petRepository.getHealthEntries(petId)
             .first()
             .filter { it.category == "GEWICHT" && it.weightValue != null }
             .maxByOrNull { it.timestamp }
             ?.weightValue ?: return
-        val currentPet = petRepository.allProfiles.first().firstOrNull { it.id == entry.petId } ?: return
+        val currentPet = petRepository.allProfiles.first().firstOrNull { it.id == petId } ?: return
         if (currentPet.weightKg != latestWeight) {
             val updatedPet = currentPet.copy(weightKg = latestWeight)
             petRepository.updateProfile(updatedPet)
@@ -540,7 +514,7 @@ class PetProfileViewModel(
             HealthReminderScheduler.cancelReminder(appContext, entry.id)
             petRepository.deleteHealthEntry(entry)
             if (entry.category == "GEWICHT") {
-                syncLatestWeightToPetProfile(entry)
+                syncLatestWeightToPetProfile(entry.petId)
             }
         }
     }
@@ -688,7 +662,7 @@ class PetProfileViewModel(
                 )
                 val newEntryId = petRepository.saveHealthEntry(entity)
                 if (entity.category == "GEWICHT" && entity.weightValue != null) {
-                    syncLatestWeightToPetProfile(entity)
+                    syncLatestWeightToPetProfile(resolvedPetId)
                 }
                 importedCount++
                 if (entity.nextDueDate != null) {

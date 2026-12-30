@@ -102,7 +102,7 @@ fun ScannerScreen(
     val heroMessage by viewModel.heroMessage.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Merkmale, 1 = Foto & Text
     var showHistorySheet by remember { mutableStateOf(false) }
     var showBreedPickerSheet by remember { mutableStateOf(false) }
@@ -259,8 +259,10 @@ fun ScannerScreen(
                             },
                             label = {
                                 val fallbackBreed = if (isGerman) "Mischling" else "Mixed breed"
+                                val shownBreed = BreedDatabase.displayBreedName(pet.breed, pet.species, isGerman)
+                                    .ifBlank { fallbackBreed }
                                 Text(
-                                    text = "${pet.name} (${pet.breed.ifBlank { fallbackBreed }})",
+                                    text = "${pet.name} ($shownBreed)",
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -284,7 +286,14 @@ fun ScannerScreen(
                 }
 
                 // Breed Active Notice Strip
-                val currentBreed = selectedBreed ?: activePet?.breed?.let { BreedDatabase.findBreedByName(it) }
+                val currentBreed = selectedBreed?.let { BreedDatabase.localize(it, isGerman) }
+                    ?: activePet?.let { pet ->
+                        BreedDatabase.findBreedByName(
+                            pet.breed,
+                            isGerman = isGerman,
+                            species = if (pet.species == "CAT") PetSpecies.CAT else PetSpecies.DOG
+                        )
+                    }
                 if (currentBreed != null) {
                     Spacer(modifier = Modifier.height(10.dp))
                     PawCalloutStrip(

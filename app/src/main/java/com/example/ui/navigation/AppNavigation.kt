@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,32 +105,54 @@ fun AppNavigation(
     val selectedPet by profileViewModel.selectedPet.collectAsStateWithLifecycle()
     val vetContact by profileViewModel.vetContact.collectAsStateWithLifecycle()
 
-    LaunchedEffect(profiles, selectedPet) {
-        when {
-            profiles.isEmpty() -> {
-                if (selectedPet != null) {
-                    profileViewModel.selectPet(null)
-                }
-            }
-            selectedPet == null -> {
-                profileViewModel.selectPet(profiles.first())
-            }
-            else -> {
-                val matched = profiles.firstOrNull { it.id == selectedPet?.id }
-                if (matched == null) {
-                    profileViewModel.selectPet(profiles.first())
-                } else if (matched != selectedPet) {
-                    profileViewModel.selectPet(matched)
-                }
-            }
-        }
-    }
+    var initialPetSynced by rememberSaveable { mutableStateOf(false) }
+    var lastSyncedPet by remember { mutableStateOf<PetProfileEntity?>(null) }
 
     val onSelectGlobalPet: (PetProfileEntity) -> Unit = { pet ->
         profileViewModel.selectPet(pet)
         scannerViewModel.setActivePet(pet)
         foodViewModel.applyPetProfile(pet)
         foodViewModel.setSpeciesFilter(if (pet.species == "CAT") PetSpecies.CAT else PetSpecies.DOG)
+        lastSyncedPet = pet
+        initialPetSynced = true
+    }
+
+    LaunchedEffect(profiles, selectedPet, dataResetCount) {
+        if (profiles.isEmpty()) {
+            initialPetSynced = false
+            lastSyncedPet = null
+            if (selectedPet != null) {
+                profileViewModel.selectPet(null)
+            }
+            return@LaunchedEffect
+        }
+
+        val target = when {
+            selectedPet == null -> profiles.first()
+            else -> profiles.firstOrNull { it.id == selectedPet?.id } ?: profiles.first()
+        }
+
+        if (target != selectedPet) {
+            profileViewModel.selectPet(target)
+        }
+
+        if (!initialPetSynced) {
+            onSelectGlobalPet(target)
+        } else {
+            val previous = lastSyncedPet
+            if (previous == null ||
+                previous.id != target.id ||
+                previous.weightKg != target.weightKg ||
+                previous.species != target.species
+            ) {
+                foodViewModel.applyPetProfile(target)
+                foodViewModel.setSpeciesFilter(if (target.species == "CAT") PetSpecies.CAT else PetSpecies.DOG)
+                if (previous?.id != target.id) {
+                    scannerViewModel.setActivePet(target)
+                }
+                lastSyncedPet = target
+            }
+        }
     }
 
     val showGlobalSwitcher = profiles.isNotEmpty() && currentDestination != NavDestination.SETTINGS

@@ -65,7 +65,7 @@ internal fun ScannerAnalysisResultCard(
     onSaveScan: () -> Unit
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val semanticColors = LocalPawSemanticColors.current
     val isUnclear = result.emotionCategory == "UNKLAR"
     val badgeBg = when {
@@ -281,7 +281,7 @@ internal fun BreedPickerBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -326,7 +326,7 @@ internal fun BreedPickerBottomSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val breedMatches = BreedDatabase.searchBreeds(breedSearchText, species)
+            val breedMatches = BreedDatabase.searchBreeds(breedSearchText, species, isGerman = isGerman)
 
             if (breedMatches.isEmpty()) {
                 PawHairlineCard(

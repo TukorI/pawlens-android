@@ -1,9 +1,11 @@
 package com.example.data.passport
 
-enum class TierpassScanSource(val labelDe: String) {
-    LOCAL_OCR("Offline-OCR (Tesseract)"),
-    COMBINED_OCR_AND_VISION("Kombi: Offline-OCR + Vision"),
-    LOCAL_OCR_FALLBACK("Offline-OCR (Vision-Rückfall)")
+enum class TierpassScanSource(val labelDe: String, val labelEn: String) {
+    LOCAL_OCR("Offline-OCR (Tesseract)", "Offline OCR (Tesseract)"),
+    COMBINED_OCR_AND_VISION("Kombi: Offline-OCR + Vision", "Hybrid: Offline OCR + Vision"),
+    LOCAL_OCR_FALLBACK("Offline-OCR (Vision-Rückfall)", "Offline OCR (Vision fallback)");
+
+    fun label(isGerman: Boolean): String = if (isGerman) labelDe else labelEn
 }
 
 data class ParsedPassportEntry(

@@ -78,22 +78,6 @@ class ProAccessManager(
 
     fun canUseJsonBackup(): Boolean = true
 
-    fun unlockAsSupporter() {
-        store.isSupporterUnlocked = true
-        _state.value = buildState()
-    }
-
-    fun lockSupporterPro() {
-        store.isSupporterUnlocked = false
-        _state.value = buildState()
-    }
-
-    fun setDebugProEnabled(enabled: Boolean) {
-        if (!isDebugBuild) return
-        store.isDebugOverrideEnabled = enabled
-        _state.value = buildState()
-    }
-
     fun resetWeeklyScanQuota() {
         store.resetWeeklyScanCount()
         _state.value = buildState()

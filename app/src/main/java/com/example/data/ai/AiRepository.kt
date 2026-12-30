@@ -24,27 +24,44 @@ data class VisionStatus(
     val isLocalModelReady: Boolean = false,
     val localModelName: String? = null,
     val isRemoteVisionReady: Boolean = false,
-    val remoteProviderLabel: String? = null
+    val remoteProviderLabel: String? = null,
+    val remoteProvider: VisionProvider = VisionProvider.NONE
 ) {
     val hasAnyVisionEngine: Boolean
         get() = isLocalModelReady || isRemoteVisionReady
 
     val shortBadgeDe: String
-        get() = when {
-            isRemoteVisionReady -> "Externe Bilderkennung aktiv"
-            isLocalModelReady -> "Offline-Fotoerkennung aktiv"
-            else -> "Ohne automatische Fotoerkennung"
-        }
+        get() = shortBadge(isGerman = true)
+
+    fun localizedRemoteProviderLabel(isGerman: Boolean): String? = when {
+        !isRemoteVisionReady -> null
+        remoteProvider != VisionProvider.NONE -> remoteProvider.label(isGerman)
+        else -> remoteProviderLabel
+    }
+
+    fun shortBadge(isGerman: Boolean): String = when {
+        isRemoteVisionReady -> if (isGerman) "Externe Bilderkennung aktiv" else "External image recognition active"
+        isLocalModelReady -> if (isGerman) "Offline-Fotoerkennung aktiv" else "Offline photo recognition active"
+        else -> if (isGerman) "Ohne automatische Fotoerkennung" else "Manual behavior assessment"
+    }
 }
 
 interface AiRepository {
-    suspend fun analyzePetBehavior(observation: PostureObservation): BehaviorAnalysisResult
+    suspend fun analyzePetBehavior(
+        observation: PostureObservation,
+        isGerman: Boolean = true
+    ): BehaviorAnalysisResult
     suspend fun analyzePhoto(
         species: PetSpecies,
         imageDescription: String,
-        imageUri: Uri? = null
+        imageUri: Uri? = null,
+        isGerman: Boolean = true
     ): BehaviorAnalysisResult
-    suspend fun askPetAdvice(species: PetSpecies, query: String): String
+    suspend fun askPetAdvice(
+        species: PetSpecies,
+        query: String,
+        isGerman: Boolean = true
+    ): String
     fun isLocalVisionModelAvailable(): Boolean = false
     fun getVisionStatus(): VisionStatus = VisionStatus()
     fun close()
@@ -84,7 +101,8 @@ class LocalEthologyAiRepository(
             isLocalModelReady = localInfo != null,
             localModelName = localInfo?.displayName,
             isRemoteVisionReady = remoteReady,
-            remoteProviderLabel = if (remoteReady) remoteConfig.provider.labelDe else null
+            remoteProviderLabel = if (remoteReady) remoteConfig.provider.labelDe else null,
+            remoteProvider = if (remoteReady) remoteConfig.provider else VisionProvider.NONE
         )
     }
 
@@ -112,25 +130,39 @@ class LocalEthologyAiRepository(
         }
     }
 
-    override suspend fun analyzePetBehavior(observation: PostureObservation): BehaviorAnalysisResult {
+    override suspend fun analyzePetBehavior(
+        observation: PostureObservation,
+        isGerman: Boolean
+    ): BehaviorAnalysisResult {
         val baseResult = if (observation.species == PetSpecies.DOG) {
-            analyzeDog(observation)
+            analyzeDog(observation, isGerman)
         } else {
-            analyzeCat(observation)
+            analyzeCat(observation, isGerman)
         }
-        val breedInfo = observation.breedName?.let { com.example.data.breed.BreedDatabase.findBreedByName(it) }
+        val breedInfo = observation.breedName?.let {
+            com.example.data.breed.BreedDatabase.findBreedByName(
+                name = it,
+                isGerman = isGerman,
+                species = observation.species
+            )
+        }
         return if (breedInfo != null) {
+            val breedNote = if (isGerman) {
+                "Rasse-Besonderheit (${breedInfo.nameGerman}, aus deiner Auswahl): ${breedInfo.typicalBodyLanguageQuirks}"
+            } else {
+                "Breed note (${breedInfo.nameGerman}, from your selection): ${breedInfo.typicalBodyLanguageQuirks}"
+            }
             baseResult.copy(
                 breedName = breedInfo.nameGerman,
                 breedQuirks = breedInfo.typicalBodyLanguageQuirks,
-                summaryGerman = "${baseResult.summaryGerman}\n\nRasse-Besonderheit (${breedInfo.nameGerman}, aus deiner Auswahl): ${breedInfo.typicalBodyLanguageQuirks}"
+                summaryGerman = "${baseResult.summaryGerman}\n\n$breedNote"
             )
         } else {
             baseResult
         }
     }
 
-    private suspend fun classifyImageTopMatches(uri: Uri): Pair<LocalModelInfo, List<ImageLabel>>? = withContext(Dispatchers.IO) {
+    private suspend fun classifyImageTopMatches(uri: Uri, isGerman: Boolean): Pair<LocalModelInfo, List<ImageLabel>>? = withContext(Dispatchers.IO) {
         val ctx = appContext ?: return@withContext null
         if (!isLocalVisionModelAvailable()) return@withContext null
 
@@ -152,8 +184,9 @@ class LocalEthologyAiRepository(
                         ?.sortedByDescending { it.score }
                         .orEmpty()
                     val mapped = categories.map { cat ->
+                        val fallbackLabel = if (isGerman) "Klasse ${cat.index}" else "Class ${cat.index}"
                         val resolvedLabel = cat.label.trim().ifBlank {
-                            externalLabels.getOrNull(cat.index) ?: "Klasse ${cat.index}"
+                            externalLabels.getOrNull(cat.index) ?: fallbackLabel
                         }
                         ImageLabel(label = resolvedLabel, score = cat.score)
                     }
@@ -172,7 +205,8 @@ class LocalEthologyAiRepository(
     override suspend fun analyzePhoto(
         species: PetSpecies,
         imageDescription: String,
-        imageUri: Uri?
+        imageUri: Uri?,
+        isGerman: Boolean
     ): BehaviorAnalysisResult {
         val ctx = appContext
         val remoteConfig = visionSettingsStore?.loadConfig()
@@ -186,10 +220,11 @@ class LocalEthologyAiRepository(
                 apiKey = apiKey,
                 species = species,
                 imageDescription = imageDescription,
-                imageUri = imageUri
+                imageUri = imageUri,
+                isGerman = isGerman
             )
             return remoteOutcome.getOrElse { err ->
-                BehaviorAnalysisResult(
+                if (isGerman) BehaviorAnalysisResult(
                     emotionTitle = "Externe Bildanalyse fehlgeschlagen",
                     emotionCategory = "UNKLAR",
                     confidencePercent = 0,
@@ -205,13 +240,13 @@ class LocalEthologyAiRepository(
                     ),
                     expertBioInsight = "Anbieter: ${remoteConfig.provider.labelDe} (von dir aktiviert, ohne Google).",
                     isOfflineEngine = false
-                )
+                ) else AiEnglishCopy.remoteAnalysisFailed(remoteConfig.provider.label(false), err.message)
             }
         }
 
         // 2) No local model and no remote provider configured
         if (imageUri != null && !isLocalVisionModelAvailable()) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Kein Bildmodell eingerichtet",
                 emotionCategory = "UNKLAR",
                 confidencePercent = 0,
@@ -229,13 +264,13 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Wikipedia und DuckDuckGo sind reine Textdienste und können keine hochgeladenen Fotos auswerten.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.noImageModelConfigured()
         }
 
         // 3) Local .tflite model inference (bundled or imported)
-        val localResult = imageUri?.let { classifyImageTopMatches(it) }
+        val localResult = imageUri?.let { classifyImageTopMatches(it, isGerman) }
         if (imageUri != null && localResult == null) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Foto konnte nicht ausgewertet werden",
                 emotionCategory = "UNKLAR",
                 confidencePercent = 0,
@@ -253,7 +288,7 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Eine fehlgeschlagene Bildprüfung liefert keinen verlässlichen Hinweis auf Stimmung oder Rasse.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.localModelReadFailed()
         }
 
         if (localResult != null) {
@@ -267,7 +302,7 @@ class LocalEthologyAiRepository(
             val topMatch = relevantMatches.firstOrNull()
 
             if (topMatch == null) {
-                return BehaviorAnalysisResult(
+                return if (isGerman) BehaviorAnalysisResult(
                     emotionTitle = "Kein Tier eindeutig im Bild erkannt",
                     emotionCategory = "UNKLAR",
                     confidencePercent = 0,
@@ -284,12 +319,12 @@ class LocalEthologyAiRepository(
                     ),
                     expertBioInsight = "Die Prüfung lief vollständig offline auf deinem Gerät.",
                     isOfflineEngine = true
-                )
+                ) else AiEnglishCopy.noPetDetected()
             }
 
             val topPercent = (topMatch.score * 100).toInt().coerceIn(1, 99)
             if (topPercent < 20) {
-                return BehaviorAnalysisResult(
+                return if (isGerman) BehaviorAnalysisResult(
                     emotionTitle = "Erkennung zu unsicher",
                     emotionCategory = "UNKLAR",
                     confidencePercent = topPercent,
@@ -306,28 +341,44 @@ class LocalEthologyAiRepository(
                     ),
                     expertBioInsight = "Vollständig offline verarbeitet – ohne Datenübertragung.",
                     isOfflineEngine = true
-                )
+                ) else AiEnglishCopy.lowConfidence(topPercent)
             }
 
-            val matchedBreed = BreedLabelMapper.matchBreed(topMatch.label)
-            val topDisplayName = BreedLabelMapper.displayNameForLabel(topMatch.label)
+            val matchedBreed = BreedLabelMapper.matchBreed(topMatch.label)?.let {
+                com.example.data.breed.BreedDatabase.localize(it, isGerman)
+            }
+            val topDisplayName = matchedBreed?.nameGerman ?: BreedLabelMapper.displayNameForLabel(topMatch.label, isGerman)
             val formattedAlternatives = relevantMatches.take(3).joinToString(" • ") {
-                "${BreedLabelMapper.displayNameForLabel(it.label)} (${(it.score * 100).toInt()} %)"
+                val pct = (it.score * 100).toInt()
+                val altName = BreedLabelMapper.matchBreed(it.label)
+                    ?.let { b -> com.example.data.breed.BreedDatabase.localize(b, isGerman).nameGerman }
+                    ?: BreedLabelMapper.displayNameForLabel(it.label, isGerman)
+                if (isGerman) "$altName ($pct %)" else "$altName ($pct%)"
             }
             val isMixedHint = topPercent < 70 ||
                 (relevantMatches.size >= 2 && (topMatch.score - relevantMatches[1].score) < 0.2f)
 
             val summaryText = buildString {
-                append("Mögliche Ähnlichkeit: $topDisplayName ($topPercent %).")
-                if (isMixedHint) {
-                    append("\nHinweis: Weil das Ergebnis nicht eindeutig ist, könnte es sich auch um einen Mischling oder eine ähnliche Rasse handeln.")
-                }
-                if (matchedBreed != null) {
-                    append("\n\nRasse-Hinweis (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}")
+                if (isGerman) {
+                    append("Mögliche Ähnlichkeit: $topDisplayName ($topPercent %).")
+                    if (isMixedHint) {
+                        append("\nHinweis: Weil das Ergebnis nicht eindeutig ist, könnte es sich auch um einen Mischling oder eine ähnliche Rasse handeln.")
+                    }
+                    if (matchedBreed != null) {
+                        append("\n\nRasse-Hinweis (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}")
+                    }
+                } else {
+                    append("Possible similarity: $topDisplayName ($topPercent%).")
+                    if (isMixedHint) {
+                        append("\nNote: Because the result is not definitive, your pet could also be a mixed breed or a similar breed.")
+                    }
+                    if (matchedBreed != null) {
+                        append("\n\nBreed note (${matchedBreed.nameGerman}): ${matchedBreed.typicalBodyLanguageQuirks}")
+                    }
                 }
             }
 
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Rassen-Vermutung – Verhalten bitte manuell prüfen",
                 emotionCategory = "UNKLAR",
                 confidencePercent = topPercent,
@@ -346,13 +397,33 @@ class LocalEthologyAiRepository(
                 isOfflineEngine = true,
                 breedName = matchedBreed?.nameGerman ?: topDisplayName,
                 breedQuirks = matchedBreed?.typicalBodyLanguageQuirks
+            ) else BehaviorAnalysisResult(
+                emotionTitle = "Breed guess — check behavior manually",
+                emotionCategory = "UNKLAR",
+                confidencePercent = topPercent,
+                stressLevel = 0,
+                summaryGerman = summaryText,
+                detailedMeaning = "Possible matches: $formattedAlternatives.\n\nNote: A local offline model only compares appearance against known breeds — it does not recognize mixed breeds, feelings, or stress.",
+                whatToDo = listOf(
+                    "Use the Features tab to evaluate your pet's current mood.",
+                    "For mixed breeds or real behavioral descriptions, you can optionally enable a vision provider in Settings."
+                ),
+                whatToAvoid = listOf(
+                    "Do not treat the percentage as confirmed breed proof.",
+                    "Do not judge stress or well-being from a single still photo."
+                ),
+                expertBioInsight = "Evaluated completely offline on your device.",
+                isOfflineEngine = true,
+                breedName = matchedBreed?.nameGerman ?: topDisplayName,
+                breedQuirks = matchedBreed?.typicalBodyLanguageQuirks
             )
         }
 
         // Text-based situation fallback when no photo was selected
         val lower = imageDescription.lowercase()
         return when {
-            lower.contains("wedeln") || lower.contains("spiel") || lower.contains("glücklich") -> {
+            lower.contains("wedeln") || lower.contains("spiel") || lower.contains("glücklich") ||
+                lower.contains("wag") || lower.contains("play") || lower.contains("happy") -> {
                 analyzePetBehavior(
                     PostureObservation(
                         species = species,
@@ -361,10 +432,12 @@ class LocalEthologyAiRepository(
                         eyes = EyePosture.SOFT_BLINKING,
                         mouth = MouthPosture.RELAXED_PANTING,
                         body = BodyPosture.PLAY_BOW
-                    )
+                    ),
+                    isGerman = isGerman
                 )
             }
-            lower.contains("angst") || lower.contains("zitter") || lower.contains("geduckt") || lower.contains("ohren hinten") || lower.contains("gähn") || lower.contains("lippenleck") -> {
+            lower.contains("angst") || lower.contains("zitter") || lower.contains("geduckt") || lower.contains("ohren hinten") || lower.contains("gähn") || lower.contains("lippenleck") ||
+                lower.contains("fear") || lower.contains("trembl") || lower.contains("crouch") || lower.contains("yawn") || lower.contains("lip lick") -> {
                 analyzePetBehavior(
                     PostureObservation(
                         species = species,
@@ -373,10 +446,12 @@ class LocalEthologyAiRepository(
                         eyes = EyePosture.WHALE_EYE,
                         mouth = MouthPosture.FREQUENT_YAWNING,
                         body = BodyPosture.CROUCHED_LOW
-                    )
+                    ),
+                    isGerman = isGerman
                 )
             }
-            lower.contains("seitlich") || lower.contains("flugzeug") || lower.contains("kraul") -> {
+            lower.contains("seitlich") || lower.contains("flugzeug") || lower.contains("kraul") ||
+                lower.contains("airplane") || lower.contains("twitch") || lower.contains("petting") -> {
                 analyzePetBehavior(
                     PostureObservation(
                         species = species,
@@ -385,10 +460,12 @@ class LocalEthologyAiRepository(
                         eyes = EyePosture.DILATED_PUPILS,
                         mouth = MouthPosture.CLOSED_TIGHT,
                         body = BodyPosture.CROUCHED_LOW
-                    )
+                    ),
+                    isGerman = isGerman
                 )
             }
-            lower.contains("knurr") || lower.contains("zähne") || lower.contains("starr") || lower.contains("steif") || lower.contains("fixier") -> {
+            lower.contains("knurr") || lower.contains("zähne") || lower.contains("starr") || lower.contains("steif") || lower.contains("fixier") ||
+                lower.contains("growl") || lower.contains("teeth") || lower.contains("stare") || lower.contains("stiff") -> {
                 analyzePetBehavior(
                     PostureObservation(
                         species = species,
@@ -397,7 +474,8 @@ class LocalEthologyAiRepository(
                         eyes = EyePosture.HARD_STARE,
                         mouth = MouthPosture.TIGHT_LIP_CURL,
                         body = BodyPosture.STIFF_FROZEN
-                    )
+                    ),
+                    isGerman = isGerman
                 )
             }
             else -> {
@@ -409,16 +487,17 @@ class LocalEthologyAiRepository(
                         eyes = EyePosture.SOFT_BLINKING,
                         mouth = MouthPosture.RELAXED_PANTING,
                         body = BodyPosture.LOOSE_WIGGLY
-                    )
+                    ),
+                    isGerman = isGerman
                 )
             }
         }
     }
 
-    private fun analyzeDog(obs: PostureObservation): BehaviorAnalysisResult {
+    private fun analyzeDog(obs: PostureObservation, isGerman: Boolean): BehaviorAnalysisResult {
         // High Alert / Defensive Threat
         if (obs.mouth == MouthPosture.TIGHT_LIP_CURL || (obs.eyes == EyePosture.HARD_STARE && obs.body == BodyPosture.STIFF_FROZEN)) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Warnung und Distanzforderung",
                 emotionCategory = "WARNUNG_DISTANZ",
                 confidencePercent = 96,
@@ -438,12 +517,12 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Gut zu wissen: Knurren gehört zur normalen Kommunikation. Wird es unterdrückt, verliert der Hund eine wichtige Möglichkeit, rechtzeitig zu warnen.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.dogWarning()
         }
 
         // Playful Invitation
         if (obs.body == BodyPosture.PLAY_BOW || (obs.tail == TailPosture.LOW_SWEEPING_WAG && obs.body == BodyPosture.LOOSE_WIGGLY)) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Spielfreude und Einladung",
                 emotionCategory = "SPIEL_AUFREGUNG",
                 confidencePercent = 94,
@@ -461,12 +540,12 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Gut zu wissen: Das tiefe Verbeugen vor dem Spielen ist eines der am besten untersuchten Signale in der Hundekommunikation.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.dogPlay()
         }
 
         // Fear & Calming Signals
         if (obs.tail == TailPosture.TUCKED_BETWEEN_LEGS || obs.eyes == EyePosture.WHALE_EYE || obs.ears == EarPosture.PINNED_BACK || obs.mouth == MouthPosture.FREQUENT_YAWNING) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Stress und Beschwichtigung",
                 emotionCategory = "STRESS_BESCHWICHTIGUNG",
                 confidencePercent = 91,
@@ -486,12 +565,12 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Gut zu wissen: Hunde setzen über 30 verschiedene Beschwichtigungssignale ein, um Spannungen friedlich abzubauen. Kurzes Lippenlecken und Gähnen gehören zu den häufigsten.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.dogStress()
         }
 
         // High Stiff Wag / Territorial Tension
         if (obs.tail == TailPosture.HIGH_STIFF_WAG && obs.ears == EarPosture.PRICKED_FORWARD) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Hohe Erregung und Anspannung",
                 emotionCategory = "WARNUNG_DISTANZ",
                 confidencePercent = 88,
@@ -509,11 +588,11 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Gut zu wissen: Verhaltensstudien zeigen, dass die Richtung des Wedelns eine Rolle spielt – lockeres Wedeln nach rechts deutet häufiger auf Neugier hin, steifes Wedeln nach links eher auf Zurückhaltung.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.dogStiffWag()
         }
 
         // Default Relaxed Contentment
-        return BehaviorAnalysisResult(
+        return if (isGerman) BehaviorAnalysisResult(
             emotionTitle = "Entspannt und zufrieden",
             emotionCategory = "WOHLBEFINDEN",
             confidencePercent = 95,
@@ -531,13 +610,13 @@ class LocalEthologyAiRepository(
             ),
             expertBioInsight = "Gut zu wissen: Wenn ein Hund entspannt auf der Seite oder dem Rücken schläft und den Bauch ungeschützt lässt, zeigt das großes Vertrauen.",
             isOfflineEngine = true
-        )
+        ) else AiEnglishCopy.dogRelaxed()
     }
 
-    private fun analyzeCat(obs: PostureObservation): BehaviorAnalysisResult {
+    private fun analyzeCat(obs: PostureObservation, isGerman: Boolean): BehaviorAnalysisResult {
         // High Distress / Arched Back
         if (obs.body == BodyPosture.ARCHED_BACK || obs.tail == TailPosture.PUFFED_UP) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Starke Abwehr und Angst",
                 emotionCategory = "WARNUNG_DISTANZ",
                 confidencePercent = 97,
@@ -556,12 +635,12 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Gut zu wissen: Das Aufstellen des Fells erfolgt reflexartig durch winzige Muskeln an den Haarwurzeln, sobald Stresshormone ausgeschüttet werden.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.catDefense()
         }
 
         // Irritation / Overstimulation
         if (obs.ears == EarPosture.FLATTENED_AIRPLANE || obs.tail == TailPosture.TWITCHING_TIP) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Reizüberflutung und Unruhe",
                 emotionCategory = "STRESS_BESCHWICHTIGUNG",
                 confidencePercent = 92,
@@ -579,12 +658,12 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Gut zu wissen: Viele Katzen reagieren nach einigen Minuten intensiven Streichelns empfindlich auf Berührungen. Ein kurzes Innehalten beugt Konflikten zuverlässig vor.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.catOverstimulation()
         }
 
         // Question mark tail & slow blink
         if (obs.tail == TailPosture.QUESTION_MARK_UP || obs.eyes == EyePosture.SOFT_BLINKING) {
-            return BehaviorAnalysisResult(
+            return if (isGerman) BehaviorAnalysisResult(
                 emotionTitle = "Zuneigung und Vertrauen",
                 emotionCategory = "WOHLBEFINDEN",
                 confidencePercent = 96,
@@ -602,11 +681,11 @@ class LocalEthologyAiRepository(
                 ),
                 expertBioInsight = "Gut zu wissen: Verhaltensstudien aus dem Jahr 2020 zeigen, dass Katzen deutlich häufiger auf Menschen zugehen, die sie zuvor langsam anblinzeln.",
                 isOfflineEngine = true
-            )
+            ) else AiEnglishCopy.catAffection()
         }
 
         // Default Relaxed Cat
-        return BehaviorAnalysisResult(
+        return if (isGerman) BehaviorAnalysisResult(
             emotionTitle = "Ruhig und ausgeglichen",
             emotionCategory = "WOHLBEFINDEN",
             confidencePercent = 93,
@@ -622,58 +701,85 @@ class LocalEthologyAiRepository(
             ),
             expertBioInsight = "Gut zu wissen: Ausgewachsene Katzen schlafen durchschnittlich 12 bis 16 Stunden pro Tag, ältere Tiere oft noch etwas länger.",
             isOfflineEngine = true
-        )
+        ) else AiEnglishCopy.catRelaxed()
     }
 
-    override suspend fun askPetAdvice(species: PetSpecies, query: String): String {
+    override suspend fun askPetAdvice(
+        species: PetSpecies,
+        query: String,
+        isGerman: Boolean
+    ): String {
         val q = query.lowercase().trim()
         val isDog = species == PetSpecies.DOG
 
-        // 1. Spezifische Futter- & Giftstoffabfrage (z. B. Zitrone, Schokolade, Xylit, Weintrauben, Reis etc.)
+        // 1. Spezifische Futter- & Giftstoffabfrage (DE + EN)
         val foodKeywords = listOf(
-            "zitrone", "orange", "mandarine", "zitrus", "grapefruit", "limette",
-            "schokolade", "kakao", "theobromin", "praline", "nutella",
-            "xylit", "birkenzucker", "kaugummi", "suessstoff", "sorbit",
-            "zwiebel", "knoblauch", "lauch", "schnittlauch", "baerlauch",
-            "traube", "rosine", "korinthe", "weintraube",
-            "avocado", "persin", "nuss", "macadamia", "walnuss",
-            "kaffee", "espresso", "koffein", "cola", "energy",
-            "alkohol", "bier", "wein", "schnaps",
-            "knochen", "graete", "rippchen", "gefluegelknochen",
-            "milch", "sahne", "kaese", "joghurt", "laktose",
-            "reis", "kartoffel", "nudel", "brot", "toast", "hafer",
-            "fleisch", "huhn", "rind", "lachs", "fisch", "schwein", "mett",
-            "apfel", "banane", "beere", "erdbeere", "heidelbeere", "himbeere",
-            "karotte", "moehre", "gurke", "zucchini", "kuerbis", "salat",
-            "paprika", "tomate", "aubergine", "spinat", "mangold", "pilz",
-            "pizza", "doener", "burger", "pommes", "salami", "chips", "currywurst",
-            "gummibaer", "bonbon", "zucker", "keks", "kuchen",
-            "fressen", "essen", "futter", "giftig", "darf", "fress", "snack"
+            "zitrone", "lemon", "orange", "mandarine", "zitrus", "citrus", "grapefruit", "limette", "lime",
+            "schokolade", "chocolate", "kakao", "cocoa", "theobromin", "praline", "nutella",
+            "xylit", "xylitol", "birkenzucker", "kaugummi", "gum", "suessstoff", "sweetener", "sorbit",
+            "zwiebel", "onion", "knoblauch", "garlic", "lauch", "leek", "schnittlauch", "chive", "baerlauch",
+            "traube", "grape", "rosine", "raisin", "korinthe", "weintraube",
+            "avocado", "persin", "nuss", "nut", "macadamia", "walnuss", "walnut",
+            "kaffee", "coffee", "espresso", "koffein", "caffeine", "cola", "energy",
+            "alkohol", "alcohol", "bier", "beer", "wein", "wine", "schnaps",
+            "knochen", "bone", "graete", "rippchen", "gefluegelknochen",
+            "milch", "milk", "sahne", "cream", "kaese", "cheese", "joghurt", "yogurt", "laktose",
+            "reis", "rice", "kartoffel", "potato", "nudel", "pasta", "brot", "bread", "toast", "hafer", "oat",
+            "fleisch", "meat", "huhn", "chicken", "rind", "beef", "lachs", "salmon", "fisch", "fish", "schwein", "pork", "mett",
+            "apfel", "apple", "banane", "banana", "beere", "berry", "erdbeere", "strawberry", "heidelbeere", "blueberry", "himbeere",
+            "karotte", "carrot", "moehre", "gurke", "cucumber", "zucchini", "kuerbis", "pumpkin", "salat",
+            "paprika", "pepper", "tomate", "tomato", "aubergine", "spinat", "spinach", "mangold", "pilz", "mushroom",
+            "pizza", "doener", "burger", "pommes", "fries", "salami", "chips", "currywurst",
+            "gummibaer", "bonbon", "candy", "zucker", "sugar", "keks", "cookie", "kuchen", "cake",
+            "lilie", "lily", "lilies", "ibuprofen", "paracetamol", "aspirin",
+            "fressen", "essen", "futter", "giftig", "toxic", "poison", "eat", "food", "darf", "snack", "safe"
         )
 
         val looksLikeFoodQuery = foodKeywords.any { q.contains(it) } ||
-            ToxicFoodDatabase.search(q, species).isNotEmpty()
+            ToxicFoodDatabase.search(q, species, isGerman = isGerman).isNotEmpty()
 
         if (looksLikeFoodQuery) {
-            val eval = ToxicFoodDatabase.evaluateFoodQuery(q, species)
-            val levelBadge = when (eval.level) {
-                ToxicityLevel.TOXIC -> "🚨 HOCHGIFTIG / NOTFALL"
-                ToxicityLevel.CAUTION -> "⚠️ VORSICHT / UNVERTRÄGLICH"
-                ToxicityLevel.SAFE -> "✅ UNBEDENKLICH / GESUNDER SNACK"
-            }
-            return buildString {
-                appendLine("$levelBadge: ${eval.nameGerman}")
-                appendLine("• Bewertung für ${species.germanName}: ${eval.level.labelDe}")
-                appendLine("• Inhaltsstoff / Gefahr: ${eval.toxicAgent}")
-                appendLine("• Typische Symptome: ${eval.symptoms}")
-                appendLine("• Tierärztlicher Rat: ${eval.emergencyAdvice}")
-                if (!eval.safeServingTip.isNullOrBlank()) {
-                    appendLine("• Fütterungshinweis: ${eval.safeServingTip}")
+            val eval = ToxicFoodDatabase.evaluateFoodQuery(q, species, isGerman = isGerman)
+            return if (isGerman) {
+                val levelBadge = when (eval.level) {
+                    ToxicityLevel.TOXIC -> "🚨 HOCHGIFTIG / NOTFALL"
+                    ToxicityLevel.CAUTION -> "⚠️ VORSICHT / UNVERTRÄGLICH"
+                    ToxicityLevel.SAFE -> "✅ UNBEDENKLICH / GESUNDER SNACK"
                 }
-            }.trim()
+                buildString {
+                    appendLine("$levelBadge: ${eval.nameGerman}")
+                    appendLine("• Bewertung für ${species.germanName}: ${eval.level.labelDe}")
+                    appendLine("• Inhaltsstoff / Gefahr: ${eval.toxicAgent}")
+                    appendLine("• Typische Symptome: ${eval.symptoms}")
+                    appendLine("• Tierärztlicher Rat: ${eval.emergencyAdvice}")
+                    if (!eval.safeServingTip.isNullOrBlank()) {
+                        appendLine("• Fütterungshinweis: ${eval.safeServingTip}")
+                    }
+                }.trim()
+            } else {
+                val levelBadge = when (eval.level) {
+                    ToxicityLevel.TOXIC -> "🚨 HIGHLY TOXIC / EMERGENCY"
+                    ToxicityLevel.CAUTION -> "⚠️ CAUTION / INTOLERANCE"
+                    ToxicityLevel.SAFE -> "✅ SAFE / HEALTHY SNACK"
+                }
+                buildString {
+                    appendLine("$levelBadge: ${eval.nameGerman}")
+                    appendLine("• Assessment for ${species.localizedName(false)}: ${eval.level.label(false)}")
+                    appendLine("• Compound / Hazard: ${eval.toxicAgent}")
+                    appendLine("• Typical symptoms: ${eval.symptoms}")
+                    appendLine("• Veterinary advice: ${eval.emergencyAdvice}")
+                    if (!eval.safeServingTip.isNullOrBlank()) {
+                        appendLine("• Serving tip: ${eval.safeServingTip}")
+                    }
+                }.trim()
+            }
         }
 
-        // 2. Fundierte Verhaltens-, Gesundheits- und Alltagsberatung
+        if (!isGerman) {
+            return AiEnglishCopy.adviceReply(species, q)
+        }
+
+        // 2. Fundierte Verhaltens-, Gesundheits- und Alltagsberatung (Deutsch)
         return when {
             q.contains("pfote") || q.contains("lecken") -> {
                 if (isDog) {

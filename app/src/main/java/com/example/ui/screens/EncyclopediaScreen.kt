@@ -86,7 +86,7 @@ fun EncyclopediaScreen(
     val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
 
     LaunchedEffect(Unit) {
         viewModel.refreshPrivacySettings()
@@ -118,10 +118,10 @@ fun EncyclopediaScreen(
         return
     }
 
-    val articles = remember(searchQuery, speciesFilter) {
+    val articles = remember(searchQuery, speciesFilter, isGerman) {
         viewModel.getFilteredArticles()
     }
-    val breeds = remember(breedSearchQuery, speciesFilter) {
+    val breeds = remember(breedSearchQuery, speciesFilter, isGerman) {
         viewModel.getFilteredBreeds()
     }
 

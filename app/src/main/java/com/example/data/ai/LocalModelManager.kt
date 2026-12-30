@@ -3,6 +3,7 @@ package com.example.data.ai
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.example.data.privacy.AppLanguageStore
 import kotlinx.coroutines.CancellationException
 import org.tensorflow.lite.task.vision.classifier.ImageClassifier
 import java.io.File
@@ -92,13 +93,19 @@ class LocalModelManager(context: Context) {
     }
 
     fun importModel(modelUri: Uri, labelsUri: Uri? = null): Result<LocalModelInfo> {
+        val isGerman = AppLanguageStore.isGerman(appContext)
         if (!modelDir.exists() && !modelDir.mkdirs()) {
-            return Result.failure(IOException("Modellordner konnte nicht erstellt werden."))
+            return Result.failure(
+                IOException(if (isGerman) "Modellordner konnte nicht erstellt werden." else "Could not create model directory.")
+            )
         }
 
-        val displayName = sanitizeDisplayName(resolveDisplayName(modelUri) ?: "Importiertes Modell.tflite")
+        val fallbackName = if (isGerman) "Importiertes Modell.tflite" else "Imported Model.tflite"
+        val displayName = sanitizeDisplayName(resolveDisplayName(modelUri) ?: fallbackName, isGerman)
         if (!displayName.endsWith(".tflite", ignoreCase = true)) {
-            return Result.failure(IllegalArgumentException("Bitte eine .tflite-Modelldatei auswählen."))
+            return Result.failure(
+                IllegalArgumentException(if (isGerman) "Bitte eine .tflite-Modelldatei auswählen." else "Please select a .tflite model file.")
+            )
         }
 
         val tempModel = File(modelDir, "temp_import.tflite")
@@ -113,19 +120,31 @@ class LocalModelManager(context: Context) {
                         if (read == -1) break
                         totalBytes += read
                         if (totalBytes > MAX_MODEL_BYTES) {
-                            throw IllegalArgumentException("Die Datei ist größer als 100 MB.")
+                            throw IllegalArgumentException(
+                                if (isGerman) "Die Datei ist größer als 100 MB." else "The file exceeds 100 MB."
+                            )
                         }
                         output.write(buffer, 0, read)
                     }
                 }
-            } ?: return Result.failure(IOException("Die ausgewählte Datei konnte nicht geöffnet werden."))
+            } ?: return Result.failure(
+                IOException(if (isGerman) "Die ausgewählte Datei konnte nicht geöffnet werden." else "Could not open the selected file.")
+            )
 
             if (totalBytes < MIN_MODEL_BYTES) {
-                return Result.failure(IllegalArgumentException("Die Datei ist zu klein für ein gültiges TFLite-Modell."))
+                return Result.failure(
+                    IllegalArgumentException(
+                        if (isGerman) "Die Datei ist zu klein für ein gültiges TFLite-Modell." else "The file is too small to be a valid TFLite model."
+                    )
+                )
             }
 
             if (!hasTfliteHeader(tempModel)) {
-                return Result.failure(IllegalArgumentException("Die Datei besitzt keinen gültigen TFLite-Header (TFL3)."))
+                return Result.failure(
+                    IllegalArgumentException(
+                        if (isGerman) "Die Datei besitzt keinen gültigen TFLite-Header (TFL3)." else "The file does not have a valid TFLite header (TFL3)."
+                    )
+                )
             }
 
             // Validate immediately with TFLite Task Vision using a zero-copy mapped buffer.
@@ -137,7 +156,11 @@ class LocalModelManager(context: Context) {
                 ImageClassifier.createFromBufferAndOptions(mapFileReadOnly(tempModel), testOptions)
             } catch (_: Exception) {
                 throw IllegalArgumentException(
-                    "Das Modell konnte nicht geladen werden. Stelle sicher, dass es ein Bildklassifikations-Modell mit eingebetteten TFLite-Metadaten (inkl. Labels) ist."
+                    if (isGerman) {
+                        "Das Modell konnte nicht geladen werden. Stelle sicher, dass es ein Bildklassifikations-Modell mit eingebetteten TFLite-Metadaten (inkl. Labels) ist."
+                    } else {
+                        "Could not load the model. Ensure it is an image classification model with embedded TFLite metadata (including labels)."
+                    }
                 )
             }
             testClassifier.close()
@@ -205,7 +228,10 @@ class LocalModelManager(context: Context) {
                     if (read == -1) break
                     total += read
                     if (total > MAX_LABELS_BYTES) {
-                        throw IllegalArgumentException("Die Label-Datei ist größer als 512 KB.")
+                        val isGerman = AppLanguageStore.isGerman(appContext)
+                        throw IllegalArgumentException(
+                            if (isGerman) "Die Label-Datei ist größer als 512 KB." else "The labels file exceeds 512 KB."
+                        )
                     }
                     output.write(buffer, 0, read)
                 }
@@ -255,7 +281,7 @@ class LocalModelManager(context: Context) {
             "efficientnet_lite0_fp32.tflite"
         )
 
-        internal fun sanitizeDisplayName(rawName: String): String {
+        internal fun sanitizeDisplayName(rawName: String, isGerman: Boolean = true): String {
             val cleaned = rawName
                 .replace(Regex("[\\u0000-\\u001F\\u007F]"), "")
                 .substringAfterLast('/')
@@ -263,7 +289,7 @@ class LocalModelManager(context: Context) {
                 .replace("..", "")
                 .trim()
                 .take(100)
-            return cleaned.ifBlank { "Importiertes Modell.tflite" }
+            return cleaned.ifBlank { if (isGerman) "Importiertes Modell.tflite" else "Imported Model.tflite" }
         }
     }
 }

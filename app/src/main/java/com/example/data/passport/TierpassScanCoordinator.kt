@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.example.data.ai.VisionSettingsStore
 import com.example.data.network.OpenVisionService
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.ImageProcessingUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,8 @@ class TierpassScanCoordinator(
     suspend fun scanPassportPhoto(
         imageUri: Uri,
         rotationDegrees: Int = 0,
-        cropRect: NormalizedCropRect = NormalizedCropRect.FULL
+        cropRect: NormalizedCropRect = NormalizedCropRect.FULL,
+        isGerman: Boolean = AppLanguageStore.isGerman(appContext)
     ): Result<ParsedTierpassResult> = withContext(Dispatchers.IO) {
         val rawBitmap = try {
             ImageProcessingUtils.decodeSampledOrientedBitmapOrThrow(
@@ -41,11 +43,21 @@ class TierpassScanCoordinator(
             throw ce
         } catch (e: OutOfMemoryError) {
             return@withContext Result.failure(
-                IllegalStateException("Das Tierpass-Foto ist zu groß für den Arbeitsspeicher. Bitte wähle ein kleineres Foto.", e)
+                IllegalStateException(
+                    if (isGerman) "Das Tierpass-Foto ist zu groß für den Arbeitsspeicher. Bitte wähle ein kleineres Foto."
+                    else "The passport photo is too large for available memory. Please choose a smaller photo.",
+                    e
+                )
             )
         } catch (err: Exception) {
             return@withContext Result.failure(
-                IllegalArgumentException(err.message ?: "Das Tierpass-Foto konnte nicht geladen werden.")
+                IllegalArgumentException(
+                    err.message ?: if (isGerman) {
+                        "Das Tierpass-Foto konnte nicht geladen werden."
+                    } else {
+                        "Could not load the passport photo."
+                    }
+                )
             )
         }
 
@@ -62,12 +74,20 @@ class TierpassScanCoordinator(
         } catch (e: OutOfMemoryError) {
             if (!rawBitmap.isRecycled) rawBitmap.recycle()
             return@withContext Result.failure(
-                IllegalStateException("Der Bildausschnitt konnte wegen Speichermangel nicht erstellt werden.", e)
+                IllegalStateException(
+                    if (isGerman) "Der Bildausschnitt konnte wegen Speichermangel nicht erstellt werden."
+                    else "Could not create the cropped image due to low memory.",
+                    e
+                )
             )
         } catch (err: Exception) {
             if (!rawBitmap.isRecycled) rawBitmap.recycle()
             return@withContext Result.failure(
-                IllegalArgumentException("Der Bildausschnitt konnte nicht verarbeitet werden.", err)
+                IllegalArgumentException(
+                    if (isGerman) "Der Bildausschnitt konnte nicht verarbeitet werden."
+                    else "Could not process the cropped image area.",
+                    err
+                )
             )
         }
         if (ocrBitmap !== rawBitmap && !rawBitmap.isRecycled) {
@@ -82,7 +102,7 @@ class TierpassScanCoordinator(
         }
 
         val ocrText = ocrResult.getOrDefault("")
-        val localParsed = TierpassParser.parseOcrText(ocrText)
+        val localParsed = TierpassParser.parseOcrText(ocrText, isGerman = isGerman)
         val remoteConfig = visionSettingsStore.loadConfig()
 
         if (!remoteConfig.isReadyForRemoteAnalysis) {
@@ -91,7 +111,11 @@ class TierpassScanCoordinator(
                 val hint = ocrResult.exceptionOrNull()?.message?.let { "$it " }.orEmpty()
                 Result.success(
                     localParsed.copy(
-                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Drehe oder beschneide den Bereich möglichst eng auf Text bzw. Impfaufkleber – oder ergänze die Felder direkt unten."
+                        warningMessage = if (isGerman) {
+                            "${hint}Es konnte kaum gedruckter Text erkannt werden. Drehe oder beschneide den Bereich möglichst eng auf Text bzw. Impfaufkleber – oder ergänze die Felder direkt unten."
+                        } else {
+                            "${hint}Hardly any printed text could be recognized (Tesseract offline OCR). Rotate or crop tightly around printed text or vaccine stickers — or fill in the fields below."
+                        }
                     )
                 )
             } else {
@@ -111,7 +135,11 @@ class TierpassScanCoordinator(
                     targetFile = target,
                     tempFile = temp,
                     quality = 90,
-                    errorMessage = "Der zugeschnittene Bereich konnte nicht für Vision gespeichert werden."
+                    errorMessage = if (isGerman) {
+                        "Der zugeschnittene Bereich konnte nicht für Vision gespeichert werden."
+                    } else {
+                        "Could not save the cropped area for vision analysis."
+                    }
                 )
                 Uri.fromFile(target)
             } else {
@@ -136,19 +164,22 @@ class TierpassScanCoordinator(
                 config = remoteConfig,
                 apiKey = apiKey,
                 imageUri = visionUri,
-                ocrTextHint = ocrText
+                ocrTextHint = ocrText,
+                isGerman = isGerman
             )
         } finally {
             tempTransformedFile?.delete()
         }
 
+        val providerLabel = remoteConfig.provider.label(isGerman)
         visionJsonOutcome.fold(
             onSuccess = { rawJsonText ->
                 Result.success(
                     TierpassParser.parseVisionPassportJson(
                         modelText = rawJsonText,
                         ocrFallback = localParsed,
-                        providerLabel = remoteConfig.provider.labelDe
+                        providerLabel = providerLabel,
+                        isGerman = isGerman
                     )
                 )
             },
@@ -156,8 +187,12 @@ class TierpassScanCoordinator(
                 Result.success(
                     localParsed.copy(
                         source = TierpassScanSource.LOCAL_OCR_FALLBACK,
-                        providerLabel = remoteConfig.provider.labelDe,
-                        warningMessage = "${err.message ?: "Bilddienst nicht erreichbar."} Es wurde stattdessen die Offline-Texterkennung verwendet."
+                        providerLabel = providerLabel,
+                        warningMessage = if (isGerman) {
+                            "${err.message ?: "Bilddienst nicht erreichbar."} Es wurde stattdessen die Offline-Texterkennung verwendet."
+                        } else {
+                            "${err.message ?: "Vision service unreachable."} Offline OCR was used instead."
+                        }
                     )
                 )
             }

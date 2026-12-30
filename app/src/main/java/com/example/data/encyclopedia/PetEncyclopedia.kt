@@ -206,17 +206,26 @@ object PetEncyclopedia {
         )
     )
 
-    fun searchArticles(query: String, species: PetSpecies?): List<EncyclopediaArticle> {
+    fun localize(article: EncyclopediaArticle, isGerman: Boolean): EncyclopediaArticle =
+        if (isGerman) article else PetEncyclopediaEnglishData.localize(article)
+
+    fun searchArticles(
+        query: String,
+        species: PetSpecies?,
+        isGerman: Boolean = true
+    ): List<EncyclopediaArticle> {
         val q = query.trim().lowercase()
-        return articles.filter { article ->
+        val matches = articles.filter { article ->
             val matchesSpecies = species == null || article.species == species
             val matchesQuery = q.isEmpty() ||
                 article.titleGerman.lowercase().contains(q) ||
                 article.subtitleGerman.lowercase().contains(q) ||
                 article.summary.lowercase().contains(q) ||
                 article.fullExplanation.lowercase().contains(q) ||
-                article.category.lowercase().contains(q)
+                article.category.lowercase().contains(q) ||
+                PetEncyclopediaEnglishData.matchesEnglish(article.id, q)
             matchesSpecies && matchesQuery
         }
+        return if (isGerman) matches else matches.map { PetEncyclopediaEnglishData.localize(it) }
     }
 }

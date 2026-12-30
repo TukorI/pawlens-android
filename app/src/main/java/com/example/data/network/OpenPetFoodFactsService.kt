@@ -26,13 +26,15 @@ data class OpenPetFoodProduct(
     val guessedFoodType: String
 ) {
     val displayTitle: String
-        get() = when {
-            brand.isNotBlank() && productName.isNotBlank() &&
-                !productName.lowercase().startsWith(brand.lowercase()) -> "$brand – $productName"
-            productName.isNotBlank() -> productName
-            brand.isNotBlank() -> brand
-            else -> "Produkt ($code)"
-        }
+        get() = localizedDisplayTitle(isGerman = true)
+
+    fun localizedDisplayTitle(isGerman: Boolean): String = when {
+        brand.isNotBlank() && productName.isNotBlank() &&
+            !productName.lowercase().startsWith(brand.lowercase()) -> "$brand – $productName"
+        productName.isNotBlank() -> productName
+        brand.isNotBlank() -> brand
+        else -> if (isGerman) "Produkt ($code)" else "Product ($code)"
+    }
 }
 
 /**
@@ -46,13 +48,16 @@ class OpenPetFoodFactsService {
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    suspend fun searchProducts(query: String): Result<List<OpenPetFoodProduct>> = withContext(Dispatchers.IO) {
+    suspend fun searchProducts(
+        query: String,
+        isGerman: Boolean = true
+    ): Result<List<OpenPetFoodProduct>> = withContext(Dispatchers.IO) {
         val cleaned = OpenSearchService.sanitizeQuery(query)
         if (cleaned.isEmpty()) return@withContext Result.success(emptyList())
 
         // If user entered a pure barcode (8–14 digits), query product endpoint directly
         if (cleaned.matches(Regex("^\\d{8,14}$"))) {
-            return@withContext lookupBarcode(cleaned).map { product ->
+            return@withContext lookupBarcode(cleaned, isGerman = isGerman).map { product ->
                 if (product != null) listOf(product) else emptyList()
             }
         }
@@ -71,12 +76,17 @@ class OpenPetFoodFactsService {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        IllegalStateException("Open Pet Food Facts antwortete mit Status ${response.code}.")
+                        IllegalStateException(
+                            if (isGerman) "Open Pet Food Facts antwortete mit Status ${response.code}."
+                            else "Open Pet Food Facts responded with status ${response.code}."
+                        )
                     )
                 }
                 val body = readResponseBounded(response, MAX_RESPONSE_BYTES)
                     ?: return@withContext Result.failure(
-                        IllegalStateException("Antwort zu groß oder leer.")
+                        IllegalStateException(
+                            if (isGerman) "Antwort zu groß oder leer." else "Response too large or empty."
+                        )
                     )
                 Result.success(parseSearchResponse(body))
             }
@@ -88,7 +98,10 @@ class OpenPetFoodFactsService {
         }
     }
 
-    suspend fun lookupBarcode(barcode: String): Result<OpenPetFoodProduct?> = withContext(Dispatchers.IO) {
+    suspend fun lookupBarcode(
+        barcode: String,
+        isGerman: Boolean = true
+    ): Result<OpenPetFoodProduct?> = withContext(Dispatchers.IO) {
         val cleanCode = barcode.filter { it.isDigit() }
         if (cleanCode.length !in 8..14) return@withContext Result.success(null)
 
@@ -104,7 +117,10 @@ class OpenPetFoodFactsService {
                 if (response.code == 404) return@withContext Result.success(null)
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        IllegalStateException("Barcode-Abfrage fehlgeschlagen (Status ${response.code}).")
+                        IllegalStateException(
+                            if (isGerman) "Barcode-Abfrage fehlgeschlagen (Status ${response.code})."
+                            else "Barcode lookup failed (status ${response.code})."
+                        )
                     )
                 }
                 val body = readResponseBounded(response, MAX_RESPONSE_BYTES) ?: return@withContext Result.success(null)

@@ -45,6 +45,7 @@ import com.example.ui.components.PawHairlineCard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun WeightChartCard(
@@ -93,14 +94,16 @@ fun WeightChartCard(
 
                 if (points.size >= 2) {
                     val delta = (points.last().weightValue ?: 0.0) - (points.first().weightValue ?: 0.0)
-                    val sign = if (delta > 0) "+" else ""
+                    val roundedDelta = (delta * 10.0).roundToInt() / 10.0
+                    val normalizedDelta = if (roundedDelta == 0.0) 0.0 else roundedDelta
+                    val sign = if (normalizedDelta > 0.0) "+" else ""
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                     ) {
                         Text(
-                            text = "$sign${String.format(locale, "%.1f", delta)} kg",
+                            text = "$sign${String.format(locale, "%.1f", normalizedDelta)} kg",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -168,9 +171,10 @@ fun WeightChartCard(
                         )
                     }
 
+                    val isFlatLine = (maxVal - minVal) < 0.001
                     val coords = points.mapIndexed { idx, entry ->
                         val fractionX = idx.toFloat() / (points.size - 1).coerceAtLeast(1)
-                        val fractionY = ((entry.weightValue ?: minVal) - minVal) / span
+                        val fractionY = if (isFlatLine) 0.5 else ((entry.weightValue ?: minVal) - minVal) / span
                         Offset(
                             x = padX + fractionX * plotW,
                             y = padY + (1f - fractionY.toFloat()) * plotH

@@ -492,17 +492,22 @@ object PetFoodCatalog {
     fun search(
         query: String,
         species: PetSpecies? = null,
-        foodType: String? = null
+        foodType: String? = null,
+        isGerman: Boolean = true
     ): List<BrandFoodItem> {
         val q = query.trim().lowercase()
         return items.filter { item ->
             val speciesMatch = species == null || item.species == species
             val typeMatch = foodType == null || item.foodType.equals(foodType, ignoreCase = true)
+            val localizedType = PetFoodCatalogEnglishData.localizeFoodType(item.foodType, isGerman)
+            val localizedNotes = PetFoodCatalogEnglishData.localizeNotes(item.notes, isGerman)
             val queryMatch = q.isEmpty() ||
                 item.brand.lowercase().contains(q) ||
                 item.productName.lowercase().contains(q) ||
                 item.foodType.lowercase().contains(q) ||
-                item.notes.lowercase().contains(q)
+                localizedType.lowercase().contains(q) ||
+                item.notes.lowercase().contains(q) ||
+                localizedNotes.lowercase().contains(q)
             speciesMatch && typeMatch && queryMatch
         }
     }

@@ -102,7 +102,7 @@ internal fun DynamicHeroBanner(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val petPhotoStore = remember(context) { PetPhotoStore(context) }
     val heroBannerStore = remember(context) { HeroBannerStore(context) }
     var showPickerSheet by remember { mutableStateOf(false) }

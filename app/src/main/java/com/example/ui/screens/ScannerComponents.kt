@@ -58,8 +58,8 @@ internal fun ScanHistorySheetContent(
     onDeleteScan: (BehaviorScanEntity) -> Unit
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
-    val locale = remember(context) { AppLanguageStore.resolveLocale(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
+    val locale = AppLanguageStore.resolveLocale(context)
     val dateFmt = remember(isGerman, locale) {
         SimpleDateFormat(if (isGerman) "dd.MM.yyyy, HH:mm" else "MMM d, yyyy, HH:mm", locale)
     }

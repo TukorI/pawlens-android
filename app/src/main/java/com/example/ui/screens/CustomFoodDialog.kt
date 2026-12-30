@@ -163,6 +163,7 @@ internal fun AddCustomFoodDialog(
                     listOf(
                         "Trockenfutter" to if (isGerman) "Trockenfutter" else "Dry food",
                         "Nassfutter" to if (isGerman) "Nassfutter" else "Wet food",
+                        "Halbfeucht" to if (isGerman) "Halbfeucht" else "Semi-moist",
                         "Snack" to "Snack"
                     ).forEach { (type, label) ->
                         FilterChip(

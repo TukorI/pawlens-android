@@ -63,7 +63,7 @@ internal fun ArticleDetailView(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val semanticColors = LocalPawSemanticColors.current
 
     LazyColumn(
@@ -171,7 +171,7 @@ internal fun BreedDetailView(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     LazyColumn(
         modifier = modifier
             .fillMaxSize()

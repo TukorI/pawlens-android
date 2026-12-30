@@ -71,7 +71,7 @@ fun LocalModelSettingsCard(
     resetVersion: Int = 0
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val scope = rememberCoroutineScope()
     val modelManager = remember(context) { LocalModelManager(context) }
 
@@ -264,7 +264,7 @@ fun RemoteVisionSettingsCard(
     resetVersion: Int = 0
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
     val scope = rememberCoroutineScope()
     val settingsStore = remember(context) { VisionSettingsStore(context) }
     val visionService = remember { OpenVisionService() }
@@ -378,7 +378,7 @@ fun RemoteVisionSettingsCard(
                                 "External vision disabled – photos remain strictly local."
                             }
                         } else {
-                            val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp)
+                            val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp, isGerman = isGerman)
                             val keyReady = !selectedProvider.requiresApiKey || hasKeyForSelected || apiKeyInput.isNotBlank()
                             if (check.normalizedUrl != null && modelName.isNotBlank() && keyReady) {
                                 val savedOk = settingsStore.saveConfig(
@@ -577,7 +577,7 @@ fun RemoteVisionSettingsCard(
                 ) {
                     Button(
                         onClick = {
-                            val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp)
+                            val check = visionService.validateEndpointUrl(endpointUrl, selectedProvider, allowLocalHttp, isGerman = isGerman)
                             if (check.normalizedUrl == null) {
                                 feedbackIsError = true
                                 feedbackText = check.errorGerman ?: if (isGerman) "Ungültige URL." else "Invalid URL."
@@ -655,7 +655,7 @@ fun RemoteVisionSettingsCard(
                                     hasApiKey = keyToUse.isNotBlank(),
                                     storedKeyProvider = if (keyToUse.isNotBlank()) selectedProvider else null
                                 )
-                                val testRes = visionService.testConnection(cfg, keyToUse)
+                                val testRes = visionService.testConnection(cfg, keyToUse, isGerman = isGerman)
                                 testRes.onSuccess { msg ->
                                     feedbackIsError = false
                                     feedbackText = msg

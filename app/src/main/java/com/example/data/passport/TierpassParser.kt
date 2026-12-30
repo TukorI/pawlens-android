@@ -1,6 +1,7 @@
 package com.example.data.passport
 
 import com.example.data.breed.BreedDatabase
+import com.example.data.breed.BreedDatabaseEnglishData
 import com.example.model.PetSpecies
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,7 +18,8 @@ object TierpassParser {
     private data class VaccinePattern(
         val keywords: List<String>,
         val category: String,
-        val defaultTitle: String
+        val defaultTitle: String,
+        val defaultTitleEn: String
     ) {
         val matchers: List<Regex> = keywords.map { kw ->
             val escaped = Regex.escape(kw.trim())
@@ -27,13 +29,16 @@ object TierpassParser {
                 Regex("""(?i)$escaped""")
             }
         }
+
+        fun title(isGerman: Boolean): String = if (isGerman) defaultTitle else defaultTitleEn
     }
 
     private val vaccinePatterns = listOf(
         VaccinePattern(
             keywords = listOf("tollwut", "rabies", "rabisin", "nobivac r", "nobivac rl", "versiguard"),
             category = "IMPFUNG",
-            defaultTitle = "Tollwut-Impfung"
+            defaultTitle = "Tollwut-Impfung",
+            defaultTitleEn = "Rabies vaccination"
         ),
         VaccinePattern(
             keywords = listOf(
@@ -41,37 +46,44 @@ object TierpassParser {
                 "virbagen canis", "eurican", "versican", "vanguard", "biocan", "nobivac dhppi"
             ),
             category = "IMPFUNG",
-            defaultTitle = "Kombi-Impfung (SHPPi)"
+            defaultTitle = "Kombi-Impfung (SHPPi)",
+            defaultTitleEn = "Combination vaccine (DHPPi)"
         ),
         VaccinePattern(
             keywords = listOf("leptospirose", "lepto", "nobivac l4", "l4"),
             category = "IMPFUNG",
-            defaultTitle = "Leptospirose-Impfung (L4)"
+            defaultTitle = "Leptospirose-Impfung (L4)",
+            defaultTitleEn = "Leptospirosis vaccine (L4)"
         ),
         VaccinePattern(
             keywords = listOf("zwingerhusten", "bordetella", "parainfluenza", "bbpi", "nobivac kc"),
             category = "IMPFUNG",
-            defaultTitle = "Zwingerhusten-Impfung"
+            defaultTitle = "Zwingerhusten-Impfung",
+            defaultTitleEn = "Kennel cough vaccine"
         ),
         VaccinePattern(
             keywords = listOf("katzenschnupfen", "katzenseuche", "rcp", "purevax", "feligen", "versifel", "felocell"),
             category = "IMPFUNG",
-            defaultTitle = "Katzenschnupfen / -seuche (RCP)"
+            defaultTitle = "Katzenschnupfen / -seuche (RCP)",
+            defaultTitleEn = "Cat flu / enteritis (RCP)"
         ),
         VaccinePattern(
             keywords = listOf("felv", "leukose", "leukämie", "leucogen"),
             category = "IMPFUNG",
-            defaultTitle = "Leukose-Impfung (FeLV)"
+            defaultTitle = "Leukose-Impfung (FeLV)",
+            defaultTitleEn = "Feline leukemia (FeLV)"
         ),
         VaccinePattern(
             keywords = listOf("wurmkur", "entwurmung", "echinococcus", "bandwurm", "milbemax", "drontal", "panacur"),
             category = "WURMKUR",
-            defaultTitle = "Wurmkur / Entwurmung"
+            defaultTitle = "Wurmkur / Entwurmung",
+            defaultTitleEn = "Deworming"
         ),
         VaccinePattern(
             keywords = listOf("allgemeinuntersuchung", "gesundheitscheck", "klinische untersuchung", "zahnstein"),
             category = "TIERARZT",
-            defaultTitle = "Tierärztliche Untersuchung"
+            defaultTitle = "Tierärztliche Untersuchung",
+            defaultTitleEn = "Veterinary exam"
         )
     )
 
@@ -99,7 +111,8 @@ object TierpassParser {
     fun parseOcrText(
         rawText: String,
         nowMillis: Long = System.currentTimeMillis(),
-        currentYear: Int = Calendar.getInstance().get(Calendar.YEAR)
+        currentYear: Int = Calendar.getInstance().get(Calendar.YEAR),
+        isGerman: Boolean = true
     ): ParsedTierpassResult {
         val cleanedLines = rawText
             .lines()
@@ -114,10 +127,10 @@ object TierpassParser {
         val species = detectSpecies(fullLower)
         val chipNumber = extractChipNumber(cleanedLines)
         val petName = extractPetName(cleanedLines)
-        val breed = extractBreed(cleanedLines, fullLower, species)
+        val breed = extractBreed(cleanedLines, fullLower, species, isGerman)
         val birthYear = extractBirthYear(cleanedLines, currentYear)
         val weightKg = extractWeight(cleanedLines)
-        val entries = extractHealthEntries(cleanedLines, nowMillis, currentYear)
+        val entries = extractHealthEntries(cleanedLines, nowMillis, currentYear, isGerman)
 
         return ParsedTierpassResult(
             petName = petName,
@@ -126,7 +139,9 @@ object TierpassParser {
             birthYear = birthYear,
             chipNumber = chipNumber,
             weightKg = weightKg,
-            notes = if (rawText.isNotBlank()) "Aus Tierpass-Foto eingelesen" else "",
+            notes = if (rawText.isNotBlank()) {
+                if (isGerman) "Aus Tierpass-Foto eingelesen" else "Read from passport photo"
+            } else "",
             entries = entries,
             rawOcrText = rawText.trim(),
             source = TierpassScanSource.LOCAL_OCR
@@ -138,12 +153,17 @@ object TierpassParser {
         ocrFallback: ParsedTierpassResult,
         providerLabel: String,
         nowMillis: Long = System.currentTimeMillis(),
-        currentYear: Int = Calendar.getInstance().get(Calendar.YEAR)
+        currentYear: Int = Calendar.getInstance().get(Calendar.YEAR),
+        isGerman: Boolean = true
     ): ParsedTierpassResult {
         val jsonObj = extractJsonObject(modelText) ?: return ocrFallback.copy(
             source = TierpassScanSource.LOCAL_OCR_FALLBACK,
             providerLabel = providerLabel,
-            warningMessage = "$providerLabel lieferte kein lesbares JSON – Offline-Texterkennung wird verwendet."
+            warningMessage = if (isGerman) {
+                "$providerLabel lieferte kein lesbares JSON – Offline-Texterkennung wird verwendet."
+            } else {
+                "$providerLabel returned unreadable JSON — using offline OCR."
+            }
         )
 
         val visionName = jsonObj.optString("petName").trim()
@@ -273,27 +293,34 @@ object TierpassParser {
         return ""
     }
 
-    private fun extractBreed(lines: List<String>, fullLower: String, species: String): String {
+    private fun extractBreed(
+        lines: List<String>,
+        fullLower: String,
+        species: String,
+        isGerman: Boolean
+    ): String {
+        val targetEnum = if (species == "CAT") PetSpecies.CAT else PetSpecies.DOG
         val breedLabelRegex = Regex("""(?i)^(?:rasse\s*/\s*breed|rasse|breed)\s*[:.\-]?\s*(.+)$""")
         for (line in lines) {
             val m = breedLabelRegex.find(line)
             if (m != null) {
                 val candidate = cleanCandidateValue(m.groupValues[1])
                 if (candidate.isNotBlank() && !isBoilerplate(candidate)) {
-                    val matched = BreedDatabase.findBreedByName(candidate)
+                    val matched = BreedDatabase.findBreedByName(candidate, isGerman = isGerman, species = targetEnum)
                     return matched?.nameGerman ?: candidate
                 }
             }
         }
         // Fuzzy search against built-in breed catalog
-        val targetEnum = if (species == "CAT") PetSpecies.CAT else PetSpecies.DOG
         val catalogMatch = BreedDatabase.breeds
             .filter { it.species == targetEnum }
             .firstOrNull { breed ->
-                val nameLower = breed.nameGerman.lowercase(Locale.GERMANY)
-                nameLower.length >= 4 && fullLower.contains(nameLower)
+                val deName = breed.nameGerman.lowercase(Locale.GERMANY)
+                val enTerms = BreedDatabaseEnglishData.searchTerms(breed.id).map { it.lowercase(Locale.ROOT) }
+                (deName.length >= 4 && fullLower.contains(deName)) ||
+                    enTerms.any { it.length >= 4 && fullLower.contains(it) }
             }
-        return catalogMatch?.nameGerman.orEmpty()
+        return catalogMatch?.let { BreedDatabase.localize(it, isGerman).nameGerman }.orEmpty()
     }
 
     private fun extractBirthYear(lines: List<String>, currentYear: Int): Int? {
@@ -327,7 +354,8 @@ object TierpassParser {
     private fun extractHealthEntries(
         lines: List<String>,
         nowMillis: Long,
-        currentYear: Int
+        currentYear: Int,
+        isGerman: Boolean
     ): List<ParsedPassportEntry> {
         val results = mutableListOf<ParsedPassportEntry>()
         val seenKeys = mutableSetOf<String>()
@@ -367,8 +395,9 @@ object TierpassParser {
                     ?: extractedDates.firstOrNull { it > nowMillis && hasFutureValidityHint }
             }
 
+            val localizedTitle = matchedPattern.title(isGerman)
             val dayKey = formatIsoDay(recordedMillis)
-            val dedupeKey = "${matchedPattern.category}:${matchedPattern.defaultTitle}:$dayKey"
+            val dedupeKey = "${matchedPattern.category}:$localizedTitle:$dayKey"
             if (!seenKeys.add(dedupeKey)) continue
 
             val cleanNote = line.take(120)
@@ -376,7 +405,7 @@ object TierpassParser {
                 tempId = nextTempId++,
                 selected = true,
                 category = matchedPattern.category,
-                title = matchedPattern.defaultTitle,
+                title = localizedTitle,
                 recordedDateMillis = recordedMillis,
                 nextDueDateMillis = dueMillis?.let(::normalizeMorningReminderTime),
                 notes = cleanNote

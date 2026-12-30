@@ -72,10 +72,25 @@ class ScannerViewModel(
     val selectedPetName: StateFlow<String> = _selectedPetName.asStateFlow()
 
     fun refreshLanguage() {
+        val german = isGerman()
         if (_activePet.value == null &&
             (_selectedPetName.value == "Mein Haustier" || _selectedPetName.value == "My Pet")
         ) {
             _selectedPetName.value = defaultPetName()
+        }
+        _selectedBreed.value?.let { selected ->
+            BreedDatabase.breeds.firstOrNull { it.id == selected.id }?.let { raw ->
+                val localized = BreedDatabase.localize(raw, german)
+                _selectedBreed.value = localized
+                _observation.value = _observation.value.copy(breedName = localized.nameGerman)
+            }
+        }
+        _activePet.value?.let { active ->
+            if (_selectedBreed.value == null && active.breed.isNotBlank()) {
+                _observation.value = _observation.value.copy(
+                    breedName = BreedDatabase.displayBreedName(active.breed, active.species, german)
+                )
+            }
         }
     }
 
@@ -225,7 +240,7 @@ class ScannerViewModel(
                     _activePet.value = updated
                     _selectedPetName.value = updated.name
                     val updatedSpecies = if (updated.species == "CAT") PetSpecies.CAT else PetSpecies.DOG
-                    val matchedBreed = BreedDatabase.findBreedByName(updated.breed)
+                    val matchedBreed = BreedDatabase.findBreedByName(updated.breed, isGerman = isGerman(), species = updatedSpecies)
                     _selectedBreed.value = matchedBreed
                     if (_species.value != updatedSpecies) {
                         _species.value = updatedSpecies
@@ -249,7 +264,7 @@ class ScannerViewModel(
         if (pet != null) {
             _selectedPetName.value = pet.name
             val petSpecies = if (pet.species == "CAT") PetSpecies.CAT else PetSpecies.DOG
-            val matchedBreed = BreedDatabase.findBreedByName(pet.breed)
+            val matchedBreed = BreedDatabase.findBreedByName(pet.breed, isGerman = isGerman(), species = petSpecies)
             _selectedBreed.value = matchedBreed
             _hasExplicitSpeciesSelection.value = true
             applySpeciesState(petSpecies)
@@ -361,7 +376,7 @@ class ScannerViewModel(
 
                 val breedName = _selectedBreed.value?.nameGerman ?: _activePet.value?.breed?.ifBlank { null }
                 val obs = _observation.value.copy(breedName = breedName)
-                val result = aiRepository.analyzePetBehavior(obs)
+                val result = aiRepository.analyzePetBehavior(obs, isGerman = isGerman())
                 if (analysisRequestId != requestId) return@launch
                 _analysisResult.value = result
             } finally {
@@ -474,7 +489,8 @@ class ScannerViewModel(
                 val result = aiRepository.analyzePhoto(
                     species = _species.value,
                     imageDescription = description,
-                    imageUri = photoUri
+                    imageUri = photoUri,
+                    isGerman = german
                 )
                 if (analysisRequestId != requestId) return@launch
                 if (countsAgainstQuota) {

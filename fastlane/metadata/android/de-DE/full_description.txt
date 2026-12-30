@@ -1,4 +1,4 @@
-PawLens ist eine werbefreie, offline nutzbare Open-Source-App (Apache 2.0) für Hunde- und Katzenhalter.
+PawLens ist eine werbefreie, offline nutzbare Open-Source-App (Apache 2.0) für Hunde- und Katzenhalter (Deutsch & Englisch, in den Einstellungen wählbar).
 
 Funktionen:
 • Verhaltensdeutung: Strukturierte Einordnung von Ohren, Rute, Augen, Maul und Körperhaltung sowie typischer Alltagssituationen – inklusive dynamischem Titelbild (eigenes Tierfoto, echte CC-Tierfotos oder eigenes Galeriefoto).

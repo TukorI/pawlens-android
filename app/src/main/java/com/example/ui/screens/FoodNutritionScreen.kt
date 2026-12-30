@@ -104,7 +104,7 @@ fun FoodNutritionScreen(
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Gift-Prüfer, 1 = Futterrechner
-    val filteredFoodItems = remember(searchQuery, speciesFilter) {
+    val filteredFoodItems = remember(searchQuery, speciesFilter, isGerman) {
         viewModel.getFilteredFoodItems()
     }
 

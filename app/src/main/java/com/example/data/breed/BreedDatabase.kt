@@ -704,41 +704,82 @@ object BreedDatabase {
         )
     )
 
-    fun searchBreeds(query: String, species: PetSpecies?): List<BreedInfo> {
+    fun localize(breed: BreedInfo, isGerman: Boolean): BreedInfo =
+        BreedDatabaseEnglishData.localize(breed, isGerman)
+
+    fun searchBreeds(
+        query: String,
+        species: PetSpecies?,
+        isGerman: Boolean = true
+    ): List<BreedInfo> {
         val q = normalizeString(query)
-        if (q.isEmpty()) {
-            return if (species == null) breeds else breeds.filter { it.species == species }
+        val filtered = if (q.isEmpty()) {
+            if (species == null) breeds else breeds.filter { it.species == species }
+        } else {
+            breeds.filter { b ->
+                val matchSpecies = species == null || b.species == species
+                val nameNorm = normalizeString(b.nameGerman)
+                val catNorm = normalizeString(b.category)
+                val aliasNorms = b.aliases.map { normalizeString(it) }
+                val traitsNorms = b.characterTraits.map { normalizeString(it) }
+                val enNorms = BreedDatabaseEnglishData.searchTerms(b.id).map { normalizeString(it) }
+
+                val matchQuery = nameNorm.contains(q) ||
+                    q.contains(nameNorm) ||
+                    catNorm.contains(q) ||
+                    aliasNorms.any { it.contains(q) || q.contains(it) } ||
+                    traitsNorms.any { it.contains(q) } ||
+                    enNorms.any { it.contains(q) || (it.length >= 3 && q.contains(it)) } ||
+                    checkFuzzyOrPluralMatch(q, nameNorm)
+
+                matchSpecies && matchQuery
+            }
         }
+        return if (isGerman) filtered else filtered.map { localize(it, isGerman = false) }
+    }
 
-        return breeds.filter { b ->
-            val matchSpecies = species == null || b.species == species
-            val nameNorm = normalizeString(b.nameGerman)
-            val catNorm = normalizeString(b.category)
-            val aliasNorms = b.aliases.map { normalizeString(it) }
-            val traitsNorms = b.characterTraits.map { normalizeString(it) }
+    fun findBreedByName(
+        name: String,
+        isGerman: Boolean = true,
+        species: PetSpecies? = null
+    ): BreedInfo? {
+        val q = normalizeString(name)
+        if (q.isBlank()) return null
+        val candidates = if (species != null) breeds.filter { it.species == species } else breeds
+        val match = findMatchInList(q, candidates)
+            ?: if (species != null) findMatchInList(q, breeds) else null
+        return match?.let { localize(it, isGerman) }
+    }
 
-            val matchQuery = nameNorm.contains(q) ||
-                q.contains(nameNorm) ||
-                catNorm.contains(q) ||
-                aliasNorms.any { it.contains(q) || q.contains(it) } ||
-                traitsNorms.any { it.contains(q) } ||
-                checkFuzzyOrPluralMatch(q, nameNorm)
-
-            matchSpecies && matchQuery
+    private fun findMatchInList(q: String, list: List<BreedInfo>): BreedInfo? {
+        return list.firstOrNull { b ->
+            normalizeString(b.nameGerman) == q ||
+                b.aliases.any { normalizeString(it) == q } ||
+                BreedDatabaseEnglishData.searchTerms(b.id).any { normalizeString(it) == q }
+        } ?: list.firstOrNull { b ->
+            q.length >= 3 && (
+                normalizeString(b.nameGerman).contains(q) ||
+                    b.aliases.any { normalizeString(it).contains(q) } ||
+                    BreedDatabaseEnglishData.searchTerms(b.id).any { normalizeString(it).contains(q) }
+                )
         }
     }
 
-    fun findBreedByName(name: String): BreedInfo? {
-        val q = normalizeString(name)
-        if (q.isBlank()) return null
-        return breeds.firstOrNull { b ->
-            normalizeString(b.nameGerman) == q || b.aliases.any { normalizeString(it) == q }
-        } ?: breeds.firstOrNull { b ->
-            q.length >= 3 && (
-                normalizeString(b.nameGerman).contains(q) ||
-                    b.aliases.any { normalizeString(it).contains(q) }
-                )
+    fun displayBreedName(
+        rawBreed: String,
+        speciesCode: String,
+        isGerman: Boolean
+    ): String {
+        val trimmed = rawBreed.trim()
+        if (trimmed.isBlank()) return ""
+        if (trimmed.equals("Mischling", ignoreCase = true) ||
+            trimmed.equals("Mixed breed", ignoreCase = true) ||
+            trimmed.equals("Mix", ignoreCase = true)
+        ) {
+            return if (isGerman) "Mischling" else "Mixed breed"
         }
+        val targetSpecies = if (speciesCode == "CAT") PetSpecies.CAT else PetSpecies.DOG
+        return findBreedByName(trimmed, isGerman = isGerman, species = targetSpecies)?.nameGerman ?: trimmed
     }
 
     private fun normalizeString(text: String): String {

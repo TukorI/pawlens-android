@@ -92,9 +92,11 @@ fun EmergencyModeSheet(
             else -> null
         }
     }
-    val toxicResult = remember(toxicQuery, speciesFilter) {
+    val toxicResult = remember(toxicQuery, speciesFilter, isGerman) {
         val trimmed = toxicQuery.trim()
-        if (trimmed.length >= 2) ToxicFoodDatabase.evaluateFoodQuery(trimmed, speciesFilter) else null
+        if (trimmed.length >= 2) {
+            ToxicFoodDatabase.evaluateFoodQuery(trimmed, speciesFilter, isGerman = isGerman)
+        } else null
     }
 
     ModalBottomSheet(
@@ -223,8 +225,13 @@ fun EmergencyModeSheet(
                         val speciesLabel = stringResource(
                             if (pet.species == "CAT") R.string.species_cat_chip else R.string.species_dog_chip
                         )
+                        val shownBreed = com.example.data.breed.BreedDatabase
+                            .displayBreedName(pet.breed, pet.species, isGerman)
+                            .takeIf { it.isNotBlank() }
+                            ?.let { " ($it)" }
+                            .orEmpty()
                         Text(
-                            text = "${pet.name} • $speciesLabel${pet.breed.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()}",
+                            text = "${pet.name} • $speciesLabel$shownBreed",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -262,7 +269,12 @@ fun EmergencyModeSheet(
                                         IconButton(
                                             onClick = {
                                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                cm?.setPrimaryClip(ClipData.newPlainText("Chipnummer", pet.chipNumber))
+                                                cm?.setPrimaryClip(
+                                                    ClipData.newPlainText(
+                                                        if (isGerman) "Chipnummer" else "Microchip",
+                                                        pet.chipNumber
+                                                    )
+                                                )
                                                 chipCopied = true
                                             },
                                             modifier = Modifier.testTag("emergency_copy_chip_button")

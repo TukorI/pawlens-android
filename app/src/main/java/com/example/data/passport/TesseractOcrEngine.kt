@@ -2,6 +2,7 @@ package com.example.data.passport
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.example.data.privacy.AppLanguageStore
 import com.googlecode.tesseract.android.TessBaseAPI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -61,8 +62,12 @@ class TesseractOcrEngine(
             tessApi = TessBaseAPI()
             val initialized = tessApi.init(dataRoot.absolutePath, LANGUAGE_CODE)
             if (!initialized) {
+                val german = AppLanguageStore.isGerman(appContext)
                 return@withContext Result.failure(
-                    IllegalStateException("Offline-Texterkennung konnte nicht initialisiert werden.")
+                    IllegalStateException(
+                        if (german) "Offline-Texterkennung konnte nicht initialisiert werden."
+                        else "Offline text recognition could not be initialized."
+                    )
                 )
             }
             tessApi.setVariable("user_defined_dpi", "300")
@@ -107,12 +112,22 @@ class TesseractOcrEngine(
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: OutOfMemoryError) {
+            val german = AppLanguageStore.isGerman(appContext)
             Result.failure(
-                IllegalStateException("Das Foto war für die Texterkennung zu groß. Bitte wähle ein kleineres Bild oder eine nähere Aufnahme.", e)
+                IllegalStateException(
+                    if (german) "Das Foto war für die Texterkennung zu groß. Bitte wähle ein kleineres Bild oder eine nähere Aufnahme."
+                    else "The photo was too large for text recognition. Please choose a smaller image or closer shot.",
+                    e
+                )
             )
         } catch (t: Throwable) {
+            val german = AppLanguageStore.isGerman(appContext)
             Result.failure(
-                IllegalStateException("Die Offline-Texterkennung konnte auf diesem Gerät nicht abgeschlossen werden.", t)
+                IllegalStateException(
+                    if (german) "Die Offline-Texterkennung konnte auf diesem Gerät nicht abgeschlossen werden."
+                    else "Offline text recognition could not be completed on this device.",
+                    t
+                )
             )
         } finally {
             runCatching { tessApi?.recycle() }
@@ -130,8 +145,10 @@ class TesseractOcrEngine(
             val rootDir = appContext.filesDir
             val tessDir = File(rootDir, TESSDATA_DIR)
             if (!tessDir.exists()) {
+                val german = AppLanguageStore.isGerman(appContext)
                 check(tessDir.mkdirs()) {
-                    "Sprachordner für Offline-Texterkennung konnte nicht erstellt werden."
+                    if (german) "Sprachordner für Offline-Texterkennung konnte nicht erstellt werden."
+                    else "Could not create language folder for offline text recognition."
                 }
             }
             val targetFile = File(tessDir, "$LANGUAGE_CODE.traineddata")
@@ -155,8 +172,10 @@ class TesseractOcrEngine(
                         output.flush()
                     }
                 }
+                val german = AppLanguageStore.isGerman(appContext)
                 check(tmpFile.exists() && tmpFile.length() > MIN_VALID_TRAINEDDATA_BYTES) {
-                    "Sprachmodell für Offline-Texterkennung ist unvollständig."
+                    if (german) "Sprachmodell für Offline-Texterkennung ist unvollständig."
+                    else "Offline text recognition language model is incomplete."
                 }
                 if (!tmpFile.renameTo(targetFile)) {
                     tmpFile.copyTo(targetFile, overwrite = true)

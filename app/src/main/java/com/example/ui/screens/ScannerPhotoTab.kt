@@ -69,7 +69,8 @@ internal fun ScannerPhotoSituationTab(
     onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isGerman = remember(context) { AppLanguageStore.isGerman(context) }
+    val isGerman = AppLanguageStore.isGerman(context)
+    val remoteProviderName = visionStatus.localizedRemoteProviderLabel(isGerman) ?: visionStatus.remoteProviderLabel
     val semanticColors = LocalPawSemanticColors.current
 
     Column(
@@ -78,9 +79,9 @@ internal fun ScannerPhotoSituationTab(
     ) {
         val statusTitle = when {
             visionStatus.isRemoteVisionReady -> if (isGerman) {
-                "Online-Fotoanalyse aktiv (${visionStatus.remoteProviderLabel})"
+                "Online-Fotoanalyse aktiv ($remoteProviderName)"
             } else {
-                "Online photo analysis active (${visionStatus.remoteProviderLabel})"
+                "Online photo analysis active ($remoteProviderName)"
             }
             visionStatus.isLocalModelReady -> if (isGerman) {
                 "Lokale Fotoanalyse aktiv (Offline)"
@@ -107,9 +108,9 @@ internal fun ScannerPhotoSituationTab(
             title = statusTitle,
             body = when {
                 visionStatus.isRemoteVisionReady -> if (isGerman) {
-                    "Ausgewählte Fotos werden verkleinert direkt an ${visionStatus.remoteProviderLabel} gesendet. Mischlinge und Verhalten werden dort ausführlich beschrieben."
+                    "Ausgewählte Fotos werden verkleinert direkt an $remoteProviderName gesendet. Mischlinge und Verhalten werden dort ausführlich beschrieben."
                 } else {
-                    "Selected photos are resized and sent directly to ${visionStatus.remoteProviderLabel}. Mixed breeds and behavior are described in detail."
+                    "Selected photos are resized and sent directly to $remoteProviderName. Mixed breeds and behavior are described in detail."
                 }
                 visionStatus.isLocalModelReady -> if (isGerman) {
                     "Fotos werden direkt auf deinem Gerät ausgewertet – ohne Internet. Bei unsicherer Erkennung weist die App offen auf mögliche Mischlinge hin."
@@ -249,9 +250,9 @@ internal fun ScannerPhotoSituationTab(
                         Text(
                             text = when {
                                 visionStatus.isRemoteVisionReady -> if (isGerman) {
-                                    "Foto bereit für ${visionStatus.remoteProviderLabel}"
+                                    "Foto bereit für $remoteProviderName"
                                 } else {
-                                    "Photo ready for ${visionStatus.remoteProviderLabel}"
+                                    "Photo ready for $remoteProviderName"
                                 }
                                 visionStatus.isLocalModelReady -> if (isGerman) {
                                     "Foto bereit für lokale Prüfung"
@@ -331,9 +332,9 @@ internal fun ScannerPhotoSituationTab(
                     "Note: Without photo recognition configured in Settings, the photo is not evaluated automatically. Remove the photo to assess only your text description."
                 }
                 pickedImageUri != null && visionStatus.isRemoteVisionReady -> if (isGerman) {
-                    "Beim Tippen wird dein verkleinertes Foto direkt an ${visionStatus.remoteProviderLabel} gesendet."
+                    "Beim Tippen wird dein verkleinertes Foto direkt an $remoteProviderName gesendet."
                 } else {
-                    "Tapping analyzes your resized photo directly via ${visionStatus.remoteProviderLabel}."
+                    "Tapping analyzes your resized photo directly via $remoteProviderName."
                 }
                 pickedImageUri != null && visionStatus.isLocalModelReady -> if (isGerman) {
                     "Die Bildprüfung läuft vollständig offline auf deinem Gerät. Verhalten und Stimmung kannst du am besten im Tab „Merkmale“ einordnen."
@@ -370,9 +371,9 @@ internal fun ScannerPhotoSituationTab(
                 Text(
                     text = when {
                         pickedImageUri != null && visionStatus.isRemoteVisionReady -> if (isGerman) {
-                            "Foto analysieren (${visionStatus.remoteProviderLabel})"
+                            "Foto analysieren ($remoteProviderName)"
                         } else {
-                            "Analyze photo (${visionStatus.remoteProviderLabel})"
+                            "Analyze photo ($remoteProviderName)"
                         }
                         pickedImageUri != null && visionStatus.isLocalModelReady -> if (isGerman) {
                             "Foto lokal analysieren"

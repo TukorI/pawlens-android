@@ -13,11 +13,11 @@ object ToxicFoodDatabase {
         ToxicFoodItem(
             id = "xylit",
             nameGerman = "Xylit / Birkenzucker (E967)",
-            appliesTo = PetSpecies.DOG,
+            appliesTo = null,
             level = ToxicityLevel.TOXIC,
             toxicAgent = "Zuckeralkohol Xylitol",
-            symptoms = "Extremer Insulinausstoß innerhalb von 15-30 Min: Zittern, Taumeln, Krämpfe, Koma, akutes Leberversagen.",
-            emergencyAdvice = "SOFORT Notfall-Tierarzt aufsuchen! Schon 0,1g/kg Körpergewicht können für einen Hund tödlich sein (in Kaugummis, Zahnpasta, Bonbons oder Diät-Backwaren enthalten)."
+            symptoms = "Hunde: Extremer Insulinausstoß innerhalb von 15–30 Min (Zittern, Taumeln, Krämpfe, Koma, akutes Leberversagen). Katzen: deutlich weniger empfindlich, dennoch ungeeignet und unsicher.",
+            emergencyAdvice = "NOTFALL FÜR HUNDE: Sofort Notfall-Tierarzt aufsuchen! Schon 0,1 g/kg Körpergewicht können tödlich sein (z. B. Kaugummis, Zahnpasta, Bonbons, Diät-Backwaren). Bei Katzen bei größeren Mengen ebenfalls Tierarzt kontaktieren."
         ),
         ToxicFoodItem(
             id = "schokolade_dunkel",
@@ -40,11 +40,11 @@ object ToxicFoodDatabase {
         ToxicFoodItem(
             id = "weintrauben_rosinen",
             nameGerman = "Weintrauben, Rosinen & Korinthen",
-            appliesTo = PetSpecies.DOG,
+            appliesTo = null,
             level = ToxicityLevel.TOXIC,
             toxicAgent = "Weinsäure / Tartarsäure",
-            symptoms = "Erbrechen innerhalb weniger Stunden, Apathie, Durchfall, akutes tödliches Nierenversagen nach 24-48 Stunden.",
-            emergencyAdvice = "Sofort zum Tierarzt! Es gibt keine bekannte sichere Dosis; manche Hunde reagieren schon auf wenige einzelne Rosinen extrem empfindlich."
+            symptoms = "Erbrechen innerhalb weniger Stunden, Apathie, Durchfall, akutes Nierenversagen nach 24–48 Stunden (besonders bei Hunden belegt; auch für Katzen potenziell riskant).",
+            emergencyAdvice = "Sofort zum Tierarzt! Bei Hunden gibt es keine bekannte sichere Dosis – schon wenige einzelne Rosinen können lebensgefährlich sein. Auch von Katzen fernhalten."
         ),
         ToxicFoodItem(
             id = "lilien",
@@ -186,9 +186,9 @@ object ToxicFoodDatabase {
             nameGerman = "Gekochte Knochen (Geflügel-, Rippchen-, Kotelettknochen)",
             appliesTo = null,
             level = ToxicityLevel.TOXIC,
-            toxicAgent = "Mechanische Zerstörung durch Splittern",
-            symptoms = "Gekochte Knochen werden spröde und splittern nadelspitz: Risse in Speiseröhre, Magenperforation, tödlicher Darmverschluss.",
-            emergencyAdvice = "NIEMALS gekochte Knochen füttern! Bei Verschlucken Sauerkraut füttern (umwickelt Splitter) und sofort zum Tierarzt."
+            toxicAgent = "Mechanische Verletzungsgefahr durch Splittern (kein chemisches Gift)",
+            symptoms = "Gekochte Knochen werden spröde und splittern nadelspitz: Risse in Speiseröhre, Magenperforation, Darmverschluss.",
+            emergencyAdvice = "NIEMALS gekochte Knochen füttern! Bei Verschlucken sofort Tierarzt kontaktieren – keine Hausmittel (z. B. Sauerkraut) ohne tierärztliche Rücksprache geben."
         ),
         ToxicFoodItem(
             id = "muskatnuss",
@@ -649,43 +649,58 @@ object ToxicFoodDatabase {
         return terms.toList()
     }
 
-    fun search(query: String, species: PetSpecies?): List<ToxicFoodItem> {
+    fun localize(item: ToxicFoodItem, isGerman: Boolean): ToxicFoodItem =
+        if (isGerman) item else ToxicFoodEnglishData.localize(item)
+
+    fun search(
+        query: String,
+        species: PetSpecies?,
+        isGerman: Boolean = true
+    ): List<ToxicFoodItem> {
         val q = normalizeString(query)
-        if (q.isEmpty()) {
-            return if (species == null) items else items.filter { it.appliesTo == null || it.appliesTo == species }
-        }
+        val filtered = if (q.isEmpty()) {
+            if (species == null) items else items.filter { it.appliesTo == null || it.appliesTo == species }
+        } else {
+            val expandedTerms = expandQueryTerms(query, q)
+            items.filter { item ->
+                val matchesSpecies = species == null || item.appliesTo == null || item.appliesTo == species
+                val nameNorm = normalizeString(item.nameGerman)
+                val agentNorm = normalizeString(item.toxicAgent)
+                val symptomsNorm = normalizeString(item.symptoms)
+                val enNameNorm = normalizeString(ToxicFoodEnglishData.englishName(item.id))
+                val enAgentNorm = normalizeString(ToxicFoodEnglishData.englishAgent(item.id))
+                val enSymptomsNorm = normalizeString(ToxicFoodEnglishData.englishSymptoms(item.id))
 
-        val expandedTerms = expandQueryTerms(query, q)
-        val directMatches = items.filter { item ->
-            val matchesSpecies = species == null || item.appliesTo == null || item.appliesTo == species
-            val nameNorm = normalizeString(item.nameGerman)
-            val agentNorm = normalizeString(item.toxicAgent)
-            val symptomsNorm = normalizeString(item.symptoms)
+                val matchesQuery = expandedTerms.any { term ->
+                    nameNorm.contains(term) ||
+                        term.contains(nameNorm) ||
+                        agentNorm.contains(term) ||
+                        symptomsNorm.contains(term) ||
+                        (enNameNorm.isNotEmpty() && (enNameNorm.contains(term) || term.contains(enNameNorm))) ||
+                        (enAgentNorm.isNotEmpty() && enAgentNorm.contains(term)) ||
+                        (enSymptomsNorm.isNotEmpty() && enSymptomsNorm.contains(term)) ||
+                        checkFuzzyOrPluralMatch(term, nameNorm) ||
+                        (enNameNorm.isNotEmpty() && checkFuzzyOrPluralMatch(term, enNameNorm))
+                }
 
-            val matchesQuery = expandedTerms.any { term ->
-                nameNorm.contains(term) ||
-                    term.contains(nameNorm) ||
-                    agentNorm.contains(term) ||
-                    symptomsNorm.contains(term) ||
-                    checkFuzzyOrPluralMatch(term, nameNorm)
+                matchesSpecies && matchesQuery
             }
-
-            matchesSpecies && matchesQuery
         }
-
-        return directMatches
+        return if (isGerman) filtered else filtered.map { ToxicFoodEnglishData.localize(it) }
     }
 
     /**
      * Evaluates ANY entered term by veterinary toxicological rules so the user never gets an empty dead end.
      */
-    fun evaluateFoodQuery(query: String, species: PetSpecies?): ToxicFoodItem {
+    fun evaluateFoodQuery(
+        query: String,
+        species: PetSpecies?,
+        isGerman: Boolean = true
+    ): ToxicFoodItem {
         val q = normalizeString(query)
-        val targetSpecies = species ?: PetSpecies.DOG
-        val isDog = targetSpecies == PetSpecies.DOG
 
         // 1. Check exact or synonym matches in built-in database first
-        val searchHits = search(query, species)
+        val searchHits = search(query, species, isGerman = isGerman)
         if (searchHits.isNotEmpty()) {
             return searchHits.first()
         }
@@ -695,8 +710,8 @@ object ToxicFoodDatabase {
             // Alliums (Zwiebelgewächse)
             q.contains("zwiebel") || q.contains("knoblauch") || q.contains("lauch") ||
                 q.contains("schnittlauch") || q.contains("baerlauch") || q.contains("schalotte") ||
-                q.contains("onion") || q.contains("garlic") -> {
-                ToxicFoodItem(
+                q.contains("onion") || q.contains("garlic") || q.contains("leek") || q.contains("chive") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_allium_$q",
                     nameGerman = "Einschätzung für „$query“ (Lauchgewächs)",
                     appliesTo = null,
@@ -704,28 +719,52 @@ object ToxicFoodDatabase {
                     toxicAgent = "Schwefelverbindungen (Alliin & Disulfide)",
                     symptoms = "Zerstört rote Blutkörperchen (hämolytische Anämie), Blutarmut, blasse Schleimhäute, Erbrechen.",
                     emergencyAdvice = "STRENG GIFTIG für Hunde und Katzen! Gilt in jeder Form: roh, gekocht, gebraten oder als Pulver in Saucen."
+                ) else ToxicFoodItem(
+                    id = "eval_allium_$q",
+                    nameGerman = "Assessment for \"$query\" (Allium)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Sulfur compounds (alliin & disulfides)",
+                    symptoms = "Destroys red blood cells (hemolytic anemia), pale gums, weakness, vomiting.",
+                    emergencyAdvice = "STRICTLY TOXIC for dogs and cats in every form: raw, cooked, fried, or powdered in sauces.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Xylitol / Birkenzucker / Kaugummi
             q.contains("xylit") || q.contains("birkenzucker") || q.contains("e967") ||
                 q.contains("kaugummi") || q.contains("suessstoff") || q.contains("sorbit") ||
-                q.contains("maltit") || q.contains("zuckerfrei") || q.contains("diet") -> {
-                ToxicFoodItem(
+                q.contains("maltit") || q.contains("zuckerfrei") || q.contains("diet") ||
+                q.contains("sugarfree") || q.contains("sweetener") || q.contains("gum") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_xylit_$q",
                     nameGerman = "Einschätzung für „$query“ (Süßstoff / Xylit)",
-                    appliesTo = PetSpecies.DOG,
+                    appliesTo = null,
                     level = ToxicityLevel.TOXIC,
                     toxicAgent = "Xylitol / Künstliche Süßstoffe",
-                    symptoms = "Lebensgefährlicher Insulinsturz innerhalb von Minuten: Krämpfe, Koma, akutes Leberversagen bei Hunden.",
-                    emergencyAdvice = "HÖCHSTE NOTSTUFE FÜR HUNDE: Sofort Notfall-Tierarzt aufsuchen! Prüfe unbedingt die Zutatenliste auf Xylitol."
+                    symptoms = "Hunde: Lebensgefährlicher Insulinsturz innerhalb von Minuten (Krämpfe, Koma, akutes Leberversagen). Katzen: weniger empfindlich, dennoch ungeeignet.",
+                    emergencyAdvice = "HÖCHSTE NOTSTUFE FÜR HUNDE: Sofort Notfall-Tierarzt aufsuchen! Zutatenliste unbedingt auf Xylitol prüfen."
+                ) else ToxicFoodItem(
+                    id = "eval_xylit_$q",
+                    nameGerman = "Assessment for \"$query\" (Sweetener / Xylitol)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Xylitol / artificial sweeteners",
+                    symptoms = "Dogs: sudden life-threatening insulin spike within minutes (seizures, coma, acute liver failure). Cats: less sensitive, still unsafe.",
+                    emergencyAdvice = "EMERGENCY FOR DOGS: See a vet immediately! Always check the ingredient label for xylitol.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Schokolade / Kakao
             q.contains("schoko") || q.contains("kakao") || q.contains("theobromin") ||
-                q.contains("praline") || q.contains("nutella") || q.contains("brownie") -> {
-                ToxicFoodItem(
+                q.contains("praline") || q.contains("nutella") || q.contains("brownie") ||
+                q.contains("choco") || q.contains("cocoa") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_choco_$q",
                     nameGerman = "Einschätzung für „$query“ (Kakao / Schokolade)",
                     appliesTo = null,
@@ -733,13 +772,25 @@ object ToxicFoodDatabase {
                     toxicAgent = "Theobromin",
                     symptoms = "Herzrhythmusstörungen, Hecheln, Zittern, Krämpfe, Herzversagen.",
                     emergencyAdvice = "GIFTIG! Je dunkler der Kakaoanteil, desto gefährlicher. Sofort Tierarzt kontaktieren."
+                ) else ToxicFoodItem(
+                    id = "eval_choco_$q",
+                    nameGerman = "Assessment for \"$query\" (Cocoa / Chocolate)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Theobromine",
+                    symptoms = "Heart arrhythmias, panting, trembling, seizures, heart failure.",
+                    emergencyAdvice = "TOXIC! The darker the cocoa content, the more dangerous. Contact a vet immediately.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Koffein / Energy / Kaffee
             q.contains("kaffee") || q.contains("espresso") || q.contains("energy") ||
-                q.contains("cola") || q.contains("koffein") || q.contains("matcha") || q.contains("red bull") -> {
-                ToxicFoodItem(
+                q.contains("cola") || q.contains("koffein") || q.contains("matcha") ||
+                q.contains("redbull") || q.contains("coffee") || q.contains("caffeine") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_caffeine_$q",
                     nameGerman = "Einschätzung für „$query“ (Koffeinhaltig)",
                     appliesTo = null,
@@ -747,26 +798,50 @@ object ToxicFoodDatabase {
                     toxicAgent = "Koffein & Methylxanthine",
                     symptoms = "Starkes Herzrasen, Bluthochdruck, Zittern, Krampfanfälle.",
                     emergencyAdvice = "GIFTIG für Hunde und Katzen. Tierarzt anrufen."
+                ) else ToxicFoodItem(
+                    id = "eval_caffeine_$q",
+                    nameGerman = "Assessment for \"$query\" (Caffeinated)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Caffeine & methylxanthines",
+                    symptoms = "Racing heart, high blood pressure, trembling, seizures.",
+                    emergencyAdvice = "TOXIC for dogs and cats. Call a vet right away.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Trauben / Rosinen
-            q.contains("traube") || q.contains("rosine") || q.contains("korinthe") || q.contains("sultanine") -> {
-                ToxicFoodItem(
+            q.contains("traube") || q.contains("rosine") || q.contains("korinthe") ||
+                q.contains("sultanine") || q.contains("grape") || q.contains("raisin") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_grape_$q",
                     nameGerman = "Einschätzung für „$query“ (Trauben / Rosinen)",
-                    appliesTo = PetSpecies.DOG,
+                    appliesTo = null,
                     level = ToxicityLevel.TOXIC,
                     toxicAgent = "Weinsäure",
-                    symptoms = "Erbrechen, Apathie, akutes tödliches Nierenversagen bei Hunden.",
-                    emergencyAdvice = "STRENG GIFTIG für Hunde! Selbst einzelne Rosinen können Nierenversagen auslösen."
+                    symptoms = "Erbrechen, Apathie, akutes Nierenversagen (besonders bei Hunden; auch bei Katzen potenziell riskant).",
+                    emergencyAdvice = "STRENG GIFTIG für Hunde! Selbst einzelne Rosinen können Nierenversagen auslösen. Auch von Katzen fernhalten."
+                ) else ToxicFoodItem(
+                    id = "eval_grape_$q",
+                    nameGerman = "Assessment for \"$query\" (Grapes / Raisins)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Tartaric acid",
+                    symptoms = "Vomiting, lethargy, acute kidney failure (well documented in dogs; potential risk in cats).",
+                    emergencyAdvice = "STRICTLY TOXIC for dogs! Even a few raisins can trigger kidney failure. Keep away from cats as well.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Alkohol
             q.contains("alkohol") || q.contains("bier") || q.contains("wein") ||
-                q.contains("schnaps") || q.contains("vodka") || q.contains("whisky") || q.contains("rum") -> {
-                ToxicFoodItem(
+                q.contains("schnaps") || q.contains("vodka") || q.contains("whisky") ||
+                q.contains("rum") || q.contains("alcohol") || q.contains("beer") || q.contains("wine") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_alcohol_$q",
                     nameGerman = "Einschätzung für „$query“ (Alkohol)",
                     appliesTo = null,
@@ -774,25 +849,48 @@ object ToxicFoodDatabase {
                     toxicAgent = "Ethanol",
                     symptoms = "Koma, Atemlähmung, tödliche Vergiftung schon in geringen Dosen.",
                     emergencyAdvice = "NOTFALL: Sofort Tierarzt aufsuchen!"
+                ) else ToxicFoodItem(
+                    id = "eval_alcohol_$q",
+                    nameGerman = "Assessment for \"$query\" (Alcohol)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Ethanol",
+                    symptoms = "Coma, respiratory depression, fatal poisoning even in small doses.",
+                    emergencyAdvice = "EMERGENCY: See a vet immediately!",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Gekochte Knochen / Gräten
-            q.contains("knochen") || q.contains("graete") || q.contains("rippchen") || q.contains("fluegel") -> {
-                ToxicFoodItem(
+            q.contains("knochen") || q.contains("graete") || q.contains("rippchen") ||
+                q.contains("fluegel") || q.contains("bone") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_bones_$q",
                     nameGerman = "Einschätzung für „$query“ (Knochen / Gräten)",
                     appliesTo = null,
                     level = ToxicityLevel.TOXIC,
-                    toxicAgent = "Splittergefahr & Darmperforation",
+                    toxicAgent = "Mechanische Splittergefahr & Darmperforation (kein chemisches Gift)",
                     symptoms = "Innere Blutungen, Perforation von Speiseröhre oder Magen, Darmverschluss.",
-                    emergencyAdvice = "Gekochte Knochen splittern nadelspitz! Niemals füttern. Bei Verzehr Sauerkraut füttern und Tierarzt anrufen."
+                    emergencyAdvice = "Gekochte Knochen splittern nadelspitz! Niemals füttern. Bei Verzehr sofort Tierarzt anrufen – keine Hausmittel (z. B. Sauerkraut) ohne tierärztliche Rücksprache geben."
+                ) else ToxicFoodItem(
+                    id = "eval_bones_$q",
+                    nameGerman = "Assessment for \"$query\" (Bones / Fish bones)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Mechanical splinter hazard & perforation risk (not a chemical toxin)",
+                    symptoms = "Internal bleeding, esophageal or stomach perforation, intestinal blockage.",
+                    emergencyAdvice = "Cooked bones splinter into sharp shards! Never feed them. If swallowed, call a vet immediately – do NOT give home remedies (such as sauerkraut) without veterinary advice.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Rohes Schweinefleisch
-            q.contains("schwein") && (q.contains("roh") || q.contains("mett") || q.contains("hack")) -> {
-                ToxicFoodItem(
+            (q.contains("schwein") || q.contains("pork")) && (q.contains("roh") || q.contains("raw") || q.contains("mett") || q.contains("hack")) -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_pork_$q",
                     nameGerman = "Einschätzung für „$query“ (Rohes Schwein)",
                     appliesTo = null,
@@ -800,13 +898,25 @@ object ToxicFoodDatabase {
                     toxicAgent = "Aujeszky-Virus",
                     symptoms = "Tobsucht, extremer Juckreiz, Lähmungen, 100% tödlich.",
                     emergencyAdvice = "LEBENSGEFÄHRLICH! Niemals rohes Schweine- oder Wildschweinfleisch geben."
+                ) else ToxicFoodItem(
+                    id = "eval_pork_$q",
+                    nameGerman = "Assessment for \"$query\" (Raw pork)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Aujeszky's disease virus",
+                    symptoms = "Severe agitation, intense itching, paralysis, fatal.",
+                    emergencyAdvice = "LIFE-THREATENING! Never feed raw pork or wild boar.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
-            // Zitrusfrüchte (Zitrone, Orange, Limette, Mandarine, Grapefruit)
+            // Zitrusfrüchte
             q.contains("zitrone") || q.contains("orange") || q.contains("mandarine") ||
-                q.contains("limette") || q.contains("zitrus") || q.contains("grapefruit") -> {
-                ToxicFoodItem(
+                q.contains("limette") || q.contains("zitrus") || q.contains("grapefruit") ||
+                q.contains("lemon") || q.contains("lime") || q.contains("citrus") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_citrus_$q",
                     nameGerman = "Einschätzung für „$query“ (Zitrusfrucht)",
                     appliesTo = null,
@@ -814,13 +924,25 @@ object ToxicFoodDatabase {
                     toxicAgent = "Ätherische Öle (Limonen, Linalool), Psoralene & Citronensäure",
                     symptoms = "Heftige Magenreizung, Erbrechen, Schleimhautentzündung, Bauchschmerzen. Bei Katzen zusätzlich Leberbelastung durch ätherische Öle.",
                     emergencyAdvice = "Zitrusfrüchte sind für Haustiere ungeeignet! Niemals als Futter anbieten. Bei Verzehr frisches Wasser bereitstellen und auf Erbrechen achten."
+                ) else ToxicFoodItem(
+                    id = "eval_citrus_$q",
+                    nameGerman = "Assessment for \"$query\" (Citrus fruit)",
+                    appliesTo = null,
+                    level = ToxicityLevel.CAUTION,
+                    toxicAgent = "Essential oils (limonene, linalool), psoralens & citric acid",
+                    symptoms = "Stomach irritation, vomiting, mucosal inflammation, belly pain. Cats are extra sensitive to essential oils.",
+                    emergencyAdvice = "Citrus fruits are unsuitable for pets! Offer fresh water and monitor for vomiting if eaten.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
-            // Schmerzmittel & Medikamente (Ibuprofen, Paracetamol, Aspirin)
+            // Schmerzmittel & Medikamente
             q.contains("ibuprofen") || q.contains("paracetamol") || q.contains("aspirin") ||
-                q.contains("diclofenac") || q.contains("voltaren") || q.contains("tablette") -> {
-                ToxicFoodItem(
+                q.contains("diclofenac") || q.contains("voltaren") || q.contains("tablette") ||
+                q.contains("tylenol") || q.contains("acetaminophen") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_med_$q",
                     nameGerman = "Einschätzung für „$query“ (Menschliches Medikament)",
                     appliesTo = null,
@@ -828,13 +950,25 @@ object ToxicFoodDatabase {
                     toxicAgent = "Nichtsteroidale Antirheumatika (NSAR) / Paracetamol",
                     symptoms = "Schwere Magengeschwüre, Magenblutungen, akutes Nieren- und Leberversagen, Methämoglobinämie.",
                     emergencyAdvice = "HÖCHSTE NOTSTUFE: Menschliche Schmerzmittel sind für Hunde und Katzen in geringsten Dosen tödlich! Sofort mit Verpackung zur nächsten Tierklinik!"
+                ) else ToxicFoodItem(
+                    id = "eval_med_$q",
+                    nameGerman = "Assessment for \"$query\" (Human medication)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "NSAIDs / acetaminophen (paracetamol)",
+                    symptoms = "Severe stomach ulcers, bleeding, acute kidney/liver failure, methemoglobinemia.",
+                    emergencyAdvice = "EXTREME EMERGENCY: Human painkillers can be fatal in tiny doses! Bring the packaging and go to an emergency vet immediately!",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
-            // Giftige Zimmerpflanzen (Monstera, Efeu, Ficus, Dieffenbachie)
+            // Giftige Zimmerpflanzen
             q.contains("monstera") || q.contains("efeu") || q.contains("ficus") ||
-                q.contains("dieffenbach") || q.contains("philodendron") || q.contains("weihnachtsstern") -> {
-                ToxicFoodItem(
+                q.contains("dieffenbach") || q.contains("philodendron") || q.contains("weihnachtsstern") ||
+                q.contains("lily") || q.contains("lilie") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_plant_$q",
                     nameGerman = "Einschätzung für „$query“ (Giftige Zimmerpflanze)",
                     appliesTo = null,
@@ -842,14 +976,26 @@ object ToxicFoodDatabase {
                     toxicAgent = "Unlösliche Calciumoxalat-Nadeln (Raphiden) & toxischer Pflanzensaft",
                     symptoms = "Brennende Schmerzen in Maul und Rachen, Schwellung von Zunge und Atemwegen, extremes Speicheln, Schlucknot.",
                     emergencyAdvice = "Pflanzenreste sofort aus dem Maul entfernen! Maul vorsichtig mit Wasser ausspülen und Notfall-Tierarzt anrufen."
+                ) else ToxicFoodItem(
+                    id = "eval_plant_$q",
+                    nameGerman = "Assessment for \"$query\" (Toxic houseplant)",
+                    appliesTo = null,
+                    level = ToxicityLevel.TOXIC,
+                    toxicAgent = "Insoluble calcium oxalate crystals / toxic plant sap",
+                    symptoms = "Burning pain in mouth and throat, swelling of tongue/airways, heavy drooling.",
+                    emergencyAdvice = "Remove plant pieces carefully, rinse mouth gently with water, and call an emergency vet immediately.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Fast Food, Salami, stark gewürzt
             q.contains("pizza") || q.contains("doener") || q.contains("burger") ||
                 q.contains("pommes") || q.contains("salami") || q.contains("currywurst") ||
-                q.contains("chips") || q.contains("salzstange") || q.contains("chili") -> {
-                ToxicFoodItem(
+                q.contains("chips") || q.contains("salzstange") || q.contains("chili") ||
+                q.contains("fries") || q.contains("fastfood") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_fastfood_$q",
                     nameGerman = "Einschätzung für „$query“ (Stark gewürztes Fertiggericht / Fast Food)",
                     appliesTo = null,
@@ -857,13 +1003,25 @@ object ToxicFoodDatabase {
                     toxicAgent = "Übermäßiges Salz, Fett, Zwiebel-/Knoblauchpulver & scharfe Gewürze",
                     symptoms = "Fast Food führt durch hohen Fett- und Salzgehalt zu Magenreizung, Erbrechen, Magenkrämpfen und Durchfall.",
                     emergencyAdvice = "Nicht für Haustiere geeignet! Wenn das Tier davon gefressen hat, Wasser bereitstellen und auf Erbrechen/Bauchschmerzen achten."
+                ) else ToxicFoodItem(
+                    id = "eval_fastfood_$q",
+                    nameGerman = "Assessment for \"$query\" (Heavily seasoned / Fast food)",
+                    appliesTo = null,
+                    level = ToxicityLevel.CAUTION,
+                    toxicAgent = "Excess salt, fat, onion/garlic powder & hot spices",
+                    symptoms = "High fat and salt cause stomach irritation, vomiting, cramps, and diarrhea.",
+                    emergencyAdvice = "Unsuitable for pets! Provide fresh water and watch for vomiting or belly pain.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Süßigkeiten, Zucker
             q.contains("gummibaer") || q.contains("bonbon") || q.contains("kuchen") ||
-                q.contains("torte") || q.contains("zucker") || q.contains("keks") -> {
-                ToxicFoodItem(
+                q.contains("torte") || q.contains("zucker") || q.contains("keks") ||
+                q.contains("candy") || q.contains("cookie") || q.contains("cake") || q.contains("sugar") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_sweets_$q",
                     nameGerman = "Einschätzung für „$query“ (Süßwaren / Zucker)",
                     appliesTo = null,
@@ -871,13 +1029,25 @@ object ToxicFoodDatabase {
                     toxicAgent = "Hoher Zuckergehalt & mögliches verstecktes Xylit",
                     symptoms = "Magen-Darm-Verstimmung, Karies, Fettleibigkeit. Wenn zuckerfrei: höchste Xylit-Gefahr!",
                     emergencyAdvice = "Verpackung auf Xylitol / E967 prüfen! Normale zuckerhaltige Süßigkeiten meiden."
+                ) else ToxicFoodItem(
+                    id = "eval_sweets_$q",
+                    nameGerman = "Assessment for \"$query\" (Sweets / Sugar)",
+                    appliesTo = null,
+                    level = ToxicityLevel.CAUTION,
+                    toxicAgent = "High sugar & risk of hidden xylitol",
+                    symptoms = "GI upset, dental decay, weight gain. If sugar-free: extreme xylitol risk for dogs!",
+                    emergencyAdvice = "Check the label for xylitol / E967 immediately! Avoid sugary human treats.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Milchprodukte
             q.contains("milch") || q.contains("sahne") || q.contains("kaese") ||
-                q.contains("joghurt") || q.contains("butter") || q.contains("eiscreme") -> {
-                ToxicFoodItem(
+                q.contains("joghurt") || q.contains("butter") || q.contains("eiscreme") ||
+                q.contains("milk") || q.contains("cheese") || q.contains("cream") || q.contains("yogurt") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_dairy_$q",
                     nameGerman = "Einschätzung für „$query“ (Milchprodukt)",
                     appliesTo = null,
@@ -885,13 +1055,25 @@ object ToxicFoodDatabase {
                     toxicAgent = "Laktose (Milchzucker)",
                     symptoms = "Wässriger Durchfall, Blähungen und Bauchschmerzen bei laktoseintoleranten Tieren.",
                     emergencyAdvice = "Erwachsene Tiere vertragen normale Kuhmilch nicht. Nur laktosearme Produkte wie Hüttenkäse oder Magerquark in Maßen füttern."
+                ) else ToxicFoodItem(
+                    id = "eval_dairy_$q",
+                    nameGerman = "Assessment for \"$query\" (Dairy product)",
+                    appliesTo = null,
+                    level = ToxicityLevel.CAUTION,
+                    toxicAgent = "Lactose (milk sugar)",
+                    symptoms = "Watery diarrhea, gas, and abdominal cramps in lactose-intolerant pets.",
+                    emergencyAdvice = "Adult pets rarely tolerate regular cow's milk. Only low-lactose options like plain cottage cheese in tiny amounts.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Getreide, Brot, Reis, Nudeln
             q.contains("reis") || q.contains("hafer") || q.contains("nudel") ||
-                q.contains("brot") || q.contains("toast") || q.contains("kartoffel") -> {
-                ToxicFoodItem(
+                q.contains("brot") || q.contains("toast") || q.contains("kartoffel") ||
+                q.contains("rice") || q.contains("oat") || q.contains("pasta") || q.contains("bread") || q.contains("potato") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_grain_$q",
                     nameGerman = "Einschätzung für „$query“ (Kohlenhydrat-Beilage)",
                     appliesTo = null,
@@ -900,13 +1082,26 @@ object ToxicFoodDatabase {
                     symptoms = "Keine bei moderater Fütterung.",
                     emergencyAdvice = "Sicher in Maßen.",
                     safeServingTip = "Nur durchgegart und völlig ohne Salz, Zwiebeln oder Saucen als kleiner Schonkost-Zusatz füttern."
+                ) else ToxicFoodItem(
+                    id = "eval_grain_$q",
+                    nameGerman = "Assessment for \"$query\" (Plain carbohydrate)",
+                    appliesTo = null,
+                    level = ToxicityLevel.SAFE,
+                    toxicAgent = "Safe when fully cooked and unseasoned",
+                    symptoms = "None in moderate amounts.",
+                    emergencyAdvice = "Safe in moderation.",
+                    safeServingTip = "Serve plain and thoroughly cooked without salt, onions, or sauces.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Gekochtes Fleisch / Fisch
             q.contains("fleisch") || q.contains("huhn") || q.contains("haehnchen") ||
-                q.contains("puten") || q.contains("rind") || q.contains("lachs") || q.contains("fisch") -> {
-                ToxicFoodItem(
+                q.contains("puten") || q.contains("rind") || q.contains("lachs") ||
+                q.contains("fisch") || q.contains("chicken") || q.contains("turkey") || q.contains("beef") || q.contains("salmon") || q.contains("fish") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_meat_$q",
                     nameGerman = "Einschätzung für „$query“ (Mageres Fleisch / Fisch)",
                     appliesTo = null,
@@ -915,14 +1110,27 @@ object ToxicFoodDatabase {
                     symptoms = "Keine.",
                     emergencyAdvice = "Völlig sicher.",
                     safeServingTip = "Gekocht, ungesalzen und ohne Knochen servieren. Beste Schonkost-Proteinquelle."
+                ) else ToxicFoodItem(
+                    id = "eval_meat_$q",
+                    nameGerman = "Assessment for \"$query\" (Lean meat / fish)",
+                    appliesTo = null,
+                    level = ToxicityLevel.SAFE,
+                    toxicAgent = "Safe when plain and boneless",
+                    symptoms = "None.",
+                    emergencyAdvice = "Safe.",
+                    safeServingTip = "Serve cooked, unsalted, and completely boneless.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
             // Milde Früchte / Gemüse
             q.contains("beere") || q.contains("apfel") || q.contains("birne") ||
                 q.contains("gurke") || q.contains("moehre") || q.contains("karotte") ||
-                q.contains("zucchini") || q.contains("kuerbis") || q.contains("salat") -> {
-                ToxicFoodItem(
+                q.contains("zucchini") || q.contains("kuerbis") || q.contains("salat") ||
+                q.contains("berry") || q.contains("apple") || q.contains("pear") || q.contains("cucumber") || q.contains("carrot") || q.contains("pumpkin") -> {
+                if (isGerman) ToxicFoodItem(
                     id = "eval_veg_$q",
                     nameGerman = "Einschätzung für „$query“ (Obst / Gemüse)",
                     appliesTo = null,
@@ -931,12 +1139,24 @@ object ToxicFoodDatabase {
                     symptoms = "Keine.",
                     emergencyAdvice = "Völlig sicher in Maßen.",
                     safeServingTip = "Gründlich waschen, schälen oder dünsten. Kerne und Stiele immer entfernen."
+                ) else ToxicFoodItem(
+                    id = "eval_veg_$q",
+                    nameGerman = "Assessment for \"$query\" (Fruit / vegetable)",
+                    appliesTo = null,
+                    level = ToxicityLevel.SAFE,
+                    toxicAgent = "Remove seeds/pits first",
+                    symptoms = "None.",
+                    emergencyAdvice = "Safe in moderation.",
+                    safeServingTip = "Wash thoroughly and remove all seeds, cores, and stems.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
 
-            // ALLGEMEINE TIERÄRZTLICHE GRUNDREGEL (Fallback für völlig unbekannte Begriffe)
+            // Fallback
             else -> {
-                ToxicFoodItem(
+                if (isGerman) ToxicFoodItem(
                     id = "eval_generic_$q",
                     nameGerman = "Allgemeine Einschätzung für „$query“",
                     appliesTo = null,
@@ -945,6 +1165,18 @@ object ToxicFoodDatabase {
                     symptoms = "Magen-Darm-Irritationen (Erbrechen, Durchfall), Blähungen oder Futterunverträglichkeiten möglich.",
                     emergencyAdvice = "Tierärztliche Grundregel: Füttere keine unbekannten oder stark verarbeiteten menschlichen Speisen. Halte dich an bewährte Schonkost (z. B. gekochtes Hühnerfilet mit Karottenbrei oder Reis).",
                     safeServingTip = "Prüfe die Packungsbeilage immer auf verstecktes Xylit (Birkenzucker), Zwiebel-/Knoblauchpulver, Salz und Schärfe."
+                ) else ToxicFoodItem(
+                    id = "eval_generic_$q",
+                    nameGerman = "General assessment for \"$query\"",
+                    appliesTo = null,
+                    level = ToxicityLevel.CAUTION,
+                    toxicAgent = "Unverified food / unknown tolerance",
+                    symptoms = "GI upset (vomiting, diarrhea), gas, or intolerance may occur.",
+                    emergencyAdvice = "Veterinary rule of thumb: do not feed unknown or heavily processed human foods. Stick to proven bland basics (e.g. plain boiled chicken with white rice or carrot purée).",
+                    safeServingTip = "Always check ingredient labels for hidden xylitol, onion/garlic powder, salt, and spices.",
+                    sourceLabel = "General reference guide",
+                    lastReviewed = "Editorial summary",
+                    reviewStatus = "Not a substitute for a vet"
                 )
             }
         }

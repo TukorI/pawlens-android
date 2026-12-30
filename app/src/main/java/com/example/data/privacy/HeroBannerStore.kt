@@ -38,7 +38,11 @@ class HeroBannerStore(private val context: Context) {
     private fun ensureHeroDir(): File {
         val dir = File(context.filesDir, DIR_NAME)
         if (!dir.exists() && !dir.mkdirs()) {
-            throw IOException("Der Speicherordner für das Titelbild konnte nicht erstellt werden.")
+            val german = AppLanguageStore.isGerman(context)
+            throw IOException(
+                if (german) "Der Speicherordner für das Titelbild konnte nicht erstellt werden."
+                else "Could not create storage folder for the hero banner."
+            )
         }
         return dir
     }
@@ -59,6 +63,7 @@ class HeroBannerStore(private val context: Context) {
     }
 
     suspend fun saveCustomPhoto(sourceUri: Uri): Result<File> = withContext(Dispatchers.IO) {
+        val german = AppLanguageStore.isGerman(context)
         try {
             val dir = ensureHeroDir()
             val targetFile = File(dir, CUSTOM_FILE_NAME)
@@ -68,18 +73,29 @@ class HeroBannerStore(private val context: Context) {
                 targetFile = targetFile,
                 maxDimensionPx = MAX_DIMENSION_PX,
                 quality = JPEG_QUALITY,
-                errorMessage = "Das Titelbild konnte nicht gespeichert werden."
+                errorMessage = if (german) "Das Titelbild konnte nicht gespeichert werden."
+                else "The hero banner image could not be saved."
             )
             mode = HeroBannerMode.CUSTOM_PHOTO
             Result.success(saved)
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: OutOfMemoryError) {
-            Result.failure(IllegalStateException("Das ausgewählte Foto ist zu groß für den Arbeitsspeicher.", e))
+            Result.failure(
+                IllegalStateException(
+                    if (german) "Das ausgewählte Foto ist zu groß für den Arbeitsspeicher."
+                    else "The selected photo is too large for memory.",
+                    e
+                )
+            )
         } catch (e: Exception) {
             Result.failure(
                 IllegalStateException(
-                    e.message?.takeIf { it.isNotBlank() } ?: "Das Titelbild konnte nicht geladen oder gespeichert werden.",
+                    e.message?.takeIf { it.isNotBlank() } ?: if (german) {
+                        "Das Titelbild konnte nicht geladen oder gespeichert werden."
+                    } else {
+                        "The hero banner image could not be loaded or saved."
+                    },
                     e
                 )
             )
@@ -98,7 +114,11 @@ class HeroBannerStore(private val context: Context) {
                     targetFile = targetFile,
                     tempFile = tempFile,
                     quality = JPEG_QUALITY,
-                    errorMessage = "Das Titelbild konnte nicht wiederhergestellt werden."
+                    errorMessage = if (AppLanguageStore.isGerman(context)) {
+                        "Das Titelbild konnte nicht wiederhergestellt werden."
+                    } else {
+                        "The hero banner image could not be restored."
+                    }
                 )
             } finally {
                 bitmap.recycle()
