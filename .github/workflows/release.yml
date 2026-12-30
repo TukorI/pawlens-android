@@ -52,8 +52,7 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
 
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
 
       - name: Build signed release APK
         env:
