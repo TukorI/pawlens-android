@@ -12,6 +12,18 @@
 
 ---
 
+## 📱 Screenshots
+
+| Verhaltensdeutung | Giftstoff-Prüfer | Tierpass | Impfstatus & Gewicht |
+| :---: | :---: | :---: | :---: |
+| ![Verhaltensdeutung](fastlane/metadata/android/de-DE/images/phoneScreenshots/1.png) | ![Futter & Gift-Prüfer](fastlane/metadata/android/de-DE/images/phoneScreenshots/2.png) | ![Tierpass](fastlane/metadata/android/de-DE/images/phoneScreenshots/3.png) | ![Impfstatus & Gewichtsverlauf](fastlane/metadata/android/de-DE/images/phoneScreenshots/4.png) |
+
+| Rassenlexikon | Einstellungen & Datenschutz | 1-Tipp-Notfallmodus |
+| :---: | :---: | :---: |
+| ![Rassenlexikon](fastlane/metadata/android/de-DE/images/phoneScreenshots/5.png) | ![Einstellungen & Datenschutz](fastlane/metadata/android/de-DE/images/phoneScreenshots/6.png) | ![Notfallmodus](fastlane/metadata/android/de-DE/images/phoneScreenshots/7.png) |
+
+---
+
 ## 🌟 Hauptfunktionen
 
 ### 1. 🔍 Verhaltensdeutung
