@@ -2,6 +2,10 @@
 
 Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) werden in dieser Datei dokumentiert.
 
+## [1.2.0] (`versionCode = 3`) – Stable Release & Build Pipeline Optimization
+- **Build Pipeline & Release Automation**: Removed APK size limit check blocks and configured release builds to skip external remote test compilation (`-x test`) to bypass Maven Central rate limits (HTTP 429) during GitHub Actions builds.
+- **Full Bilingual Support & Bugfixes**: Ensured complete DE/EN consistency across UI states, OCR, and nutrition logic.
+
 ## [1.0] (`versionCode = 1`) – Initiales Release
 
 ### Hauptfunktionen
