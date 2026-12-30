@@ -36,15 +36,19 @@
 
 ### 5. 💉 Tierpass & Gesundheitsverlauf (lokal mit Room)
 - Mehrere Tierprofile mit lokalem Tierfoto (Android Photo Picker), Alter, Rasse und Chipnummer.
-- Dokumentation von Impfungen, Wurmkuren, Tierarztbesuchen und Gewichtsverlauf (inkl. nativem Gewichtsdiagramm und **Erinnerungs-Countdown** für anstehende oder überfällige Termine).
-- Lokale Erinnerungen per Kalender-Auswahl (**DatePicker**), Tierarzt-Notfallkarte, druckbarer **PDF-Tierpass mit eingebettetem Tierfoto**, **JSON-Backup/Import** (Text- & Termindaten) sowie Schnellwechsel direkt zwischen Scanner und Tierpass.
+- **Impfstatus-Ampel**: Übersichtlicher Schutzstatus für Tollwut, Kombi-Impfungen, Leptospirose und Wurmkur/Parasiten.
+- **1-Tipp-Notfallmodus**: Global erreichbare Notfallkarte mit direktem Tierarzt-Anruf, aktuellem Gewicht für die Dosierung, kopierbarer Chipnummer, Offline-Gift-Check und Erste-Hilfe-Checkliste.
+- **Offline-Tierpass-OCR mit Zuschneiden & Drehen**: Vor dem Scannen per Tesseract lassen sich Fotos direkt drehen (±90°) und auf den Impfaufkleber oder Datenblock zuschneiden.
+- Dokumentation von Impfungen, Wurmkuren, Tierarztbesuchen und Gewichtsverlauf (inkl. nativem Gewichtsdiagramm, **Erinnerungs-Countdown** und **wiederkehrenden Intervallen** +1/+3/+6/+12 Monate).
+- Lokale Erinnerungen per Kalender-Auswahl (**DatePicker**), druckbarer **PDF-Tierpass mit eingebettetem Tierfoto**, **ZIP- & JSON-Backup/Import** (optional inkl. Tierfotos und Titelbild) sowie Schnellwechsel zwischen Deutung und Tierpass.
 - Alle Einträge bleiben ausschließlich auf dem Gerät.
 
 ### 6. 🌐 Optionale Online-Dienste (ohne Google & ohne GPS)
 - Standardmäßig in den *Einstellungen* (Tab *Optionen*) deaktiviert – erst nach Opt-in aktiv:
   - **Wikipedia (DE) & DuckDuckGo**: Freie Text- und Wissenssuche.
-  - **Open Pet Food Facts**: Nährwerte & Kalorien bekannter Futtermarken abrufen.
+  - **Open Pet Food Facts**: Nährwerte & Kalorien bekannter Futtermarken abrufen (inkl. **Offline-Barcode-Scanner** via CameraX + ZXing für EAN/UPC).
   - **OpenStreetMap (Nominatim & Overpass API)**: Tierärzte, Tierkliniken & Hundewiesen in der Nähe **rein per PLZ/Ort ohne GPS-Berechtigung** finden – inklusive Direkt-Anruf, Kartenlink und Übernahme als Notfallkontakt.
+  - **Open-Meteo**: **Gassi-Wetter & Pfotenschutz** (Warnungen vor heißem Asphalt, Frost, Streusalz & Gewitter) rein per PLZ/Ort ohne GPS und ohne API-Key.
 - **Wichtig zum Foto-Status**: Wikipedia und DuckDuckGo sind reine Textdienste und können keine Fotos auswerten.
 
 ---
@@ -53,10 +57,10 @@
 
 - **Keine Werbung & keine Limits**: Keine Anzeigen, keine In-App-Käufe, kein Abo – alle Funktionen sind dauerhaft frei nutzbar (*Buy Me a Coffee* ist rein freiwillig).
 - **Lokal zuerst**: Alle Kernfunktionen laufen ohne Internetverbindung.
-- **Keine Tracking-Cookies**: Keine Nutzerprofile, kein automatisches Android-Cloud-Backup, keine Standort-/GPS-Berechtigung.
-- **Opt-in-Online-Dienste**: Anfragen an Wikipedia, DuckDuckGo, Open Pet Food Facts oder OpenStreetMap werden erst nach Aktivierung unter *Optionen → Einstellungen* gesendet; erst dann entsteht externer Netzwerkverkehr.
+- **Keine Tracking-Cookies**: Keine Nutzerprofile, kein automatisches Android-Cloud-Backup, keine Standort-/GPS-Berechtigung. Die optionale `CAMERA`-Berechtigung wird ausschließlich beim Öffnen des lokalen Barcode-Scanners abgefragt; es werden keine Kamerabilder gespeichert oder übertragen.
+- **Opt-in-Online-Dienste**: Anfragen an Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap oder Open-Meteo werden erst nach Aktivierung unter *Optionen → Einstellungen* gesendet; erst dann entsteht externer Netzwerkverkehr.
 - **Fotoerkennung ohne Google (zwei Wege eingebaut)**:
-  1. **Lokales `.tflite`-Rassenmodell (100 % offline)**: Standardmäßig ist noch keine `.tflite`-Datei im Repository gebündelt (um Lizenz und APK-Größe sauber zu halten). Unter *Optionen → Lokales .tflite-Rassenmodell* kannst du ein eigenes Bildklassifikations-Modell mit TFLite-Metadaten (z. B. trainiert auf *Stanford Dogs* oder *Oxford-IIIT Pet*) direkt importieren. Die App prüft Header und Kompatibilität lokal und übersetzt bekannte englische Rasse-Labels ins Deutsche.
+  1. **Lokales `.tflite`-Rassenmodell (100 % offline)**: Standardmäßig ist noch keine `.tflite`-Datei im Repository gebündelt (um Lizenz und APK-Größe sauber zu halten). Unter *Optionen → Lokales .tflite-Rassenmodell* kannst du ein eigenes Bildklassifikations-Modell mit TFLite-Metadaten (z. B. trainiert auf *Oxford-IIIT Pet*, siehe `scripts/README.md`) direkt importieren. Die App prüft Header und Kompatibilität lokal und übersetzt bekannte englische Rasse-Labels ins Deutsche.
   2. **Optionale offene Bilderkennung (Opt-in, standardmäßig aus)**: Unter *Optionen → Optionale offene Bilderkennung* kannst du auf Wunsch **Ollama** (selbst gehostet, z. B. Qwen2.5-VL oder LLaVA), **OpenRouter**, **Mistral Pixtral**, **Hugging Face** oder einen eigenen OpenAI-kompatiblen Endpunkt verbinden. Eigene API-Schlüssel werden verschlüsselt im **Android Keystore (AES-GCM)** gespeichert und niemals im Quellcode hinterlegt. Fotos werden vor dem Versand lokal auf maximal 1024 px verkleinert.
 - **F-Droid & Nachweise**: Siehe [FDROID.md](FDROID.md) (Compliance-Checkliste, Berechtigungen, Netzwerk-Endpunkte, `fdroiddata`-Vorlage), [ASSETS.md](ASSETS.md) (Grafik-/Lizenzherkunft) und [CHANGELOG.md](CHANGELOG.md) (Versionshistorie). Store-Metadaten liegen unter `fastlane/metadata/android/`.
 - **Navigation & Design**: Die App nutzt 5 Bereiche (*Deutung*, *Futter*, *Tierpass*, *Lexikon*, *Optionen*) und unterstützt frei wählbare Designs (**System / Hell / Dunkel**) sowie lokal gebündelte Schriftarten (*Fraunces* & *Plus Jakarta Sans*, SIL OFL 1.1) ohne Werbung oder Tracking.
@@ -71,10 +75,11 @@
 - **Bildladung**: Coil Compose für asynchrones Laden lokaler Tier- und Titelbilder
 - **Architektur**: MVVM mit Kotlin Coroutines, Flow und `ViewModelProvider.Factory`
 - **Lokale Datenbank**: Room SQLite
-- **Netzwerk**: OkHttp für optionale Wikipedia-, DuckDuckGo-, Open-Pet-Food-Facts- & OpenStreetMap-APIs (Nominatim/Overpass) sowie optionale Bilddienste
+- **Kamera & Offline-Scan**: CameraX (`1.5.0`) + ZXing Core (`3.5.3`) für Barcode-Erkennung, Tesseract4Android (`4.9.0`) für Offline-Tierpass-OCR
+- **Netzwerk**: OkHttp für optionale Wikipedia-, DuckDuckGo-, Open-Pet-Food-Facts-, OpenStreetMap- (Nominatim/Overpass) & Open-Meteo-APIs sowie optionale Bilddienste
 - **Vorbereitete Bildanalyse**: TensorFlow Lite Task Vision (`0.4.4`, aktuell ohne mitgeliefertes Modell)
 - **Plattform**: Android `minSdk 24` / `compileSdk 37` / `targetSdk 37` (Java 11 / Kotlin DSL)
-- **CI**: GitHub Actions (`.github/workflows/android-ci.yml`) führt bei Pushes auf `main` und PRs `testDebugUnitTest` sowie `assembleDebug` aus und lädt `pawlens-debug-apk` als Artefakt hoch (kein automatisches Release-Signing).
+- **CI**: GitHub Actions (`.github/workflows/android-ci.yml`) führt bei Pushes auf `main` und PRs `testDebugUnitTest` sowie `assembleDebug` aus; `.github/workflows/release.yml` baut bei Git-Tags (`v*`) signierte Release-APKs und prüft das 30-MB-IzzyOnDroid-Limit.
 
 ---
 

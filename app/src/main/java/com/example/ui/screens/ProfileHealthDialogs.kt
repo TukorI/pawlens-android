@@ -53,6 +53,7 @@ import com.example.R
 import com.example.data.breed.BreedDatabase
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.reminders.RecurringReminderHelper
 import com.example.model.PetSpecies
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -425,6 +426,27 @@ internal fun HealthEntryEditorDialog(
                                 )
                             }
                         }
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.reminder_quick_interval_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(RecurringReminderHelper.STANDARD_INTERVAL_MONTHS) { months ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                selectedDueDateMillis = RecurringReminderHelper.computeNextRecurringDueDate(
+                                    baseMillis = System.currentTimeMillis(),
+                                    intervalMonths = months
+                                )
+                            },
+                            label = { Text(RecurringReminderHelper.formatIntervalLabel(months), maxLines = 1) },
+                            modifier = Modifier.testTag("quick_interval_${months}m_chip")
+                        )
                     }
                 }
 

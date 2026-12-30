@@ -18,3 +18,10 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# ZXing barcode decoder (pure Java, offline)
+-dontwarn com.google.zxing.**
+-keepclassmembers enum com.google.zxing.BarcodeFormat {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

@@ -68,6 +68,7 @@ class EncyclopediaViewModel(
     val isAnswering: StateFlow<Boolean> = _isAnswering.asStateFlow()
 
     private var liveSearchJob: Job? = null
+    private var liveSearchRequestId: Int = 0
 
     private fun initialGreetingMessages(): List<QaMessage> = listOf(
         QaMessage(
@@ -81,6 +82,7 @@ class EncyclopediaViewModel(
         val enabled = privacyPreferences.liveSearchEnabled
         _isLiveSearchEnabled.value = enabled
         if (!enabled) {
+            liveSearchRequestId++
             liveSearchJob?.cancel()
             liveSearchJob = null
             _liveSearchResult.value = null
@@ -90,8 +92,12 @@ class EncyclopediaViewModel(
     }
 
     fun resetAfterDataClear() {
+        liveSearchRequestId++
         liveSearchJob?.cancel()
         liveSearchJob = null
+        qaSessionGeneration++
+        activeQaRequests = 0
+        _isAnswering.value = false
         _searchQuery.value = ""
         _breedSearchQuery.value = ""
         _speciesFilter.value = null
@@ -121,6 +127,7 @@ class EncyclopediaViewModel(
     }
 
     fun selectBreed(breed: BreedInfo?) {
+        liveSearchRequestId++
         liveSearchJob?.cancel()
         liveSearchJob = null
         _isSearchingLive.value = false
@@ -150,24 +157,30 @@ class EncyclopediaViewModel(
             return
         }
         liveSearchJob?.cancel()
+        val requestId = ++liveSearchRequestId
         liveSearchJob = viewModelScope.launch {
             _isSearchingLive.value = true
             _liveSearchNoResult.value = false
             try {
                 val res = openSearchService.searchLiveInfo(query)
+                if (liveSearchRequestId != requestId) return@launch
                 _liveSearchResult.value = res
                 _liveSearchNoResult.value = res == null
             } finally {
-                _isSearchingLive.value = false
+                if (liveSearchRequestId == requestId) {
+                    _isSearchingLive.value = false
+                }
             }
         }
     }
 
     private var activeQaRequests = 0
+    private var qaSessionGeneration = 0
 
     fun askQuestion(query: String) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
+        val generation = qaSessionGeneration
         val speciesSnapshot = _speciesFilter.value ?: PetSpecies.DOG
         val userMsg = QaMessage(id = nextMessageId++, sender = "USER", text = trimmed)
         _qaMessages.value = _qaMessages.value + userMsg
@@ -180,14 +193,17 @@ class EncyclopediaViewModel(
                     species = speciesSnapshot,
                     query = trimmed
                 )
+                if (qaSessionGeneration != generation) return@launch
                 _qaMessages.value = _qaMessages.value + QaMessage(
                     id = nextMessageId++,
                     sender = "AI",
                     text = localAnswer
                 )
             } finally {
-                activeQaRequests = (activeQaRequests - 1).coerceAtLeast(0)
-                _isAnswering.value = activeQaRequests > 0
+                if (qaSessionGeneration == generation) {
+                    activeQaRequests = (activeQaRequests - 1).coerceAtLeast(0)
+                    _isAnswering.value = activeQaRequests > 0
+                }
             }
         }
     }

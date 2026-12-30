@@ -157,62 +157,78 @@ fun VetEmergencyCard(
     }
 
     if (showEditDialog) {
-        var clinicName by remember(vetContact) { mutableStateOf(vetContact.clinicName) }
-        var phone by remember(vetContact) { mutableStateOf(vetContact.phoneNumber) }
-        var note by remember(vetContact) { mutableStateOf(vetContact.emergencyNote) }
-
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text(stringResource(R.string.vet_dialog_title), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = clinicName,
-                        onValueChange = { clinicName = it },
-                        label = { Text("Praxis / Tierklinik") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Telefon / Notdienst") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = { note = it },
-                        label = { Text("Adresse / Hinweis (optional)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSave(
-                            VetContact(
-                                clinicName = clinicName,
-                                phoneNumber = phone,
-                                emergencyNote = note
-                            )
-                        )
-                        showEditDialog = false
-                    }
-                ) {
-                    Text(stringResource(R.string.action_save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+        VetContactEditorDialog(
+            vetContact = vetContact,
+            onDismiss = { showEditDialog = false },
+            onSave = { updated ->
+                onSave(updated)
+                showEditDialog = false
             }
         )
     }
+}
+
+@Composable
+internal fun VetContactEditorDialog(
+    vetContact: VetContact,
+    onDismiss: () -> Unit,
+    onSave: (VetContact) -> Unit
+) {
+    var clinicName by remember(vetContact) { mutableStateOf(vetContact.clinicName) }
+    var phone by remember(vetContact) { mutableStateOf(vetContact.phoneNumber) }
+    var note by remember(vetContact) { mutableStateOf(vetContact.emergencyNote) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.vet_dialog_title), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = clinicName,
+                    onValueChange = { clinicName = it },
+                    label = { Text("Praxis / Tierklinik") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it },
+                    label = { Text("Telefon / Notdienst") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Adresse / Hinweis (optional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        VetContact(
+                            clinicName = clinicName,
+                            phoneNumber = phone,
+                            emergencyNote = note
+                        )
+                    )
+                },
+                modifier = Modifier.testTag("save_vet_contact_button")
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }

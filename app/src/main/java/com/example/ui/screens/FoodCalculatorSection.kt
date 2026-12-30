@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -87,6 +88,8 @@ internal fun FoodCalculatorSection(
     val isLiveSearchEnabled by viewModel.isLiveSearchEnabled.collectAsStateWithLifecycle()
 
     var dialogDraft by remember { mutableStateOf<CustomFoodDraft?>(null) }
+    var showBarcodeScanner by remember { mutableStateOf(false) }
+    var lastScannedOfflineCode by remember { mutableStateOf<String?>(null) }
 
     val result = remember(calcSpecies, calcWeightKg, calcActivityFactor, lifeStageFactor) {
         viewModel.getNutritionCalculation()
@@ -548,14 +551,27 @@ internal fun FoodCalculatorSection(
                         .testTag("brand_food_search_input"),
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
-                        if (brandSearchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = {
-                                    viewModel.setBrandSearchQuery("")
-                                    viewModel.clearOpffResults()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (brandSearchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        viewModel.setBrandSearchQuery("")
+                                        viewModel.clearOpffResults()
+                                        lastScannedOfflineCode = null
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
                                 }
+                            }
+                            IconButton(
+                                onClick = { showBarcodeScanner = true },
+                                modifier = Modifier.testTag("scan_food_barcode_button")
                             ) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
+                                Icon(
+                                    Icons.Default.QrCodeScanner,
+                                    contentDescription = stringResource(R.string.barcode_scan_button_cd),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
                     },
@@ -563,6 +579,14 @@ internal fun FoodCalculatorSection(
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
                 )
+
+                lastScannedOfflineCode?.let { code ->
+                    Text(
+                        text = stringResource(R.string.barcode_enable_online_notice, code),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -725,6 +749,22 @@ internal fun FoodCalculatorSection(
             onSave = { name, species, kcal, foodType, notes ->
                 viewModel.addCustomFood(name, species, kcal, foodType, notes)
                 dialogDraft = null
+            }
+        )
+    }
+
+    if (showBarcodeScanner) {
+        BarcodeScannerDialog(
+            onDismiss = { showBarcodeScanner = false },
+            onBarcodeDetected = { code ->
+                showBarcodeScanner = false
+                viewModel.setBrandSearchQuery(code)
+                if (isLiveSearchEnabled) {
+                    lastScannedOfflineCode = null
+                    viewModel.searchOpenPetFoodFacts(code)
+                } else {
+                    lastScannedOfflineCode = code
+                }
             }
         )
     }

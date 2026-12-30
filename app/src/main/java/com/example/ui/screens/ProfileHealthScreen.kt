@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -29,8 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Emergency
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +64,7 @@ import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.PetPhotoStore
+import com.example.data.reminders.RecurringReminderHelper
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
@@ -96,6 +100,8 @@ fun ProfileHealthScreen(
     val walkWeatherError by viewModel.walkWeatherError.collectAsStateWithLifecycle()
     val isLoadingWeather by viewModel.isLoadingWeather.collectAsStateWithLifecycle()
 
+    val openVetEditorRequest by viewModel.openVetEditorRequest.collectAsStateWithLifecycle()
+
     LaunchedEffect(Unit) {
         viewModel.refreshPrivacySettings()
     }
@@ -104,8 +110,19 @@ fun ProfileHealthScreen(
     var petToEdit by remember { mutableStateOf<PetProfileEntity?>(null) }
     var showAddEntryDialog by remember { mutableStateOf(false) }
     var entryToEdit by remember { mutableStateOf<HealthEntryEntity?>(null) }
+    var entryToRepeat by remember { mutableStateOf<HealthEntryEntity?>(null) }
     var petToDelete by remember { mutableStateOf<PetProfileEntity?>(null) }
+    var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+    var showEmergencySheet by remember { mutableStateOf(false) }
+    var showVetEditorDialog by remember { mutableStateOf(false) }
     val entryDateFmt = remember { SimpleDateFormat("dd. MMMM yyyy", Locale.GERMANY) }
+
+    LaunchedEffect(openVetEditorRequest) {
+        if (openVetEditorRequest) {
+            showVetEditorDialog = true
+            viewModel.consumeOpenVetEditorRequest()
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -132,7 +149,7 @@ fun ProfileHealthScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            viewModel.scanTierpassPhoto(uri)
+            pendingCropUri = uri
         }
     }
 
@@ -201,18 +218,42 @@ fun ProfileHealthScreen(
         ) {
             item {
                 PawScreenHeader(
-                    eyebrow = "GESUNDHEITSBUCH",
+                    eyebrow = stringResource(R.string.profile_header_eyebrow),
                     title = stringResource(R.string.nav_profile),
                     subtitle = stringResource(R.string.profile_subtitle),
                     trailing = {
-                        Button(
-                            onClick = { showAddPetDialog = true },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.testTag("add_pet_profile_button")
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.action_new), maxLines = 1)
+                            OutlinedButton(
+                                onClick = { showEmergencySheet = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.testTag("profile_emergency_button")
+                            ) {
+                                Icon(
+                                    Icons.Default.Emergency,
+                                    contentDescription = stringResource(R.string.emergency_button_cd),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(R.string.emergency_button_label), maxLines = 1)
+                            }
+                            Button(
+                                onClick = { showAddPetDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.testTag("add_pet_profile_button")
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(R.string.action_new), maxLines = 1)
+                            }
                         }
                     }
                 )
@@ -259,42 +300,35 @@ fun ProfileHealthScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                PawEyebrow(
-                                    text = "OFFLINE-OCR + VISION-KOMBI",
-                                    color = MaterialTheme.colorScheme.tertiary
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(R.string.tierpass_scan_card_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = { launchTierpassScanner() },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("scan_paper_tierpass_button")
-                            ) {
-                                Icon(
-                                    Icons.Default.DocumentScanner,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.tierpass_scan_button), maxLines = 1)
-                            }
-                        }
+                        PawEyebrow(
+                            text = "OFFLINE-OCR + VISION-KOMBI",
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                        Text(
+                            text = stringResource(R.string.tierpass_scan_card_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
                         Text(
                             text = stringResource(R.string.tierpass_scan_card_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        OutlinedButton(
+                            onClick = { launchTierpassScanner() },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("scan_paper_tierpass_button")
+                        ) {
+                            Icon(
+                                Icons.Default.DocumentScanner,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.tierpass_scan_button), maxLines = 1)
+                        }
                     }
                 }
             }
@@ -310,14 +344,14 @@ fun ProfileHealthScreen(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            PawEyebrow(text = "EIGENER TIERPASS")
+                            PawEyebrow(text = stringResource(R.string.profile_empty_eyebrow))
                             Text(
-                                text = "Noch kein Haustier angelegt",
+                                text = stringResource(R.string.profile_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Erstelle jetzt dein eigenes Tierprofil oder scanne deinen bestehenden EU-Heimtierausweis ab, um Rasse, Chipnummer und Impfungen direkt zu digitalisieren.",
+                                text = stringResource(R.string.profile_empty_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -334,7 +368,7 @@ fun ProfileHealthScreen(
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Tier anlegen", maxLines = 1)
+                                    Text(stringResource(R.string.profile_empty_create_btn), maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = { launchTierpassScanner() },
@@ -345,7 +379,7 @@ fun ProfileHealthScreen(
                                 ) {
                                     Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Pass scannen", maxLines = 1)
+                                    Text(stringResource(R.string.profile_empty_scan_btn), maxLines = 1)
                                 }
                             }
                         }
@@ -436,6 +470,16 @@ fun ProfileHealthScreen(
                 }
             }
 
+            // Vaccination Traffic-Light Status Card
+            if (selectedPet != null) {
+                item {
+                    VaccinationStatusCard(
+                        entries = healthEntries,
+                        onEntryClick = { entryToEdit = it }
+                    )
+                }
+            }
+
             // Emergency Vet Contact Card
             item {
                 VetEmergencyCard(
@@ -481,7 +525,8 @@ fun ProfileHealthScreen(
                 item {
                     UpcomingRemindersCard(
                         entries = healthEntries,
-                        onEntryClick = { entryToEdit = it }
+                        onEntryClick = { entryToEdit = it },
+                        onRepeatEntry = { entryToRepeat = it }
                     )
                 }
             }
@@ -507,7 +552,7 @@ fun ProfileHealthScreen(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Column {
-                            PawEyebrow(text = "VERLAUF & IMPFUNGEN")
+                            PawEyebrow(text = stringResource(R.string.profile_history_eyebrow))
                             Text(
                                 text = "Gesundheitseinträge (${healthEntries.size})",
                                 style = MaterialTheme.typography.titleMedium,
@@ -540,7 +585,10 @@ fun ProfileHealthScreen(
                             entry = entry,
                             dateFmt = entryDateFmt,
                             onEdit = { entryToEdit = entry },
-                            onDelete = { viewModel.deleteHealthEntry(entry) }
+                            onDelete = { viewModel.deleteHealthEntry(entry) },
+                            onRepeatDone = if (entry.nextDueDate != null) {
+                                { entryToRepeat = entry }
+                            } else null
                         )
                     }
                 }
@@ -621,6 +669,80 @@ fun ProfileHealthScreen(
             },
             dismissButton = {
                 TextButton(onClick = { petToDelete = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    pendingCropUri?.let { cropUri ->
+        TierpassCropSheet(
+            imageUri = cropUri,
+            onDismiss = { pendingCropUri = null },
+            onScan = { rotationDegrees, cropRect ->
+                pendingCropUri = null
+                viewModel.scanTierpassPhoto(cropUri, rotationDegrees, cropRect)
+            }
+        )
+    }
+
+    if (showEmergencySheet) {
+        EmergencyModeSheet(
+            pet = selectedPet,
+            vetContact = vetContact,
+            onDismiss = { showEmergencySheet = false },
+            onOpenVetSettings = {
+                showEmergencySheet = false
+                showVetEditorDialog = true
+            }
+        )
+    }
+
+    if (showVetEditorDialog) {
+        VetContactEditorDialog(
+            vetContact = vetContact,
+            onDismiss = { showVetEditorDialog = false },
+            onSave = { updated ->
+                viewModel.saveVetContact(updated)
+                showVetEditorDialog = false
+            }
+        )
+    }
+
+    entryToRepeat?.let { targetEntry ->
+        AlertDialog(
+            onDismissRequest = { entryToRepeat = null },
+            title = { Text(stringResource(R.string.reminder_repeat_dialog_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.reminder_repeat_dialog_body, targetEntry.title),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    RecurringReminderHelper.STANDARD_INTERVAL_MONTHS.forEach { months ->
+                        OutlinedButton(
+                            onClick = {
+                                requestNotificationPermissionIfNeeded()
+                                viewModel.completeAndScheduleRecurringReminder(targetEntry, months)
+                                entryToRepeat = null
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("repeat_interval_${months}m_button")
+                        ) {
+                            Text(
+                                text = RecurringReminderHelper.formatIntervalLabel(months),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { entryToRepeat = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }

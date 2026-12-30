@@ -99,7 +99,9 @@ class FoodNutritionViewModel(
     val opffStatusMessage: StateFlow<String?> = _opffStatusMessage.asStateFlow()
 
     private var wikiSearchJob: Job? = null
+    private var wikiSearchRequestId: Int = 0
     private var opffSearchJob: Job? = null
+    private var opffSearchRequestId: Int = 0
 
     val customFoods: StateFlow<List<CustomFoodEntity>> = foodDao?.getAllCustomFoods()?.stateIn(
         scope = viewModelScope,
@@ -246,11 +248,13 @@ class FoodNutritionViewModel(
             }
         }
         opffSearchJob?.cancel()
+        val requestId = ++opffSearchRequestId
         opffSearchJob = viewModelScope.launch {
             _isOpffSearching.value = true
             _opffStatusMessage.value = null
             try {
                 val result = openPetFoodFactsService.searchProducts(trimmed)
+                if (opffSearchRequestId != requestId) return@launch
                 result.onSuccess { list ->
                     _opffResults.value = list
                     _opffStatusMessage.value = if (list.isEmpty()) {
@@ -263,13 +267,17 @@ class FoodNutritionViewModel(
                     _opffStatusMessage.value = "Online-Abfrage fehlgeschlagen (keine Verbindung oder Zeitüberschreitung). Der Offline-Markenkatalog bleibt jederzeit nutzbar."
                 }
             } finally {
-                _isOpffSearching.value = false
+                if (opffSearchRequestId == requestId) {
+                    _isOpffSearching.value = false
+                }
             }
         }
     }
 
     fun clearOpffResults() {
+        opffSearchRequestId++
         opffSearchJob?.cancel()
+        opffSearchJob = null
         _opffResults.value = emptyList()
         _opffStatusMessage.value = null
         _isOpffSearching.value = false
@@ -336,22 +344,28 @@ class FoodNutritionViewModel(
         }
         _activeWikiQuery.value = trimmed
         wikiSearchJob?.cancel()
+        val requestId = ++wikiSearchRequestId
         wikiSearchJob = viewModelScope.launch {
             _isWikiSearching.value = true
             _wikiNoResult.value = false
             _wikiResult.value = null
             try {
                 val res = openSearchService.searchWikipedia(trimmed)
+                if (wikiSearchRequestId != requestId) return@launch
                 _wikiResult.value = res
                 _wikiNoResult.value = res == null
             } finally {
-                _isWikiSearching.value = false
+                if (wikiSearchRequestId == requestId) {
+                    _isWikiSearching.value = false
+                }
             }
         }
     }
 
     fun clearOnlineKnowledge() {
+        wikiSearchRequestId++
         wikiSearchJob?.cancel()
+        wikiSearchJob = null
         _wikiResult.value = null
         _activeWikiQuery.value = null
         _isWikiSearching.value = false

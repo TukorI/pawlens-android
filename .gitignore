@@ -18,3 +18,5 @@ local.properties
 debug.keystore
 .android-preview/
 .aistudio/
+.build-outputs/
+public/assets/aistudio/

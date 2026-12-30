@@ -62,6 +62,30 @@ class PetPhotoStore(private val context: Context) {
         }
     }
 
+    fun savePhotoBytes(petId: Long, imageBytes: ByteArray): Result<File> {
+        return try {
+            require(petId > 0L) { "Ungültige Tierprofil-ID." }
+            val dir = ensurePhotoDir()
+            val targetFile = File(dir, "pet_$petId.jpg")
+            val tempFile = File(dir, "pet_$petId.jpg.tmp")
+            val bitmap = ImageProcessingUtils.decodeBytesOrientedBitmapOrThrow(imageBytes, MAX_DIMENSION_PX)
+            val saved = try {
+                ImageProcessingUtils.saveBitmapAsJpegAtomically(
+                    bitmap = bitmap,
+                    targetFile = targetFile,
+                    tempFile = tempFile,
+                    quality = JPEG_QUALITY,
+                    errorMessage = "Das Tierfoto konnte nicht wiederhergestellt werden."
+                )
+            } finally {
+                bitmap.recycle()
+            }
+            Result.success(saved)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun loadBitmap(petId: Long): Bitmap? = withContext(Dispatchers.IO) {
         val file = getPhotoFile(petId) ?: return@withContext null
         runCatching {

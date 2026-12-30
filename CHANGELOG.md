@@ -17,16 +17,20 @@ Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) wer
   - Mehrere Tierprofile mit Alter, Rasse, Chipnummer und Tierarzt-Notfallkarte.
   - Optionales **lokales Tierfoto** per Android Photo Picker (privat unter `filesDir/pet_photos/pet_<id>.jpg`, max. 1024 px JPEG).
   - Dokumentation von Impfungen, Wurmkuren, Tierarztbesuchen und Gewichtsverlauf inkl. nativem Gewichtsdiagramm.
+  - **Offline-Tierpass-OCR mit Zuschneiden & Drehen**: Fotos können vor dem Tesseract-Scan um ±90° gedreht und präzise auf Impfaufkleber oder Datenblock zugeschnitten werden.
+  - **Impfstatus-Ampel & 1-Tipp-Notfallmodus**: Automatischer Schutzstatus (Grün/Gelb/Rot) sowie global erreichbares Notfall-Sheet mit Direkt-Anruf, Gewicht, kopierbarer Chipnummer, Offline-Gift-Check und Erste-Hilfe-Liste.
+  - **Wiederkehrende Erinnerungen**: Erledigte Termine lassen sich per Knopfdruck (+1 / +3 / +6 / +12 Monate) neu einplanen.
   - **Kalender-Auswahl (DatePicker)** für Impf- und Wurmkur-Termine statt manuellem Tippen (`TT.MM.JJJJ`) sowie **Erinnerungs-Countdown** (*Anstehende Termine*) direkt im Tierpass.
-  - Lokale Erinnerungen über `HealthReminderReceiver`, druckbarer **PDF-Tierpass mit eingebettetem Tierfoto**, **JSON-Backup/Import** (inkl. Neuplanung importierter Erinnerungen und klarem Hinweis auf Text-/Termindaten).
+  - Lokale Erinnerungen über `HealthReminderReceiver`, druckbarer **PDF-Tierpass mit eingebettetem Tierfoto**, **ZIP- & JSON-Backup/Import** (optional inkl. Tierfotos & Titelbild, mit Zip-Slip-Schutz) sowie optionales **Open-Meteo Gassi-Wetter** ohne GPS.
   - **Schnellwechsel** direkt zwischen Scanner/Deutung und Tierpass.
 - **Wissen & Rassenlexikon (`Lexikon`)**:
   - Ausbau auf über **40 beliebte Hunde- und Katzenrassen** (u. a. Chihuahua, Mops, Cocker Spaniel, Pudel, Berner Sennenhund, BKH, EKH, Perser, Norweger, Sphynx) mit Verhaltensbesonderheiten und Lautäußerungen.
   - **20 fundierte tierethologische Fachartikel** und intelligenter Verhaltens- & Ernährungsberater (beantwortet nun auch alle Futter- und Giftfragen wie Zitrone, Schokolade, Reis, Pfotenlecken, Gewitterangst).
   - **Direkter Rasse- und Signale-Filter**: Umschalten zwischen Hunden und Katzen nun direkt, mit Abwahl per Klick und Schnell-Löschung des Suchfelds.
   - Lokale Artikel zu Beschwichtigungssignalen, Katzensprache und Rassenprofilen inkl. Abkürzungs-Suche (*BKH*, *EKH*, *DSH*, *Aussie*, *Frenchie*) (Tabs: *Signale*, *Ratgeber*).
-- **Optionale Wissenssuche & Bilderkennung (`Privat`)**:
-  - Standardmäßig deaktivierte Opt-in-Suche über **Wikipedia (DE)** und **DuckDuckGo**.
+- **Optionale Wissenssuche, Barcode & Bilderkennung (`Optionen` / `Futter`)**:
+  - Standardmäßig deaktivierte Opt-in-Suche über **Wikipedia (DE)**, **DuckDuckGo**, **Open Pet Food Facts**, **OpenStreetMap** und **Open-Meteo** (Gassi-Wetter ohne GPS).
+  - **Offline-Barcode-Scanner** (CameraX + ZXing, `CAMERA` optional und erst beim Öffnen abgefragt) für Futterpackungen (EAN-13/EAN-8/UPC).
   - Manuelle **Design-Auswahl** (*System / Hell / Dunkel*).
   - Lokaler Import eigener **`.tflite`-Rassenmodelle** (komplett offline) mit Header-/Kompatibilitätsprüfung und deutscher Label-Übersetzung (inkl. korrigierter Zuordnung für *Französische Bulldogge* und *Britisch Kurzhaar*).
   - Optionaler Opt-in-Anschluss offener/selbst gehosteter Bilddienste (**Ollama**, **OpenRouter**, **Mistral Pixtral**, **Hugging Face**, eigener OpenAI-kompatibler Endpunkt) mit lokalem Herunterskalieren auf max. 1024 px.
@@ -41,13 +45,14 @@ Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) wer
 
 ### Layout & Barrierefreiheit
 - Lokal gebündelte Typografie (*Fraunces* für Überschriften, *Plus Jakarta Sans* für Fließtext, SIL OFL 1.1) statt Standard-Systemschrift.
-- Kürzere Navigations- und Tab-Beschriftungen (`Deutung`, `Futter`, `Tierpass`, `Lexikon`, `Privat`, `Merkmale`, `Foto & Text`, `Signale`, `Ratgeber`, `Gift-Prüfer`, `Futterrechner`) mit `maxLines = 1` und Ellipsis gegen Zeilenumbrüche auf schmalen Smartphones.
+- Kürzere Navigations- und Tab-Beschriftungen (`Deutung`, `Futter`, `Tierpass`, `Lexikon`, `Optionen`, `Merkmale`, `Foto & Text`, `Signale`, `Ratgeber`, `Gift-Prüfer`, `Futterrechner`) mit `maxLines = 1` und Ellipsis gegen Zeilenumbrüche auf schmalen Smartphones.
 - Doppelte `WindowInsets` bei verschachtelten `Scaffold`-Layouts behoben; `WindowInsets.safeDrawing`, `consumeWindowInsets`, `imePadding()` und `windowSoftInputMode="adjustResize"` ergänzt.
 - Konsistenter Hell-/Dunkelmodus-Kontrast über Material-3-Farbtokens (`dynamicColor = false`, `LocalPawLensDarkTheme`).
 - `FlowRow` für Chip-/Button-Reihen, scrollbare Dialoge, begrenzte Bottom-Sheet-Höhe (`heightIn(max = 380.dp)`) und volle Breite für Chip-Nummern.
 - Memoriertes `SimpleDateFormat` in Diagrammen und Scanner-Komponenten.
 
-### F-Droid-Vorbereitung
+### F-Droid- & IzzyOnDroid-Vorbereitung
 - Google-Abhängigkeitsmetadaten in APK und AAB deaktiviert (`dependenciesInfo.includeInApk = false`, `dependenciesInfo.includeInBundle = false`).
-- Fastlane-Store-Metadaten auf Deutsch (`de-DE`) und Englisch (`en-US`) unter `fastlane/metadata/android/` angelegt.
-- Dokumentation unter `FDROID.md` (inkl. `fdroiddata`-Vorlage) und `ASSETS.md` erstellt.
+- Ungenutzte proprietäre Katalog-/Gradle-Einträge (`firebase-*`, `play-services-location`, `credentials-*`, `google-services`, `accompanist-permissions`) entfernt und R8-Regeln für ZXing ergänzt.
+- Aktive 30-MB-APK-Größenprüfung in `.github/workflows/release.yml` ergänzt.
+- Fastlane-Store-Metadaten auf Deutsch (`de-DE`) und Englisch (`en-US`) unter `fastlane/metadata/android/` sowie Dokumentation unter `FDROID.md` und `ASSETS.md` aktualisiert.

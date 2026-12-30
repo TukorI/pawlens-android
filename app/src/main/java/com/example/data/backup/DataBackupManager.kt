@@ -14,6 +14,7 @@ import com.example.data.local.BehaviorScanEntity
 import com.example.data.local.CustomFoodEntity
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.HeroBannerStore
 import com.example.data.privacy.PetPhotoStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
@@ -24,16 +25,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 data class BackupSummary(
     val profileCount: Int,
     val healthEntryCount: Int,
     val scanCount: Int,
-    val customFoodCount: Int = 0
+    val customFoodCount: Int = 0,
+    val photoCount: Int = 0
 )
 
 class DataBackupManager(
@@ -67,72 +75,185 @@ class DataBackupManager(
         }
     }
 
-    suspend fun importJsonBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+    suspend fun exportZipBackup(
+        targetUri: Uri,
+        includePhotos: Boolean = true
+    ): Result<BackupSummary> = withContext(Dispatchers.IO) {
         try {
-            val rawJson = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                val out = ByteArrayOutputStream()
-                val buf = ByteArray(8 * 1024)
-                var total = 0
-                while (true) {
-                    val read = input.read(buf)
-                    if (read == -1) break
-                    total += read
-                    if (total > MAX_BACKUP_BYTES) {
-                        throw IllegalArgumentException("Die Backup-Datei ist größer als 5 MB.")
-                    }
-                    out.write(buf, 0, read)
-                }
-                out.toString(Charsets.UTF_8.name())
-            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+            val profiles = petRepository.getAllProfilesOnce()
+            val entries = petRepository.getAllEntriesOnce()
+            val scans = petRepository.getAllScansOnce()
+            val customFoods = petRepository.getAllCustomFoodsOnce()
+            val vet = vetStore.load()
 
-            val parsed = parseBackupJson(rawJson)
-            val oldToNewPetId = mutableMapOf<Long, Long>()
-            val newPetNames = mutableMapOf<Long, String>()
+            val jsonBytes = buildBackupJson(profiles, entries, scans, vet, customFoods)
+                .toString(2)
+                .toByteArray(Charsets.UTF_8)
 
-            for ((oldId, profile) in parsed.profiles) {
-                val newId = petRepository.saveProfile(profile.copy(id = 0))
-                oldToNewPetId[oldId] = newId
-                newPetNames[newId] = profile.name
-            }
+            val photoStore = PetPhotoStore(appContext)
+            val heroStore = HeroBannerStore(appContext)
+            var exportedPhotos = 0
 
-            var importedEntries = 0
-            for (entry in parsed.healthEntries) {
-                val mappedPetId = oldToNewPetId[entry.petId] ?: continue
-                val newEntryId = petRepository.saveHealthEntry(entry.copy(id = 0, petId = mappedPetId))
-                if (entry.nextDueDate != null) {
-                    HealthReminderScheduler.scheduleReminder(
-                        context = appContext,
-                        entryId = newEntryId,
-                        petName = newPetNames[mappedPetId].orEmpty().ifBlank { "Dein Tier" },
-                        title = entry.title,
-                        dueDateMillis = entry.nextDueDate
-                    )
-                }
-                importedEntries++
-            }
+            appContext.contentResolver.openOutputStream(targetUri)?.use { rawOut ->
+                exportedPhotos = writeZipArchive(
+                    outputStream = rawOut,
+                    jsonBytes = jsonBytes,
+                    profiles = profiles,
+                    petPhotoStore = if (includePhotos) photoStore else null,
+                    heroBannerStore = if (includePhotos) heroStore else null
+                )
+            } ?: error("Die Ausgabedatei konnte nicht geöffnet werden.")
 
-            var importedScans = 0
-            for (scan in parsed.scans) {
-                val mappedPetId = scan.petId?.let { oldToNewPetId[it] }
-                // Intentionally omit external photoUri on import to avoid dangling or untrusted file URIs.
-                petRepository.saveScan(scan.copy(id = 0, petId = mappedPetId, photoUri = null))
-                importedScans++
-            }
-
-            var importedCustomFoods = 0
-            for (food in parsed.customFoods) {
-                petRepository.saveCustomFood(food.copy(id = 0))
-                importedCustomFoods++
-            }
-
-            parsed.vetContact?.let { if (it.hasAnyInfo) vetStore.save(it) }
-
-            Result.success(BackupSummary(parsed.profiles.size, importedEntries, importedScans, importedCustomFoods))
+            Result.success(
+                BackupSummary(
+                    profileCount = profiles.size,
+                    healthEntryCount = entries.size,
+                    scanCount = scans.size,
+                    customFoodCount = customFoods.size,
+                    photoCount = exportedPhotos
+                )
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    suspend fun importBackupAuto(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        try {
+            val bytes = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                readBoundedBytes(input, MAX_ZIP_BACKUP_BYTES, "Die Backup-Datei ist größer als 30 MB.")
+            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+
+            if (isZipMagic(bytes)) {
+                importZipBytes(bytes)
+            } else {
+                if (bytes.size > MAX_BACKUP_BYTES) {
+                    throw IllegalArgumentException("Die JSON-Backup-Datei ist größer als 5 MB.")
+                }
+                val parsed = parseBackupJson(String(bytes, Charsets.UTF_8))
+                val summary = persistParsedBackup(parsed)
+                Result.success(summary)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun importZipBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        try {
+            val bytes = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                readBoundedBytes(input, MAX_ZIP_BACKUP_BYTES, "Die ZIP-Backup-Datei ist größer als 30 MB.")
+            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+            importZipBytes(bytes)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    internal suspend fun importZipBytes(zipBytes: ByteArray): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        try {
+            val contents = readZipArchive(ByteArrayInputStream(zipBytes))
+            val parsed = parseBackupJson(contents.jsonText)
+            val petPhotoStore = PetPhotoStore(appContext)
+            val heroBannerStore = HeroBannerStore(appContext)
+            val (summary, oldToNewPetId) = persistParsedBackupWithMap(parsed)
+
+            var restoredPhotos = 0
+            for ((oldId, photoBytes) in contents.petPhotos) {
+                val newId = oldToNewPetId[oldId] ?: continue
+                if (petPhotoStore.savePhotoBytes(newId, photoBytes).isSuccess) {
+                    restoredPhotos++
+                }
+            }
+            contents.heroPhotoBytes?.let { heroBytes ->
+                if (heroBannerStore.saveCustomPhotoBytes(heroBytes).isSuccess) {
+                    restoredPhotos++
+                }
+            }
+
+            Result.success(summary.copy(photoCount = restoredPhotos))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun importJsonBackup(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        try {
+            val rawJson = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                val bytes = readBoundedBytes(input, MAX_BACKUP_BYTES, "Die Backup-Datei ist größer als 5 MB.")
+                String(bytes, Charsets.UTF_8)
+            } ?: throw IllegalArgumentException("Die ausgewählte Backup-Datei konnte nicht gelesen werden.")
+
+            val parsed = parseBackupJson(rawJson)
+            Result.success(persistParsedBackup(parsed))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun persistParsedBackup(parsed: ParsedBackup): BackupSummary {
+        return persistParsedBackupWithMap(parsed).first
+    }
+
+    private suspend fun persistParsedBackupWithMap(parsed: ParsedBackup): Pair<BackupSummary, Map<Long, Long>> {
+        val oldToNewPetId = mutableMapOf<Long, Long>()
+        val newPetNames = mutableMapOf<Long, String>()
+
+        for ((oldId, profile) in parsed.profiles) {
+            val newId = petRepository.saveProfile(profile.copy(id = 0))
+            oldToNewPetId[oldId] = newId
+            newPetNames[newId] = profile.name
+        }
+
+        var importedEntries = 0
+        for (entry in parsed.healthEntries) {
+            val mappedPetId = oldToNewPetId[entry.petId] ?: continue
+            val newEntryId = petRepository.saveHealthEntry(entry.copy(id = 0, petId = mappedPetId))
+            if (entry.nextDueDate != null) {
+                HealthReminderScheduler.scheduleReminder(
+                    context = appContext,
+                    entryId = newEntryId,
+                    petName = newPetNames[mappedPetId].orEmpty().ifBlank { "Dein Tier" },
+                    title = entry.title,
+                    dueDateMillis = entry.nextDueDate
+                )
+            }
+            importedEntries++
+        }
+
+        var importedScans = 0
+        for (scan in parsed.scans) {
+            val mappedPetId = scan.petId?.let { oldToNewPetId[it] }
+            // Intentionally omit external photoUri on import to avoid dangling or untrusted file URIs.
+            petRepository.saveScan(scan.copy(id = 0, petId = mappedPetId, photoUri = null))
+            importedScans++
+        }
+
+        var importedCustomFoods = 0
+        for (food in parsed.customFoods) {
+            petRepository.saveCustomFood(food.copy(id = 0))
+            importedCustomFoods++
+        }
+
+        parsed.vetContact?.let { if (it.hasAnyInfo) vetStore.save(it) }
+
+        val summary = BackupSummary(
+            profileCount = parsed.profiles.size,
+            healthEntryCount = importedEntries,
+            scanCount = importedScans,
+            customFoodCount = importedCustomFoods
+        )
+        return summary to oldToNewPetId
     }
 
     suspend fun exportPetPassportPdf(
@@ -355,13 +476,146 @@ class DataBackupManager(
         val customFoods: List<CustomFoodEntity> = emptyList()
     )
 
+    internal data class ZipBackupContents(
+        val jsonText: String,
+        val petPhotos: Map<Long, ByteArray>,
+        val heroPhotoBytes: ByteArray?
+    )
+
     companion object {
         const val BACKUP_FORMAT_VERSION = 1
+        internal const val ZIP_JSON_ENTRY = "backup.json"
+        internal const val ZIP_HERO_PHOTO_ENTRY = "photos/hero_custom.jpg"
+        private val ZIP_PET_PHOTO_REGEX = Regex("^photos/pet_(\\d+)\\.jpg$")
         private const val MAX_BACKUP_BYTES = 5 * 1024 * 1024
+        private const val MAX_ZIP_BACKUP_BYTES = 30 * 1024 * 1024
+        private const val MAX_SINGLE_PHOTO_BYTES = 6 * 1024 * 1024
+        private const val MAX_ZIP_ENTRIES = 250
         private const val MAX_PROFILES = 200
         private const val MAX_ENTRIES = 5000
         private const val MAX_SCANS = 5000
         private const val MAX_CUSTOM_FOODS = 1000
+
+        internal fun isZipMagic(bytes: ByteArray): Boolean {
+            return bytes.size >= 4 &&
+                bytes[0] == 0x50.toByte() &&
+                bytes[1] == 0x4B.toByte() &&
+                (bytes[2] == 0x03.toByte() || bytes[2] == 0x05.toByte() || bytes[2] == 0x07.toByte()) &&
+                (bytes[3] == 0x04.toByte() || bytes[3] == 0x06.toByte() || bytes[3] == 0x08.toByte())
+        }
+
+        private fun readBoundedBytes(input: InputStream, maxBytes: Int, errorMsg: String): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8 * 1024)
+            var total = 0
+            while (true) {
+                val read = input.read(buf)
+                if (read == -1) break
+                total += read
+                if (total > maxBytes) {
+                    throw IllegalArgumentException(errorMsg)
+                }
+                out.write(buf, 0, read)
+            }
+            return out.toByteArray()
+        }
+
+        internal fun writeZipArchive(
+            outputStream: OutputStream,
+            jsonBytes: ByteArray,
+            profiles: List<PetProfileEntity>,
+            petPhotoStore: PetPhotoStore?,
+            heroBannerStore: HeroBannerStore?
+        ): Int {
+            var photoCount = 0
+            ZipOutputStream(outputStream).use { zos ->
+                zos.putNextEntry(ZipEntry(ZIP_JSON_ENTRY))
+                zos.write(jsonBytes)
+                zos.closeEntry()
+
+                if (petPhotoStore != null) {
+                    for (profile in profiles) {
+                        val photoFile = petPhotoStore.getPhotoFile(profile.id) ?: continue
+                        if (photoFile.length() > MAX_SINGLE_PHOTO_BYTES) continue
+                        zos.putNextEntry(ZipEntry("photos/pet_${profile.id}.jpg"))
+                        photoFile.inputStream().use { it.copyTo(zos) }
+                        zos.closeEntry()
+                        photoCount++
+                    }
+                }
+
+                if (heroBannerStore != null) {
+                    val heroFile = heroBannerStore.getCustomPhotoFile()
+                    if (heroFile != null && heroFile.length() <= MAX_SINGLE_PHOTO_BYTES) {
+                        zos.putNextEntry(ZipEntry(ZIP_HERO_PHOTO_ENTRY))
+                        heroFile.inputStream().use { it.copyTo(zos) }
+                        zos.closeEntry()
+                        photoCount++
+                    }
+                }
+                zos.finish()
+            }
+            return photoCount
+        }
+
+        internal fun readZipArchive(inputStream: InputStream): ZipBackupContents {
+            var jsonText: String? = null
+            val petPhotos = mutableMapOf<Long, ByteArray>()
+            var heroBytes: ByteArray? = null
+            var entryCount = 0
+            var totalUncompressed = 0L
+
+            ZipInputStream(inputStream).use { zis ->
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    entryCount++
+                    if (entryCount > MAX_ZIP_ENTRIES) {
+                        throw IllegalArgumentException("Das ZIP-Archiv enthält zu viele Einträge.")
+                    }
+                    val entryName = entry.name.replace('\\', '/')
+                    if (entryName.startsWith("/") || entryName.contains("..")) {
+                        throw IllegalArgumentException("Unsicherer Pfad im ZIP-Archiv abgelehnt.")
+                    }
+                    if (!entry.isDirectory) {
+                        when {
+                            entryName == ZIP_JSON_ENTRY -> {
+                                val bytes = readBoundedBytes(zis, MAX_BACKUP_BYTES, "Die backup.json im Archiv ist größer als 5 MB.")
+                                totalUncompressed += bytes.size
+                                if (totalUncompressed > MAX_ZIP_BACKUP_BYTES) {
+                                    throw IllegalArgumentException("Das entpackte Backup überschreitet 30 MB.")
+                                }
+                                jsonText = String(bytes, Charsets.UTF_8)
+                            }
+                            entryName == ZIP_HERO_PHOTO_ENTRY -> {
+                                val bytes = readBoundedBytes(zis, MAX_SINGLE_PHOTO_BYTES, "Ein Bild im Archiv ist größer als 6 MB.")
+                                totalUncompressed += bytes.size
+                                if (totalUncompressed > MAX_ZIP_BACKUP_BYTES) {
+                                    throw IllegalArgumentException("Das entpackte Backup überschreitet 30 MB.")
+                                }
+                                heroBytes = bytes
+                            }
+                            else -> {
+                                val match = ZIP_PET_PHOTO_REGEX.matchEntire(entryName)
+                                val oldPetId = match?.groupValues?.getOrNull(1)?.toLongOrNull()
+                                if (oldPetId != null && oldPetId > 0L) {
+                                    val bytes = readBoundedBytes(zis, MAX_SINGLE_PHOTO_BYTES, "Ein Tierfoto im Archiv ist größer als 6 MB.")
+                                    totalUncompressed += bytes.size
+                                    if (totalUncompressed > MAX_ZIP_BACKUP_BYTES) {
+                                        throw IllegalArgumentException("Das entpackte Backup überschreitet 30 MB.")
+                                    }
+                                    petPhotos[oldPetId] = bytes
+                                }
+                            }
+                        }
+                    }
+                    zis.closeEntry()
+                }
+            }
+
+            val finalJson = jsonText
+                ?: throw IllegalArgumentException("Im ZIP-Archiv wurde keine gültige backup.json gefunden.")
+            return ZipBackupContents(finalJson, petPhotos, heroBytes)
+        }
 
         internal fun buildBackupJson(
             profiles: List<PetProfileEntity>,

@@ -86,6 +86,30 @@ class HeroBannerStore(private val context: Context) {
         }
     }
 
+    fun saveCustomPhotoBytes(imageBytes: ByteArray): Result<File> {
+        return try {
+            val dir = ensureHeroDir()
+            val targetFile = File(dir, CUSTOM_FILE_NAME)
+            val tempFile = File(dir, "$CUSTOM_FILE_NAME.tmp")
+            val bitmap = ImageProcessingUtils.decodeBytesOrientedBitmapOrThrow(imageBytes, MAX_DIMENSION_PX)
+            val saved = try {
+                ImageProcessingUtils.saveBitmapAsJpegAtomically(
+                    bitmap = bitmap,
+                    targetFile = targetFile,
+                    tempFile = tempFile,
+                    quality = JPEG_QUALITY,
+                    errorMessage = "Das Titelbild konnte nicht wiederhergestellt werden."
+                )
+            } finally {
+                bitmap.recycle()
+            }
+            mode = HeroBannerMode.CUSTOM_PHOTO
+            Result.success(saved)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     fun deleteCustomPhoto() {
         val file = customPhotoFile()
         if (file.exists()) {

@@ -2,17 +2,17 @@ PawLens ist eine werbefreie, offline nutzbare Open-Source-App (Apache 2.0) für 
 
 Funktionen:
 • Verhaltensdeutung: Strukturierte Einordnung von Ohren, Rute, Augen, Maul und Körperhaltung sowie typischer Alltagssituationen – inklusive dynamischem Titelbild (eigenes Tierfoto, echte CC-Tierfotos oder eigenes Galeriefoto).
-• Tierpass & Gesundheit: Unbegrenzte Tierprofile mit lokalem Foto, Offline-Tierpass-OCR (Tesseract), Chipnummer, Notfallkontakt, Gewichtsdiagramm, Erinnerungen per Kalender-Auswahl (DatePicker), JSON-Backup (inkl. eigener Futtermittel) und PDF-Tierpass-Export.
-• Tierärzte & Hundewiesen (Opt-in): OpenStreetMap-Suche (Nominatim & Overpass) per PLZ oder Ort – ganz ohne GPS-Berechtigung, mit Kartenlink, Direkt-Anruf und Übernahme als Notfallkontakt.
+• Tierpass & Gesundheit: Unbegrenzte Tierprofile mit lokalem Foto, Impfstatus-Ampel, 1-Tipp-Notfallmodus (Direkt-Anruf, Gewicht, kopierbare Chipnummer, Offline-Gift-Check & Erste Hilfe), Offline-Tierpass-OCR (Tesseract inkl. Zuschneiden & Drehen), Gewichtsdiagramm, Erinnerungen per Kalender-Auswahl und wiederkehrenden Intervallen (+1/+3/+6/+12 Monate), ZIP-/JSON-Backup (optional inkl. Fotos) und PDF-Tierpass-Export.
+• Tierärzte, Hundewiesen & Gassi-Wetter (Opt-in): OpenStreetMap-Suche (Nominatim & Overpass) sowie Open-Meteo-Wetterwarnungen (heißer Asphalt, Frost, Streusalz, Gewitter) rein per PLZ oder Ort – ganz ohne GPS-Berechtigung.
 • Futter- & Giftstoff-Prüfer: Durchsuchbare Übersicht mit Ampelbewertung (giftig, Vorsicht, sicher) inklusive Freitext-Prüfung und Notfallhinweisen.
-• Rationsrechner & Markenkatalog: FEDIAF-orientierter Bedarfsrechner mit über 40 kuratierten Futtermarken, eigenen Futtermitteln und optionaler Open-Pet-Food-Facts-Suche.
+• Rationsrechner, Markenkatalog & Offline-Barcode-Scanner: FEDIAF-orientierter Bedarfsrechner mit über 40 kuratierten Futtermarken, eigenen Futtermitteln, lokalem EAN-/UPC-Barcode-Scanner (CameraX + ZXing) und optionaler Open-Pet-Food-Facts-Suche.
 • Wissen & Rassenlexikon: Über 40 Hunde- und Katzenrassen, ethologische Fachartikel und lokaler Ratgeber.
 
 Datenschutz & Einstellungen:
 • 100 % offline nutzbar – alle Funktionen sind kostenlos und ohne Limits freigeschaltet.
 • Keine Werbung, kein Tracking, keine Google Play Services, kein Firebase, kein GPS.
-• Keine breiten Galerie- oder Speicherrechte (nutzt Android Photo Picker und SAF).
-• Optionale Online-Dienste (Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap) sind standardmäßig deaktiviert und lassen sich in den Einstellungen per Schalter aktivieren.
+• Keine breiten Galerie- oder Speicherrechte (nutzt Android Photo Picker und SAF). Optionale CAMERA-Berechtigung nur beim Öffnen des lokalen Barcode-Scanners.
+• Optionale Online-Dienste (Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap, Open-Meteo) sind standardmäßig deaktiviert und lassen sich in den Einstellungen per Schalter aktivieren.
 • Optionale Fotoerkennung: Lokaler Import eigener .tflite-Modelle (offline) oder per Opt-in ein selbst gehosteter bzw. eigener offener Bilddienst (z. B. Ollama, OpenRouter, Mistral Pixtral, Hugging Face).
 
 Hinweis: Die App dient der Information und ersetzt keine tierärztliche Diagnose oder Behandlung.

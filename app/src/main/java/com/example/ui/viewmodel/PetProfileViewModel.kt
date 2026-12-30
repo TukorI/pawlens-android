@@ -16,6 +16,7 @@ import com.example.data.network.NearbyPlaceCategory
 import com.example.data.network.OpenStreetMapService
 import com.example.data.network.WalkWeatherReport
 import com.example.data.network.WalkWeatherService
+import com.example.data.passport.NormalizedCropRect
 import com.example.data.passport.ParsedPassportEntry
 import com.example.data.passport.ParsedTierpassResult
 import com.example.data.passport.TierpassScanCoordinator
@@ -30,6 +31,7 @@ import com.example.data.pro.ProAccessManager
 import com.example.data.pro.ProAccessState
 import com.example.data.pro.ProFeatureReason
 import com.example.data.reminders.HealthReminderScheduler
+import com.example.data.reminders.RecurringReminderHelper
 import com.example.data.repository.PetRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -86,6 +88,7 @@ class PetProfileViewModel(
     val isSearchingNearby: StateFlow<Boolean> = _isSearchingNearby.asStateFlow()
 
     private var nearbySearchJob: Job? = null
+    private var nearbySearchRequestId: Int = 0
 
     private val _savedWeatherQuery = MutableStateFlow(privacyPreferences.weatherLocationQuery)
     val savedWeatherQuery: StateFlow<String> = _savedWeatherQuery.asStateFlow()
@@ -100,6 +103,7 @@ class PetProfileViewModel(
     val isLoadingWeather: StateFlow<Boolean> = _isLoadingWeather.asStateFlow()
 
     private var weatherJob: Job? = null
+    private var weatherRequestId: Int = 0
 
     val proState: StateFlow<ProAccessState> = proAccessManager.state
     val proPromptReason: StateFlow<ProFeatureReason?> = proAccessManager.promptReason
@@ -159,6 +163,20 @@ class PetProfileViewModel(
 
     private val _tierpassScanState = MutableStateFlow<TierpassScanUiState>(TierpassScanUiState.Idle)
     val tierpassScanState: StateFlow<TierpassScanUiState> = _tierpassScanState.asStateFlow()
+
+    private var tierpassScanJob: Job? = null
+    private var tierpassScanRequestId: Int = 0
+
+    private val _openVetEditorRequest = MutableStateFlow(false)
+    val openVetEditorRequest: StateFlow<Boolean> = _openVetEditorRequest.asStateFlow()
+
+    fun requestOpenVetEditor() {
+        _openVetEditorRequest.value = true
+    }
+
+    fun consumeOpenVetEditorRequest() {
+        _openVetEditorRequest.value = false
+    }
 
     fun showOperationError(message: String) {
         _operationIsError.value = true
@@ -237,6 +255,7 @@ class PetProfileViewModel(
             return
         }
         nearbySearchJob?.cancel()
+        val requestId = ++nearbySearchRequestId
         nearbySearchJob = viewModelScope.launch {
             _isSearchingNearby.value = true
             _nearbyError.value = null
@@ -248,6 +267,7 @@ class PetProfileViewModel(
                     radiusMeters = radiusMeters,
                     categoryFilter = categoryFilter
                 )
+                if (nearbySearchRequestId != requestId) return@launch
                 result.onSuccess { res ->
                     _nearbyLocationLabel.value = res.location.displayName
                     _nearbyPlaces.value = res.places
@@ -258,13 +278,17 @@ class PetProfileViewModel(
                     _nearbyError.value = err.message ?: "OpenStreetMap konnte nicht erreicht werden (keine Verbindung oder Zeitüberschreitung)."
                 }
             } finally {
-                _isSearchingNearby.value = false
+                if (nearbySearchRequestId == requestId) {
+                    _isSearchingNearby.value = false
+                }
             }
         }
     }
 
     fun clearNearbyResults() {
+        nearbySearchRequestId++
         nearbySearchJob?.cancel()
+        nearbySearchJob = null
         _nearbyPlaces.value = emptyList()
         _nearbyLocationLabel.value = null
         _nearbyError.value = null
@@ -285,11 +309,13 @@ class PetProfileViewModel(
         privacyPreferences.weatherLocationQuery = trimmed
         _savedWeatherQuery.value = trimmed
         weatherJob?.cancel()
+        val requestId = ++weatherRequestId
         weatherJob = viewModelScope.launch {
             _isLoadingWeather.value = true
             _walkWeatherError.value = null
             try {
                 val result = walkWeatherService.fetchWalkWeather(trimmed)
+                if (weatherRequestId != requestId) return@launch
                 result.onSuccess { report ->
                     _walkWeatherReport.value = report
                 }.onFailure { err ->
@@ -297,13 +323,17 @@ class PetProfileViewModel(
                     _walkWeatherError.value = err.message ?: "Wetterdaten konnten nicht geladen werden."
                 }
             } finally {
-                _isLoadingWeather.value = false
+                if (weatherRequestId == requestId) {
+                    _isLoadingWeather.value = false
+                }
             }
         }
     }
 
     fun clearWalkWeather(clearSavedQuery: Boolean = true) {
+        weatherRequestId++
         weatherJob?.cancel()
+        weatherJob = null
         _walkWeatherReport.value = null
         _walkWeatherError.value = null
         _isLoadingWeather.value = false
@@ -463,10 +493,58 @@ class PetProfileViewModel(
         }
     }
 
-    fun scanTierpassPhoto(imageUri: Uri) {
+    fun completeAndScheduleRecurringReminder(
+        entry: HealthEntryEntity,
+        intervalMonths: Int,
+        completedAtMillis: Long = System.currentTimeMillis()
+    ) {
         viewModelScope.launch {
+            val nextDueMillis = RecurringReminderHelper.computeNextRecurringDueDate(completedAtMillis, intervalMonths)
+            // Clear the previous reminder so it no longer shows as overdue.
+            HealthReminderScheduler.cancelReminder(appContext, entry.id)
+            petRepository.updateHealthEntry(entry.copy(nextDueDate = null))
+
+            val followUpEntry = HealthEntryEntity(
+                petId = entry.petId,
+                timestamp = completedAtMillis,
+                category = entry.category,
+                title = entry.title,
+                notes = entry.notes,
+                weightValue = null,
+                nextDueDate = nextDueMillis
+            )
+            val newId = petRepository.saveHealthEntry(followUpEntry)
+            val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
+                ?: _selectedPet.value?.name
+                ?: "Dein Tier"
+            HealthReminderScheduler.scheduleReminder(
+                context = appContext,
+                entryId = newId,
+                petName = petName,
+                title = followUpEntry.title,
+                dueDateMillis = nextDueMillis
+            )
+            _operationIsError.value = false
+            val intervalText = RecurringReminderHelper.formatIntervalLabel(intervalMonths).removePrefix("+")
+            _operationMessage.value = "Erledigt! Nächster Termin für „${entry.title}“ in $intervalText gesetzt."
+        }
+    }
+
+    fun scanTierpassPhoto(
+        imageUri: Uri,
+        rotationDegrees: Int = 0,
+        cropRect: NormalizedCropRect = NormalizedCropRect.FULL
+    ) {
+        tierpassScanJob?.cancel()
+        val requestId = ++tierpassScanRequestId
+        tierpassScanJob = viewModelScope.launch {
             _tierpassScanState.value = TierpassScanUiState.Scanning
-            val result = tierpassCoordinator.scanPassportPhoto(imageUri)
+            val result = tierpassCoordinator.scanPassportPhoto(
+                imageUri = imageUri,
+                rotationDegrees = rotationDegrees,
+                cropRect = cropRect
+            )
+            if (tierpassScanRequestId != requestId) return@launch
             result.onSuccess { parsed ->
                 _tierpassScanState.value = TierpassScanUiState.Review(parsed)
             }.onFailure { err ->
@@ -478,6 +556,9 @@ class PetProfileViewModel(
     }
 
     fun dismissTierpassScan() {
+        tierpassScanRequestId++
+        tierpassScanJob?.cancel()
+        tierpassScanJob = null
         _tierpassScanState.value = TierpassScanUiState.Idle
     }
 
@@ -486,6 +567,14 @@ class PetProfileViewModel(
         petProfileDraft: PetProfileEntity,
         selectedEntries: List<ParsedPassportEntry>
     ) {
+        val sanitizedDraft = petProfileDraft.copy(
+            name = petProfileDraft.name.trim(),
+            breed = petProfileDraft.breed.trim(),
+            chipNumber = petProfileDraft.chipNumber.trim(),
+            notes = petProfileDraft.notes.trim(),
+            weightKg = if (petProfileDraft.weightKg.isFinite()) petProfileDraft.weightKg.coerceIn(0.1, 150.0) else 10.0
+        )
+        if (targetExistingPet == null && sanitizedDraft.name.isEmpty()) return
         viewModelScope.launch {
             val activeList = petRepository.allProfiles.first()
             if (targetExistingPet == null && !proAccessManager.canCreatePetProfile(activeList.size)) {
@@ -508,14 +597,14 @@ class PetProfileViewModel(
             val resolvedPetId: Long
             val resolvedPetName: String
             if (targetExistingPet == null) {
-                resolvedPetId = petRepository.saveProfile(petProfileDraft)
-                resolvedPetName = petProfileDraft.name
-                _selectedPet.value = petProfileDraft.copy(id = resolvedPetId)
+                resolvedPetId = petRepository.saveProfile(sanitizedDraft)
+                resolvedPetName = sanitizedDraft.name
+                _selectedPet.value = sanitizedDraft.copy(id = resolvedPetId)
             } else {
                 val mergedPet = targetExistingPet.copy(
-                    breed = targetExistingPet.breed.ifBlank { petProfileDraft.breed },
-                    chipNumber = targetExistingPet.chipNumber.ifBlank { petProfileDraft.chipNumber },
-                    notes = targetExistingPet.notes.ifBlank { petProfileDraft.notes }
+                    breed = targetExistingPet.breed.ifBlank { sanitizedDraft.breed },
+                    chipNumber = targetExistingPet.chipNumber.ifBlank { sanitizedDraft.chipNumber },
+                    notes = targetExistingPet.notes.ifBlank { sanitizedDraft.notes }
                 )
                 if (mergedPet != targetExistingPet) {
                     petRepository.updateProfile(mergedPet)
@@ -533,7 +622,7 @@ class PetProfileViewModel(
                     category = entry.category,
                     title = entry.title.trim(),
                     notes = entry.notes.trim(),
-                    weightValue = if (entry.category == "GEWICHT") petProfileDraft.weightKg else null,
+                    weightValue = if (entry.category == "GEWICHT") sanitizedDraft.weightKg else null,
                     nextDueDate = entry.nextDueDateMillis
                 )
                 val newEntryId = petRepository.saveHealthEntry(entity)
@@ -555,6 +644,40 @@ class PetProfileViewModel(
             _tierpassScanState.value = TierpassScanUiState.Idle
             _operationIsError.value = false
             _operationMessage.value = "Tierpass für „$resolvedPetName“ übernommen ($importedCount Einträge)."
+        }
+    }
+
+    fun exportZipBackup(targetUri: Uri, includePhotos: Boolean = true) {
+        viewModelScope.launch {
+            val result = backupManager.exportZipBackup(targetUri, includePhotos = includePhotos)
+            result.onSuccess { summary ->
+                _backupIsError.value = false
+                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
+                _backupMessage.value = "ZIP-Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+            }.onFailure { err ->
+                _backupIsError.value = true
+                _backupMessage.value = err.message ?: "ZIP-Backup konnte nicht exportiert werden."
+            }
+        }
+    }
+
+    fun importBackupAuto(sourceUri: Uri) {
+        viewModelScope.launch {
+            val result = backupManager.importBackupAuto(sourceUri)
+            result.onSuccess { summary ->
+                _vetContact.value = vetStore.load()
+                if (summary.photoCount > 0) {
+                    _photoVersion.value += 1
+                }
+                _backupIsError.value = false
+                val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
+                _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+            }.onFailure { err ->
+                _backupIsError.value = true
+                _backupMessage.value = err.message ?: "Backup konnte nicht importiert werden."
+            }
         }
     }
 
@@ -636,7 +759,11 @@ class PetProfileViewModel(
             _vetContact.value = VetContact()
             _themeMode.value = AppThemeMode.SYSTEM
             _selectedPet.value = null
+            tierpassScanRequestId++
+            tierpassScanJob?.cancel()
+            tierpassScanJob = null
             _tierpassScanState.value = TierpassScanUiState.Idle
+            _openVetEditorRequest.value = false
             _photoVersion.value += 1
             _operationMessage.value = null
             _backupIsError.value = false

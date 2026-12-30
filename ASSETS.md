@@ -12,6 +12,7 @@ Dieses Dokument listet alle mitgelieferten Grafik- und Icon-Dateien von **PawLen
 | `app/src/main/res/drawable/ic_pawlens_icon.jpg` | App-Symbol / Grafik | **Bitte bestätigen:** Ersteller / Quelle / Lizenz (z. B. eigene Erstellung, CC0 oder Apache-2.0) eintragen |
 | `app/src/main/res/drawable/ic_launcher_background.xml` | Adaptive Launcher-Hintergrund (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |
 | `app/src/main/res/drawable/ic_launcher_foreground.xml` | Adaptive Launcher-Vordergrund (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |
+| `app/src/main/res/drawable/ic_notification_paw.xml` | Benachrichtigungssymbol für lokale Erinnerungen (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |
 | `app/src/main/res/mipmap-anydpi-v26/` | Adaptive App-Icon-Definitionen | Teil dieses Projekts (`Apache-2.0`) |
 | `app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/` | Rasterisierte Launcher-Icons | Aus dem Projekt-Icon erzeugt – Lizenz folgt dem Ursprungs-Icon (`ic_pawlens_icon.jpg` / Launcher-Vektor) |
 | `app/src/main/res/font/fraunces.ttf` | Lokal gebündelte Überschriftenschrift (*Fraunces*) | Google Fonts / Undercase Type – **SIL Open Font License 1.1** (frei, F-Droid-kompatibel) |

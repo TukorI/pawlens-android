@@ -90,6 +90,7 @@ fun SettingsPrivacyScreen(
     }
     var showVisionDetails by rememberSaveable { mutableStateOf(false) }
     var showPrivacyDetails by rememberSaveable { mutableStateOf(false) }
+    var includePhotosInBackup by rememberSaveable { mutableStateOf(true) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var browserError by remember { mutableStateOf<String?>(null) }
 
@@ -113,11 +114,19 @@ fun SettingsPrivacyScreen(
         }
     }
 
+    val exportZipBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            profileViewModel.exportZipBackup(uri, includePhotos = true)
+        }
+    }
+
     val importBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            profileViewModel.importJsonBackup(uri)
+            profileViewModel.importBackupAuto(uri)
         }
     }
 
@@ -339,6 +348,33 @@ fun SettingsPrivacyScreen(
                             }
                         }
                     }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clickable { includePhotosInBackup = !includePhotosInBackup },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_backup_include_photos),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_backup_include_photos_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = includePhotosInBackup,
+                            onCheckedChange = { includePhotosInBackup = it },
+                            modifier = Modifier.testTag("backup_include_photos_switch")
+                        )
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -346,7 +382,11 @@ fun SettingsPrivacyScreen(
                         Button(
                             onClick = {
                                 try {
-                                    exportBackupLauncher.launch("pawlens_backup.json")
+                                    if (includePhotosInBackup) {
+                                        exportZipBackupLauncher.launch("pawlens_backup.zip")
+                                    } else {
+                                        exportBackupLauncher.launch("pawlens_backup.json")
+                                    }
                                 } catch (_: ActivityNotFoundException) {
                                     profileViewModel.showBackupError("Auf diesem Gerät wurde kein Dateimanager zum Exportieren gefunden.")
                                 }
@@ -356,12 +396,26 @@ fun SettingsPrivacyScreen(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.action_export), maxLines = 1)
+                            Text(
+                                stringResource(
+                                    if (includePhotosInBackup) R.string.settings_backup_export_zip
+                                    else R.string.action_export
+                                ),
+                                maxLines = 1
+                            )
                         }
                         OutlinedButton(
                             onClick = {
                                 try {
-                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                                    importBackupLauncher.launch(
+                                        arrayOf(
+                                            "application/json",
+                                            "application/zip",
+                                            "application/x-zip-compressed",
+                                            "text/plain",
+                                            "application/octet-stream"
+                                        )
+                                    )
                                 } catch (_: ActivityNotFoundException) {
                                     profileViewModel.showBackupError("Auf diesem Gerät wurde kein Dateimanager zum Importieren gefunden.")
                                 }
@@ -387,6 +441,11 @@ fun SettingsPrivacyScreen(
                             Text(stringResource(R.string.settings_delete_button), maxLines = 1)
                         }
                     }
+                    Text(
+                        text = stringResource(R.string.settings_backup_import_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

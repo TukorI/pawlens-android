@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,9 +91,11 @@ internal fun UpcomingRemindersCard(
     entries: List<HealthEntryEntity>,
     onEntryClick: (HealthEntryEntity) -> Unit,
     modifier: Modifier = Modifier,
-    isPro: Boolean = true,
-    onUnlockPro: () -> Unit = {}
+    onRepeatEntry: ((HealthEntryEntity) -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") isPro: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") onUnlockPro: () -> Unit = {}
 ) {
+
     val upcoming = remember(entries) {
         entries
             .filter { it.nextDueDate != null }
@@ -99,63 +103,6 @@ internal fun UpcomingRemindersCard(
             .take(3)
     }
     if (upcoming.isEmpty()) return
-
-    if (!isPro) {
-        PawHairlineCard(
-            modifier = modifier
-                .minimumInteractiveComponentSize()
-                .clickable(onClick = onUnlockPro)
-                .testTag("upcoming_reminders_pro_teaser"),
-            cornerRadius = 16.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        imageVector = Icons.Default.NotificationsActive,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        PawEyebrow(text = "PAWLENS PRO")
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.pro_teaser_reminders_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.pro_teaser_reminders_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                ) {
-                    Text(
-                        text = stringResource(R.string.pro_teaser_action),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-        }
-        return
-    }
 
     val dateFmt = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY) }
     val semanticColors = LocalPawSemanticColors.current
@@ -251,6 +198,19 @@ internal fun UpcomingRemindersCard(
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
+                }
+                if (onRepeatEntry != null) {
+                    IconButton(
+                        onClick = { onRepeatEntry(entry) },
+                        modifier = Modifier.testTag("upcoming_repeat_entry_${entry.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.EventRepeat,
+                            contentDescription = stringResource(R.string.reminder_repeat_done_cd),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

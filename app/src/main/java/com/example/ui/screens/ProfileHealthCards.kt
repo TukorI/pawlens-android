@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -320,7 +321,8 @@ internal fun HealthEntryItemCard(
     entry: HealthEntryEntity,
     dateFmt: SimpleDateFormat,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRepeatDone: (() -> Unit)? = null
 ) {
     val (icon, tint, catLabel) = when (entry.category) {
         "IMPFUNG" -> Triple(Icons.Default.Vaccines, MaterialTheme.colorScheme.tertiary, "Impfung")
@@ -391,7 +393,19 @@ internal fun HealthEntryItemCard(
                 }
             }
 
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (entry.nextDueDate != null && onRepeatDone != null) {
+                    IconButton(
+                        onClick = onRepeatDone,
+                        modifier = Modifier.testTag("repeat_health_entry_button_${entry.id}")
+                    ) {
+                        Icon(
+                            Icons.Default.EventRepeat,
+                            contentDescription = stringResource(R.string.reminder_repeat_done_cd),
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
                 IconButton(
                     onClick = onEdit,
                     modifier = Modifier.testTag("edit_health_entry_button")

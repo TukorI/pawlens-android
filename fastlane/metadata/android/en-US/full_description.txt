@@ -2,17 +2,17 @@ PawLens is an ad-free, offline-first open-source app (Apache 2.0) for dog and ca
 
 Features:
 • Behavior Guide: Structured interpretation of ears, tail, eyes, mouth, posture, and everyday situations – with a dynamic header photo (active pet photo, real CC-licensed pet photos, or your own gallery photo).
-• Pet Passport & Health: Unlimited pet profiles with local avatar photos, offline passport OCR (Tesseract), microchip numbers, emergency vet contact, weight progression chart, calendar-based reminder scheduling (DatePicker), JSON backup/restore (including custom foods), and printable PDF passport export.
-• Nearby Vets & Dog Parks (Opt-in): OpenStreetMap search (Nominatim & Overpass) by postal code or city – zero GPS permissions required, with map link, one-tap dial, and save-as-emergency-vet action.
+• Pet Passport & Health: Unlimited pet profiles with local avatar photos, vaccination traffic-light status, 1-tap emergency mode (direct vet call, dosing weight, copyable microchip, offline toxic check & first aid), offline passport OCR (Tesseract with crop & rotate), weight progression chart, calendar and recurring reminders (+1/+3/+6/+12 months), ZIP/JSON backup/restore (optionally including photos), and printable PDF passport export.
+• Nearby Vets, Dog Parks & Walk Weather (Opt-in): OpenStreetMap search (Nominatim & Overpass) and Open-Meteo paw-safety weather alerts (hot asphalt, frost, road salt, storms) by postal code or city – zero GPS permissions required.
 • Toxic Food Checker: Searchable reference with traffic-light ratings (toxic, caution, safe) and free-text evaluation.
-• Ration Calculator & Food Catalog: FEDIAF-based calorie and daily portion calculator with 40+ curated brands, custom food entries, and opt-in Open Pet Food Facts lookup.
+• Ration Calculator, Food Catalog & Offline Barcode Scanner: FEDIAF-based calorie and daily portion calculator with 40+ curated brands, custom foods, on-device EAN/UPC barcode scanning (CameraX + ZXing), and opt-in Open Pet Food Facts lookup.
 • Knowledge & Breeds: 40+ dog and cat breed profiles, ethology articles, and local Q&A guide.
 
 Privacy & Settings:
 • Fully usable offline – all features unlocked and free with no paywalls or limits.
 • No ads, no tracking, no Google Play Services, no Firebase, no GPS permission.
-• Zero broad gallery or storage permissions (uses Android Photo Picker and SAF).
-• Optional online services (Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap) are disabled by default and can be enabled in Settings.
+• Zero broad gallery or storage permissions (uses Android Photo Picker and SAF). Optional CAMERA permission is requested strictly when opening the offline barcode scanner.
+• Optional online services (Wikipedia, DuckDuckGo, Open Pet Food Facts, OpenStreetMap, Open-Meteo) are disabled by default and can be enabled in Settings.
 • Optional photo analysis: supports local user-imported .tflite models (offline) or opt-in self-hosted / user-provided open vision endpoints (e.g. Ollama, OpenRouter, Mistral Pixtral, Hugging Face).
 
 Disclaimer: Informational purposes only; does not replace veterinary advice or diagnosis.

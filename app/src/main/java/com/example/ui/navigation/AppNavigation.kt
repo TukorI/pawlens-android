@@ -59,6 +59,7 @@ import com.example.R
 import com.example.data.local.PetProfileEntity
 import com.example.model.PetSpecies
 import com.example.ui.components.GlobalPetSwitcherBar
+import com.example.ui.screens.EmergencyModeSheet
 import com.example.ui.screens.EncyclopediaScreen
 import com.example.ui.screens.FoodNutritionScreen
 import com.example.ui.screens.ProfileHealthScreen
@@ -96,10 +97,12 @@ fun AppNavigation(
     modifier: Modifier = Modifier
 ) {
     var currentDestination by rememberSaveable { mutableStateOf(NavDestination.SCANNER) }
+    var showGlobalEmergency by rememberSaveable { mutableStateOf(false) }
     val photoVersion by profileViewModel.photoVersion.collectAsStateWithLifecycle()
     val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
     val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
     val selectedPet by profileViewModel.selectedPet.collectAsStateWithLifecycle()
+    val vetContact by profileViewModel.vetContact.collectAsStateWithLifecycle()
 
     LaunchedEffect(profiles, selectedPet) {
         if (profiles.isNotEmpty() && selectedPet == null) {
@@ -121,6 +124,12 @@ fun AppNavigation(
             scannerViewModel.resetAfterDataClear()
             foodViewModel.resetAfterDataClear()
             encyclopediaViewModel.resetAfterDataClear()
+        }
+    }
+
+    LaunchedEffect(photoVersion) {
+        if (photoVersion > 0) {
+            scannerViewModel.refreshHeroBanner()
         }
     }
 
@@ -205,7 +214,8 @@ fun AppNavigation(
                                     profiles = profiles,
                                     selectedPetId = selectedPet?.id,
                                     photoVersion = photoVersion,
-                                    onSelectPet = onSelectGlobalPet
+                                    onSelectPet = onSelectGlobalPet,
+                                    onOpenEmergency = { showGlobalEmergency = true }
                                 )
                             }
                             CurrentDestinationContent(
@@ -282,7 +292,8 @@ fun AppNavigation(
                             profiles = profiles,
                             selectedPetId = selectedPet?.id,
                             photoVersion = photoVersion,
-                            onSelectPet = onSelectGlobalPet
+                            onSelectPet = onSelectGlobalPet,
+                            onOpenEmergency = { showGlobalEmergency = true }
                         )
                     }
                     CurrentDestinationContent(
@@ -301,6 +312,19 @@ fun AppNavigation(
                 }
             }
         }
+    }
+
+    if (showGlobalEmergency) {
+        EmergencyModeSheet(
+            pet = selectedPet,
+            vetContact = vetContact,
+            onDismiss = { showGlobalEmergency = false },
+            onOpenVetSettings = {
+                showGlobalEmergency = false
+                profileViewModel.requestOpenVetEditor()
+                currentDestination = NavDestination.PROFILE
+            }
+        )
     }
 }
 

@@ -193,8 +193,12 @@
     <string name="settings_live_search_desc">Erlaubt Abfragen bei Wikipedia (DE), DuckDuckGo, Open Pet Food Facts, OpenStreetMap (Nominatim &amp; Overpass) und Open-Meteo (Gassi-Wetter ohne GPS). Standardmäßig deaktiviert.</string>
     <string name="settings_theme_title">Erscheinungsbild</string>
     <string name="settings_theme_desc">Wähle zwischen automatischem Systemdesign, hellem Modus oder dunklem Modus.</string>
-    <string name="settings_backup_title">Lokales Backup (JSON)</string>
-    <string name="settings_backup_desc">Sichert Profile, Gesundheitseinträge, Tierarztkontakt, Verhaltensscans und eigene Futtermittel lokal als JSON-Datei. Lokale Tierfotos, Titelbilder und API-Schlüssel bleiben privat auf dem Gerät.</string>
+    <string name="settings_backup_title">Lokales Backup (JSON / ZIP)</string>
+    <string name="settings_backup_desc">Sichert Profile, Gesundheitseinträge, Tierarztkontakt, Verhaltensscans und eigene Futtermittel lokal. Optional kannst du Tierfotos und Titelbild als ZIP-Archiv mitsichern.</string>
+    <string name="settings_backup_include_photos">Tierfotos &amp; Titelbild mitsichern (ZIP)</string>
+    <string name="settings_backup_include_photos_desc">Erstellt eine einzelne ZIP-Datei inklusive Fotos für den Gerätewechsel.</string>
+    <string name="settings_backup_export_zip">Als ZIP sichern</string>
+    <string name="settings_backup_import_hint">Importiert automatisch JSON- und ZIP-Backups.</string>
     <string name="settings_delete_title">Lokale Daten löschen</string>
     <string name="settings_delete_desc">Entfernt alle Tierprofile, Gesundheitsdaten, Verhaltensscans, eigenen Futtermittel, Fotos und Einstellungen unwiderruflich von diesem Gerät.</string>
     <string name="settings_delete_button">Alle Daten löschen</string>
@@ -202,47 +206,83 @@
     <string name="settings_delete_dialog_body">Tierprofile, Gesundheitseinträge, eigene Futtermittel, ausgewählte Fotos, gespeicherte Einschätzungen und Einstellungen werden endgültig entfernt.</string>
     <string name="settings_delete_confirm">Endgültig löschen</string>
 
-    <!-- PawLens Pro (F-Droid-kompatible Unterstützer-Freischaltung) -->
-    <string name="pro_sheet_title">PawLens Pro freischalten</string>
-    <string name="pro_sheet_reason_pets">Für mehrere Tierprofile im Tierpass (Free: 1 Profil).</string>
-    <string name="pro_sheet_reason_health">Für mehr als 5 Gesundheitseinträge pro Tierprofil.</string>
-    <string name="pro_sheet_reason_history">Für unbegrenzt viele gespeicherte Deutungen (Free: 5 Einträge).</string>
-    <string name="pro_sheet_reason_photo_scans">Dein Wochenkontingent von 3 kostenlosen Foto- &amp; Text-Scans ist erreicht.</string>
-    <string name="pro_sheet_reason_pdf">Für den PDF-Tierpass-Export mit Foto und Gesundheitsdaten.</string>
-    <string name="pro_sheet_reason_backup">Für lokales JSON-Backup und Wiederherstellung beim Gerätewechsel.</string>
-    <string name="pro_sheet_reason_charts">Für Gewichtsverlauf-Kurve und Termin-Countdowns im Tierpass.</string>
-    <string name="pro_sheet_reason_general">Freiwillige Unterstützung ohne Abo, ohne Konto und 100 % offline nutzbar.</string>
+    <!-- OCR Crop & Rotate Sheet -->
+    <string name="tierpass_crop_eyebrow">VORBEREITUNG FÜR OFFLINE-OCR</string>
+    <string name="tierpass_crop_title">Bereich zuschneiden &amp; drehen</string>
+    <string name="tierpass_crop_subtitle">Drehe das Foto richtig herum und grenze den Impfaufkleber oder den Datenblock ein, damit Tesseract Text noch zuverlässiger liest.</string>
+    <string name="tierpass_crop_preview_cd">Vorschau des Tierpass-Fotos</string>
+    <string name="tierpass_crop_load_error">Das Foto konnte nicht für die Vorschau geladen werden.</string>
+    <string name="tierpass_rotate_left">90° links</string>
+    <string name="tierpass_rotate_right">90° rechts</string>
+    <string name="tierpass_crop_reset">Zurücksetzen</string>
+    <string name="tierpass_crop_preset_full">Vollbild</string>
+    <string name="tierpass_crop_preset_top">Obere Hälfte</string>
+    <string name="tierpass_crop_preset_bottom">Untere Hälfte</string>
+    <string name="tierpass_crop_preset_center">Mitte</string>
+    <string name="tierpass_crop_horizontal_label">Breite (links – rechts)</string>
+    <string name="tierpass_crop_vertical_label">Höhe (oben – unten)</string>
+    <string name="tierpass_scan_full">Ganzes Foto</string>
+    <string name="tierpass_scan_crop_action">Bereich scannen</string>
+    <string name="tierpass_scan_now">Scannen</string>
 
-    <string name="pro_benefit_profiles">Alle Tierprofile, Gesundheitseinträge, Gewichtskurve &amp; Countdowns</string>
-    <string name="pro_benefit_scans">Unbegrenzte Foto- &amp; Text-Scans sowie kompletter Deutungsverlauf</string>
-    <string name="pro_benefit_exports">PDF-Tierpass mit Tierfoto &amp; lokales JSON-Backup</string>
+    <!-- Vaccination Traffic Light -->
+    <string name="vax_card_eyebrow">IMPFSTATUS-AMPEL</string>
+    <string name="vax_card_title">Schutz &amp; Vorsorge</string>
+    <string name="vax_status_green">Aktuell</string>
+    <string name="vax_status_amber">Bald fällig</string>
+    <string name="vax_status_red">Überfällig</string>
+    <string name="vax_status_unknown">Offen</string>
+    <string name="vax_card_empty">Noch keine Impfung oder Wurmkur hinterlegt. Erfasse Einträge mit Nächstes-Datum, um deinen Status automatisch als Ampel zu sehen.</string>
 
-    <string name="pro_support_buymeacoffee">Auf Buy Me a Coffee unterstützen</string>
-    <string name="pro_confirm_supporter_button">Ich habe bereits unterstützt – Pro freischalten</string>
-    <string name="pro_reset_supporter_button">Zur kostenlosen Version zurückkehren</string>
-    <string name="pro_unlocked_toast">Vielen Dank für deine Unterstützung! Alle Pro-Funktionen sind jetzt frei.</string>
-    <string name="pro_active_badge">PawLens Pro ist aktiv</string>
-    <string name="pro_no_sub_note">Kein Abo • Kein Schlüsselzwang • 100 % offline &amp; Open Source (Apache 2.0)</string>
-    <string name="pro_close_cd">Pro-Hinweis schließen</string>
+    <!-- Quick Emergency Mode -->
+    <string name="emergency_button_label">Notfall</string>
+    <string name="emergency_button_cd">Schnell-Notfallmodus öffnen</string>
+    <string name="emergency_eyebrow">SCHNELL-NOTFALLMODUS</string>
+    <string name="emergency_title">Ruhe bewahren &amp; schnell handeln</string>
+    <string name="emergency_vet_missing_title">Noch kein Tierarzt hinterlegt</string>
+    <string name="emergency_call_vet_label">Tierarzt anrufen: %1$s</string>
+    <string name="emergency_add_vet_button">Tierarztkontakt im Tierpass hinterlegen</string>
+    <string name="emergency_pet_facts_eyebrow">WICHTIGE TIERDATEN FÜR DOSIERUNG</string>
+    <string name="emergency_weight_for_dosing">Aktuelles Gewicht</string>
+    <string name="emergency_copy_chip_cd">Chipnummer kopieren</string>
+    <string name="emergency_chip_copied">Chipnummer in die Zwischenablage kopiert.</string>
+    <string name="emergency_toxic_eyebrow">SCHNELLER GIFT-CHECK (OFFLINE)</string>
+    <string name="emergency_toxic_hint">Was hat das Tier gefressen? (z. B. Schokolade, Xylit)</string>
+    <string name="emergency_first_aid_eyebrow">ERSTE-HILFE-CHECKLISTE</string>
+    <string name="emergency_tip_poison">• Vergiftung: Niemals selbst Erbrechen auslösen. Verpackung/Reste sichern, Uhrzeit &amp; geschätzte Menge notieren und sofort Tierarzt anrufen.</string>
+    <string name="emergency_tip_heat">• Hitzschlag: Sofort in den Schatten bringen, Pfoten und Bauch langsam mit kühlem (nicht eiskaltem) Wasser benetzen, Trinkwasser anbieten.</string>
+    <string name="emergency_tip_bleeding">• Verletzung/Blutung: Ruhig halten, sauberen Druckverband anlegen, Wunden nicht mit Salben oder Alkohol spülen.</string>
+    <string name="emergency_tip_bloat">• Atemnot / Magendrehung: Aufgeblähter harter Bauch, erfolgloses Würgen oder blaue Schleimhäute sind akute Lebensgefahr – sofort Tierklinik ansteuern.</string>
 
-    <string name="pro_quota_banner">Diese Woche: %1$d von %2$d kostenlosen Foto-/Text-Scans genutzt</string>
-    <string name="pro_teaser_weight_title">Gewichtsverlauf (Pro)</string>
-    <string name="pro_teaser_weight_body">Sieh Gewichtskurven und Veränderungen im Überblick. Für Unterstützer kostenlos freischaltbar.</string>
-    <string name="pro_teaser_reminders_title">Termin-Countdowns (Pro)</string>
-    <string name="pro_teaser_reminders_body">Alle fälligen Impfungen und Wurmkuren auf einen Blick mit Tages-Countdown.</string>
-    <string name="pro_teaser_action">Pro ansehen</string>
+    <!-- Barcode Scanner -->
+    <string name="barcode_scan_button_cd">Barcode der Futterpackung scannen</string>
+    <string name="barcode_scanner_eyebrow">OFFLINE-SCANNER</string>
+    <string name="barcode_scanner_title">Futter-Barcode scannen</string>
+    <string name="barcode_scanner_hint">Halte den EAN-13-, EAN-8- oder UPC-Strichcode ruhig in den Rahmen. Die Erkennung läuft komplett offline auf deinem Gerät.</string>
+    <string name="barcode_no_camera_hardware">Auf diesem Gerät ist keine Kamera verfügbar.</string>
+    <string name="barcode_permission_rationale">Für den Barcode-Scanner wird die Kamera nur während des Scan-Dialogs verwendet. Es werden keine Bilder gespeichert oder versendet.</string>
+    <string name="barcode_permission_denied">Kamerazugriff wurde abgelehnt. Du kannst die EAN-Nummer auch direkt im Suchfeld eingeben.</string>
+    <string name="barcode_allow_camera">Kamera erlauben</string>
+    <string name="barcode_camera_init_error">Die Kamera konnte nicht gestartet werden. Bitte gib den Barcode manuell ein.</string>
+    <string name="barcode_manual_fallback">Stattdessen manuell eingeben</string>
+    <string name="barcode_enable_online_notice">Barcode %1$s erkannt! Aktiviere die Online-Dienste in den Einstellungen, um das Produkt bei Open Pet Food Facts abzurufen.</string>
 
-    <string name="pro_settings_title">PawLens Pro</string>
-    <string name="pro_settings_status_supporter">PawLens Pro aktiv (Unterstützer)</string>
-    <string name="pro_settings_status_debug">PawLens Pro aktiv (Debug-Simulation)</string>
-    <string name="pro_settings_status_free">Kostenlose Version • %1$d/%2$d Foto-Scans diese Woche genutzt</string>
-    <string name="pro_settings_desc">Alle Sicherheits-, Giftstoff-, Wissens- und Grundfunktionen bleiben dauerhaft kostenlos. Wenn du PawLens auf Buy Me a Coffee unterstützt hast, kannst du hier alle Pro-Funktionen direkt freischalten.</string>
-    <string name="pro_settings_open_btn">Pro freischalten</string>
-    <string name="pro_settings_manage_btn">Pro-Status verwalten</string>
+    <!-- Recurring Reminders -->
+    <string name="reminder_repeat_done_cd">Erledigt und Folgetermin anlegen</string>
+    <string name="reminder_repeat_done_label">Erledigt → neu</string>
+    <string name="reminder_repeat_dialog_title">Folgetermin planen</string>
+    <string name="reminder_repeat_dialog_body">„%1$s“ wird als heute erledigt markiert. Wann soll der nächste Termin automatisch erinnert werden?</string>
+    <string name="reminder_quick_interval_label">Schnell-Intervall ab heute:</string>
 
-    <string name="debug_pro_title">Entwickler-Testmodus (nur Debug)</string>
-    <string name="debug_pro_desc">Teste Limits, Paywall und Pro-Funktionen lokal ohne deinen echten Status zu verändern.</string>
-    <string name="debug_pro_toggle_title">PawLens Pro lokal simulieren</string>
-    <string name="debug_pro_test_sheet_btn">Pro-Hinweis testen</string>
-    <string name="debug_pro_reset_quota_btn">Wochen-Zähler zurücksetzen</string>
+    <!-- Accessibility / Common Strings moved out of composables -->
+    <string name="profile_header_eyebrow">GESUNDHEITSBUCH</string>
+    <string name="profile_empty_eyebrow">EIGENER TIERPASS</string>
+    <string name="profile_empty_title">Noch kein Haustier angelegt</string>
+    <string name="profile_empty_desc">Erstelle jetzt dein eigenes Tierprofil oder scanne deinen bestehenden EU-Heimtierausweis ab, um Rasse, Chipnummer und Impfungen direkt zu digitalisieren.</string>
+    <string name="profile_empty_create_btn">Tier anlegen</string>
+    <string name="profile_empty_scan_btn">Pass scannen</string>
+    <string name="profile_history_eyebrow">VERLAUF &amp; IMPFUNGEN</string>
+
+    <!-- Active compatibility toast -->
+    <string name="pro_unlocked_toast">Alle Funktionen von PawLens sind dauerhaft frei und kostenlos nutzbar.</string>
 </resources>

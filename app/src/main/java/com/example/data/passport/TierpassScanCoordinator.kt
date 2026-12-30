@@ -26,8 +26,12 @@ class TierpassScanCoordinator(
 
     private val appContext: Context = context.applicationContext
 
-    suspend fun scanPassportPhoto(imageUri: Uri): Result<ParsedTierpassResult> = withContext(Dispatchers.IO) {
-        val ocrBitmap = try {
+    suspend fun scanPassportPhoto(
+        imageUri: Uri,
+        rotationDegrees: Int = 0,
+        cropRect: NormalizedCropRect = NormalizedCropRect.FULL
+    ): Result<ParsedTierpassResult> = withContext(Dispatchers.IO) {
+        val rawBitmap = try {
             ImageProcessingUtils.decodeSampledOrientedBitmapOrThrow(
                 context = appContext,
                 uri = imageUri,
@@ -45,24 +49,49 @@ class TierpassScanCoordinator(
             )
         }
 
+        val normalizedDeg = TierpassCropHelper.normalizeRotationDegrees(rotationDegrees)
+        val safeCrop = cropRect.sanitized()
+        val hasTransform = normalizedDeg != 0 || !safeCrop.isFullImage
+
+        val ocrBitmap = try {
+            if (hasTransform) {
+                TierpassCropHelper.rotateAndCrop(rawBitmap, normalizedDeg, safeCrop)
+            } else {
+                rawBitmap
+            }
+        } catch (e: OutOfMemoryError) {
+            if (!rawBitmap.isRecycled) rawBitmap.recycle()
+            return@withContext Result.failure(
+                IllegalStateException("Der Bildausschnitt konnte wegen Speichermangel nicht erstellt werden.", e)
+            )
+        } catch (err: Exception) {
+            if (!rawBitmap.isRecycled) rawBitmap.recycle()
+            return@withContext Result.failure(
+                IllegalArgumentException("Der Bildausschnitt konnte nicht verarbeitet werden.", err)
+            )
+        }
+        if (ocrBitmap !== rawBitmap && !rawBitmap.isRecycled) {
+            rawBitmap.recycle()
+        }
+
         val ocrResult = try {
             ocrEngine.recognizeText(ocrBitmap)
         } catch (ce: CancellationException) {
+            if (!ocrBitmap.isRecycled) ocrBitmap.recycle()
             throw ce
-        } finally {
-            ocrBitmap.recycle()
         }
-        val ocrText = ocrResult.getOrDefault("")
 
+        val ocrText = ocrResult.getOrDefault("")
         val localParsed = TierpassParser.parseOcrText(ocrText)
         val remoteConfig = visionSettingsStore.loadConfig()
 
         if (!remoteConfig.isReadyForRemoteAnalysis) {
+            ocrBitmap.recycle()
             return@withContext if (ocrText.isBlank()) {
                 val hint = ocrResult.exceptionOrNull()?.message?.let { "$it " }.orEmpty()
                 Result.success(
                     localParsed.copy(
-                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Fotografiere möglichst gerade bei gutem Licht ohne Spiegelung – oder ergänze die Felder direkt unten."
+                        warningMessage = "${hint}Es konnte kaum gedruckter Text erkannt werden. Drehe oder beschneide den Bereich möglichst eng auf Text bzw. Impfaufkleber – oder ergänze die Felder direkt unten."
                     )
                 )
             } else {
@@ -70,14 +99,48 @@ class TierpassScanCoordinator(
             }
         }
 
+        var tempTransformedFile: java.io.File? = null
+        val visionUri = try {
+            if (hasTransform) {
+                val cacheDir = appContext.cacheDir
+                val target = java.io.File.createTempFile("tierpass_crop_", ".jpg", cacheDir)
+                tempTransformedFile = target
+                val temp = java.io.File(cacheDir, "${target.name}.tmp")
+                ImageProcessingUtils.saveBitmapAsJpegAtomically(
+                    bitmap = ocrBitmap,
+                    targetFile = target,
+                    tempFile = temp,
+                    quality = 90,
+                    errorMessage = "Der zugeschnittene Bereich konnte nicht für Vision gespeichert werden."
+                )
+                Uri.fromFile(target)
+            } else {
+                imageUri
+            }
+        } catch (ce: CancellationException) {
+            tempTransformedFile?.delete()
+            tempTransformedFile = null
+            throw ce
+        } catch (_: Exception) {
+            tempTransformedFile?.delete()
+            tempTransformedFile = null
+            imageUri
+        } finally {
+            ocrBitmap.recycle()
+        }
+
         val apiKey = visionSettingsStore.loadApiKeyFor(remoteConfig.provider)
-        val visionJsonOutcome = openVisionService.analyzePetPassportRaw(
-            context = appContext,
-            config = remoteConfig,
-            apiKey = apiKey,
-            imageUri = imageUri,
-            ocrTextHint = ocrText
-        )
+        val visionJsonOutcome = try {
+            openVisionService.analyzePetPassportRaw(
+                context = appContext,
+                config = remoteConfig,
+                apiKey = apiKey,
+                imageUri = visionUri,
+                ocrTextHint = ocrText
+            )
+        } finally {
+            tempTransformedFile?.delete()
+        }
 
         visionJsonOutcome.fold(
             onSuccess = { rawJsonText ->

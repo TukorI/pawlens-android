@@ -49,65 +49,9 @@ fun WeightChartCard(
     entries: List<HealthEntryEntity>,
     currentWeightKg: Double,
     modifier: Modifier = Modifier,
-    isPro: Boolean = true,
-    onUnlockPro: () -> Unit = {}
+    @Suppress("UNUSED_PARAMETER") isPro: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") onUnlockPro: () -> Unit = {}
 ) {
-    if (!isPro) {
-        PawHairlineCard(
-            modifier = modifier
-                .minimumInteractiveComponentSize()
-                .clickable(onClick = onUnlockPro)
-                .testTag("weight_chart_pro_teaser"),
-            cornerRadius = 16.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        imageVector = Icons.Default.MonitorWeight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        PawEyebrow(text = "PAWLENS PRO")
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.pro_teaser_weight_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.pro_teaser_weight_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                ) {
-                    Text(
-                        text = stringResource(R.string.pro_teaser_action),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-        }
-        return
-    }
 
     val points = remember(entries) {
         entries
