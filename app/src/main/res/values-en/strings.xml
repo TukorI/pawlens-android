@@ -344,6 +344,60 @@
     <string name="profile_empty_scan_btn">Scan passport</string>
     <string name="profile_history_eyebrow">HISTORY &amp; VACCINATIONS</string>
 
+    <!-- Offline Vaccination Schedule Templates (StIKo Vet) -->
+    <string name="vax_template_open_button">Vaccine schedule templates (StIKo Vet)</string>
+    <string name="vax_template_eyebrow">OFFLINE TEMPLATES • STIKO VET</string>
+    <string name="vax_template_title">Plan vaccination schedule</string>
+    <string name="vax_template_disclaimer">Oriented on StIKo Vet core guidelines – always confirm individual intervals with your vet.</string>
+    <string name="vax_template_base_date_label">Start / reference date</string>
+    <string name="vax_template_change_date">Change date</string>
+    <string name="vax_template_already_planned">Already scheduled</string>
+    <string name="vax_template_core_badge">Core</string>
+    <string name="vax_template_apply_button">Schedule selected items (%1$d)</string>
+
+    <!-- Emergency QR Code & Lockscreen Card -->
+    <string name="emergency_qr_eyebrow">OFFLINE QR &amp; LOCKSCREEN CARD</string>
+    <string name="emergency_qr_title">Emergency card for sitters &amp; lockscreen</string>
+    <string name="emergency_qr_hint">Scannable with any phone camera completely offline. Includes weight, microchip, medical notes, and vet phone.</string>
+    <string name="emergency_qr_cd">Offline emergency QR code for %1$s</string>
+    <string name="emergency_card_save_button">Save lockscreen PNG</string>
+    <string name="emergency_card_share_button">Share emergency card</string>
+    <string name="emergency_card_saved">Emergency card saved as PNG.</string>
+    <string name="emergency_card_error">Could not create emergency card.</string>
+
+    <!-- Calendar (.ics) Export -->
+    <string name="calendar_export_all_button">All dates (.ics)</string>
+    <string name="calendar_export_entry_cd">Export appointment as calendar file (.ics)</string>
+    <string name="calendar_export_chooser_title">Open appointment in calendar</string>
+    <string name="calendar_export_saved">Calendar file (.ics) saved.</string>
+    <string name="calendar_export_no_app">No calendar app found – saving file instead.</string>
+
+    <!-- Toxic Dose Calculator & Emergency UX -->
+    <string name="emergency_dose_eyebrow">WEIGHT CHECK (FIRST AID)</string>
+    <string name="emergency_dose_title">Toxic dose estimator</string>
+    <string name="emergency_dose_disclaimer">Rough first-aid guidance only — never replaces a vet or poison control. When in doubt, call immediately!</string>
+    <string name="emergency_dose_weight_label">Weight (kg)</string>
+    <string name="emergency_clinic_map_button">Open clinic in maps</string>
+    <string name="emergency_clinic_no_maps">No maps app found on this device.</string>
+    <string name="emergency_brightness_boost_on">QR brightness boosted (auto)</string>
+    <string name="emergency_brightness_boost_off">Boost QR brightness</string>
+
+    <!-- Multi-Page EU Passport Scan -->
+    <string name="tierpass_add_page_button">Scan another page</string>
+    <string name="tierpass_pages_badge_single">1 page scanned</string>
+    <string name="tierpass_pages_badge_multi">%1$d pages combined</string>
+    <string name="tierpass_append_loading">Scanning additional page…</string>
+
+    <!-- Backup Reminder & Import Preview -->
+    <string name="backup_status_never_title">No local backup created yet</string>
+    <string name="backup_status_overdue_title">Last backup is older than %1$d days</string>
+    <string name="backup_status_fresh_title">Last backed up: %1$s (%2$s)</string>
+    <string name="backup_status_reminder_body">Save your pet profiles and vaccine records regularly — everything stays 100% under your control.</string>
+    <string name="backup_preview_title">Review backup preview</string>
+    <string name="backup_preview_merge_button">Merge</string>
+    <string name="backup_preview_replace_button">Replace</string>
+    <string name="backup_preview_warning">"Replace" deletes your current local data before importing. "Merge" keeps existing records and adds the backup.</string>
+
     <!-- Active compatibility toast -->
     <string name="pro_unlocked_toast">All PawLens features are permanently free and unlimited.</string>
 </resources>

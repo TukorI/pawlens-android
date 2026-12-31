@@ -712,31 +712,62 @@ class LocalEthologyAiRepository(
         val q = query.lowercase().trim()
         val isDog = species == PetSpecies.DOG
 
-        // 1. Spezifische Futter- & Giftstoffabfrage (DE + EN)
-        val foodKeywords = listOf(
-            "zitrone", "lemon", "orange", "mandarine", "zitrus", "citrus", "grapefruit", "limette", "lime",
-            "schokolade", "chocolate", "kakao", "cocoa", "theobromin", "praline", "nutella",
-            "xylit", "xylitol", "birkenzucker", "kaugummi", "gum", "suessstoff", "sweetener", "sorbit",
-            "zwiebel", "onion", "knoblauch", "garlic", "lauch", "leek", "schnittlauch", "chive", "baerlauch",
-            "traube", "grape", "rosine", "raisin", "korinthe", "weintraube",
-            "avocado", "persin", "nuss", "nut", "macadamia", "walnuss", "walnut",
-            "kaffee", "coffee", "espresso", "koffein", "caffeine", "cola", "energy",
-            "alkohol", "alcohol", "bier", "beer", "wein", "wine", "schnaps",
-            "knochen", "bone", "graete", "rippchen", "gefluegelknochen",
-            "milch", "milk", "sahne", "cream", "kaese", "cheese", "joghurt", "yogurt", "laktose",
-            "reis", "rice", "kartoffel", "potato", "nudel", "pasta", "brot", "bread", "toast", "hafer", "oat",
-            "fleisch", "meat", "huhn", "chicken", "rind", "beef", "lachs", "salmon", "fisch", "fish", "schwein", "pork", "mett",
-            "apfel", "apple", "banane", "banana", "beere", "berry", "erdbeere", "strawberry", "heidelbeere", "blueberry", "himbeere",
-            "karotte", "carrot", "moehre", "gurke", "cucumber", "zucchini", "kuerbis", "pumpkin", "salat",
-            "paprika", "pepper", "tomate", "tomato", "aubergine", "spinat", "spinach", "mangold", "pilz", "mushroom",
-            "pizza", "doener", "burger", "pommes", "fries", "salami", "chips", "currywurst",
-            "gummibaer", "bonbon", "candy", "zucker", "sugar", "keks", "cookie", "kuchen", "cake",
-            "lilie", "lily", "lilies", "ibuprofen", "paracetamol", "aspirin",
-            "fressen", "essen", "futter", "giftig", "toxic", "poison", "eat", "food", "darf", "snack", "safe"
-        )
+        // 1. Spezifische Futter- & Giftstoffabfrage (DE + EN) ohne Substring-Fehlalarme (z. B. "eat" in "heatstroke")
+        val wordTokens = Regex("[a-zäöüß]+").findAll(q).map { it.value }.toSet()
 
-        val looksLikeFoodQuery = foodKeywords.any { q.contains(it) } ||
+        val exactFoodTokens = setOf(
+            "gum", "nut", "nuts", "oat", "oats", "bone", "bones", "milk", "rice", "meat",
+            "fish", "beer", "wine", "lime", "cola", "cake", "pork", "beef", "ham", "egg", "eggs",
+            "bier", "wein", "reis", "brot", "huhn", "rind", "pilz", "pilze", "nuss", "nuesse", "nüsse",
+            "lauch", "keks", "kekse", "mett", "toast", "chips", "fries", "candy", "sugar", "bread",
+            "pasta", "cream", "apple", "apples", "berry", "berries", "onion", "onions", "grape", "grapes",
+            "lily", "lilies", "lilie", "lilien", "cheese", "yogurt", "garlic", "leek", "chive", "chives",
+            "lemon", "lemons", "orange", "oranges", "citrus", "carrot", "carrots", "tomato", "tomatoes",
+            "potato", "potatoes", "pepper", "peppers", "spinach", "pumpkin", "banana", "bananas",
+            "salmon", "chicken", "coffee", "cocoa", "cookie", "cookies", "walnut", "walnuts", "raisin", "raisins",
+            "pizza", "burger", "salami", "pommes", "salat"
+        )
+        val compoundFoodKeywords = listOf(
+            "zitrone", "mandarine", "zitrus", "grapefruit", "limette",
+            "schokolade", "chocolate", "kakao", "theobromin", "praline", "nutella",
+            "xylit", "xylitol", "birkenzucker", "kaugummi", "suessstoff", "süßstoff", "sweetener", "sorbit",
+            "zwiebel", "knoblauch", "schnittlauch", "baerlauch", "bärlauch",
+            "weintraube", "traube", "rosine", "korinthe",
+            "avocado", "persin", "macadamia", "walnuss", "haselnuss", "erdnuss",
+            "kaffee", "espresso", "koffein", "caffeine", "energy drink",
+            "alkohol", "alcohol", "schnaps",
+            "knochen", "graete", "gräte", "rippchen", "gefluegelknochen", "geflügelknochen",
+            "milch", "sahne", "kaese", "käse", "joghurt", "laktose",
+            "kartoffel", "nudel", "haferflocken", "fleisch", "lachs", "fisch", "schwein",
+            "apfel", "banane", "beere", "erdbeere", "strawberry", "heidelbeere", "blueberry", "himbeere", "raspberry",
+            "karotte", "moehre", "möhre", "gurke", "cucumber", "zucchini", "kuerbis", "kürbis",
+            "paprika", "tomate", "aubergine", "spinat", "mangold", "mushroom",
+            "doener", "döner", "currywurst", "gummibaer", "gummibär", "bonbon", "zucker", "kuchen",
+            "ibuprofen", "paracetamol", "aspirin", "monstera", "oleander", "eibe"
+        )
+        val looksLikeHealthOrBehaviorTopic = listOf(
+            "pfote", "lecken", "paw", "lick", "transportbox", "kiste", "carrier", "crate",
+            "gewitter", "silvester", "feuerwerk", "firework", "thunder", "storm", "panik", "angst", "anxious", "anxiety",
+            "unsauber", "pinkelt", "klo", "harn", "litter", "pee", "urin",
+            "magendrehung", "bloat", "gdv", "durchfall", "morosch", "schonkost", "diarrhea",
+            "gras", "grass", "knurren", "beissen", "beißen", "aggression", "growl", "bite",
+            "schnurren", "purr", "entwurmen", "wurm", "parasit", "zecke", "deworm", "tick",
+            "heatstroke", "hitzschlag", "bett", "bed", "frisst nicht", "won't eat", "not eating"
+        ).any { q.contains(it) }
+
+        val hasSpecificFoodTerm = exactFoodTokens.any { it in wordTokens } ||
+            compoundFoodKeywords.any { q.contains(it) } ||
             ToxicFoodDatabase.search(q, species, isGerman = isGerman).isNotEmpty()
+
+        val hasExplicitToxinIntent = !looksLikeHealthOrBehaviorTopic && (
+            "giftig" in wordTokens ||
+                "toxic" in wordTokens ||
+                "poison" in wordTokens ||
+                "poisonous" in wordTokens ||
+                "vergiftung" in wordTokens
+            )
+
+        val looksLikeFoodQuery = hasSpecificFoodTerm || hasExplicitToxinIntent
 
         if (looksLikeFoodQuery) {
             val eval = ToxicFoodDatabase.evaluateFoodQuery(q, species, isGerman = isGerman)

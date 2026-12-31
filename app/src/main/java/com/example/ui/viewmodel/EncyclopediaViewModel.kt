@@ -77,9 +77,9 @@ class EncyclopediaViewModel(
             id = nextMessageId++,
             sender = "AI",
             text = if (AppLanguageStore.isGerman(appContext)) {
-                "Hallo! Ich beantworte Fragen zu Hunden und Katzen – offline aus der App und auf Wunsch zusätzlich über Wikipedia und DuckDuckGo."
+                "Hallo! Ich beantworte Fragen zu Verhalten, Gesundheit und Giftstoffen bei Hunden und Katzen – 100 % offline aus dem lokalen Ratgeber. Für Wikipedia & DuckDuckGo nutze einfach die Online-Suche im Tab „Signale“ oder bei den Rassen."
             } else {
-                "Hello! I answer questions about dogs and cats – offline from the app and optionally via Wikipedia and DuckDuckGo."
+                "Hello! I answer questions about dog and cat behavior, health, and toxic foods – 100% offline from the built-in guide. For Wikipedia & DuckDuckGo lookups, use the online search in the Signals tab or on breed pages."
             }
         )
     )
@@ -213,7 +213,7 @@ class EncyclopediaViewModel(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
         val generation = qaSessionGeneration
-        val speciesSnapshot = _speciesFilter.value ?: PetSpecies.DOG
+        val speciesSnapshot = _speciesFilter.value ?: inferSpeciesFromQuery(trimmed)
         val userMsg = QaMessage(id = nextMessageId++, sender = "USER", text = trimmed)
         _qaMessages.value = _qaMessages.value + userMsg
 
@@ -244,5 +244,19 @@ class EncyclopediaViewModel(
     override fun onCleared() {
         super.onCleared()
         aiRepository.close()
+    }
+
+    companion object {
+        internal fun inferSpeciesFromQuery(query: String): PetSpecies {
+            val lower = query.lowercase()
+            val tokens = Regex("[a-zäöüß]+").findAll(lower).map { it.value }.toSet()
+            val mentionsCat = tokens.any {
+                it in setOf("katze", "katzen", "kater", "kitten", "kätzchen", "kaetzchen", "cat", "cats", "feline", "kitty")
+            } || lower.contains("katzenklo") || lower.contains("litter box") || lower.contains("schnurr") || lower.contains("purr")
+            val mentionsDog = tokens.any {
+                it in setOf("hund", "hunde", "hündin", "huendin", "welpe", "welpen", "dog", "dogs", "puppy", "canine")
+            }
+            return if (mentionsCat && !mentionsDog) PetSpecies.CAT else PetSpecies.DOG
+        }
     }
 }

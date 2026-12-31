@@ -213,8 +213,10 @@ class WalkWeatherService(
             }
 
             val isThunderstorm = weatherCode in setOf(95, 96, 99)
+            val isFreezingRain = weatherCode in setOf(66, 67)
+            val isFreezingDrizzle = weatherCode in setOf(56, 57)
             val isHeavyRain = weatherCode in setOf(65, 82) || precipitationMm >= 4.0
-            val isRain = weatherCode in setOf(51, 53, 55, 56, 57, 61, 63, 66, 67, 80, 81) || precipitationMm >= 0.4
+            val isRain = weatherCode in setOf(51, 53, 55, 61, 63, 80, 81) || precipitationMm >= 0.4
             val isSnowOrIce = weatherCode in setOf(71, 73, 75, 77, 85, 86)
 
             val effectiveHeat = maxOf(temperatureC, apparentTempC)
@@ -282,7 +284,19 @@ class WalkWeatherService(
                     else "Strong wind (${windSpeedKmh.roundToInt()} km/h): watch out around old trees."
                 )
             }
-            if (isSnowOrIce) {
+            if (isFreezingRain) {
+                escalate(WalkSafetyLevel.DANGER)
+                warnings.add(
+                    if (isGerman) "Gefrierender Regen / Glatteis: Hohe Verletzungs- und Rutschgefahr für Mensch und Tier."
+                    else "Freezing rain / black ice: high slipping and injury risk for pets and humans."
+                )
+            } else if (isFreezingDrizzle) {
+                escalate(WalkSafetyLevel.CAUTION)
+                warnings.add(
+                    if (isGerman) "Gefrierender Nieselregen: Glatte Wege und Streusalz möglich – Pfoten danach abspülen."
+                    else "Freezing drizzle: slippery paths and road salt likely – rinse paws afterwards."
+                )
+            } else if (isSnowOrIce) {
                 escalate(WalkSafetyLevel.CAUTION)
                 warnings.add(
                     if (isGerman) "Schnee oder Schneeglätte: Schnee zwischen den Ballen regelmäßig entfernen."
@@ -305,12 +319,13 @@ class WalkWeatherService(
                 when (level) {
                     WalkSafetyLevel.DANGER -> when {
                         isThunderstorm || windSpeedKmh >= 50.0 -> "Aktuell besser drin bleiben"
+                        isFreezingRain -> "Glatteiswarnung – nur kurze Runden"
                         temperatureC >= 30.0 || effectiveHeat >= 32.0 -> "Hitzewarnung – Gassi verschieben"
                         else -> "Frostwarnung – nur kurze Runden"
                     }
                     WalkSafetyLevel.CAUTION -> when {
                         temperatureC >= 25.0 || effectiveHeat >= 27.0 -> "Achtung: Asphalt & Wärme prüfen"
-                        temperatureC <= 2.0 || apparentTempC <= 0.0 -> "Achtung: Kälte & Streusalz"
+                        isFreezingDrizzle || temperatureC <= 2.0 || apparentTempC <= 0.0 -> "Achtung: Glätte & Streusalz"
                         else -> "Mit Vorsicht nach draußen"
                     }
                     WalkSafetyLevel.SAFE -> "Gute Bedingungen fürs Gassi"
@@ -319,12 +334,13 @@ class WalkWeatherService(
                 when (level) {
                     WalkSafetyLevel.DANGER -> when {
                         isThunderstorm || windSpeedKmh >= 50.0 -> "Better stay indoors right now"
+                        isFreezingRain -> "Freezing rain alert – short walks only"
                         temperatureC >= 30.0 || effectiveHeat >= 32.0 -> "Heat alert – postpone walk"
                         else -> "Frost alert – short walks only"
                     }
                     WalkSafetyLevel.CAUTION -> when {
                         temperatureC >= 25.0 || effectiveHeat >= 27.0 -> "Caution: check pavement heat"
-                        temperatureC <= 2.0 || apparentTempC <= 0.0 -> "Caution: cold & road salt"
+                        isFreezingDrizzle || temperatureC <= 2.0 || apparentTempC <= 0.0 -> "Caution: ice & road salt"
                         else -> "Head outside with caution"
                     }
                     WalkSafetyLevel.SAFE -> "Good conditions for a walk"
@@ -336,6 +352,8 @@ class WalkWeatherService(
                     WalkSafetyLevel.DANGER -> when {
                         isThunderstorm || windSpeedKmh >= 50.0 ->
                             "Nur eine ganz kurze Löserunde im geschützten Bereich drehen und Kopfarbeit in der Wohnung anbieten."
+                        isFreezingRain ->
+                            "Nur eine kurze, vorsichtige Runde auf griffigem Untergrund drehen, glatte Flächen meiden und Pfoten danach abspülen."
                         temperatureC >= 30.0 || effectiveHeat >= 32.0 ->
                             "Runden in den frühen Morgen oder späten Abend verlegen, Schattenwege wählen und immer Wasser mitnehmen."
                         else ->
@@ -344,7 +362,7 @@ class WalkWeatherService(
                     WalkSafetyLevel.CAUTION -> when {
                         temperatureC >= 25.0 || effectiveHeat >= 27.0 ->
                             "Lieber auf Gras oder Waldwegen laufen, Trinkpausen einlegen und anstrengendes Spielen meiden."
-                        temperatureC <= 2.0 || apparentTempC <= 0.0 ->
+                        isFreezingDrizzle || temperatureC <= 2.0 || apparentTempC <= 0.0 ->
                             "Nach der Rückkehr Ballen kurz mit lauwarmem Wasser reinigen und gut abtrocknen (Salz & Split)."
                         else ->
                             "Route an das Wetter anpassen und das Tier gut beobachten."
@@ -357,6 +375,8 @@ class WalkWeatherService(
                     WalkSafetyLevel.DANGER -> when {
                         isThunderstorm || windSpeedKmh >= 50.0 ->
                             "Keep it to a very brief potty break in a sheltered area and offer indoor mental enrichment."
+                        isFreezingRain ->
+                            "Stick to a brief, cautious walk on grippy ground, avoid icy surfaces, and rinse paws afterwards."
                         temperatureC >= 30.0 || effectiveHeat >= 32.0 ->
                             "Move walks to early morning or late evening, stick to shady paths, and always bring water."
                         else ->
@@ -365,7 +385,7 @@ class WalkWeatherService(
                     WalkSafetyLevel.CAUTION -> when {
                         temperatureC >= 25.0 || effectiveHeat >= 27.0 ->
                             "Prefer grass or shaded trails, take water breaks, and avoid intense play."
-                        temperatureC <= 2.0 || apparentTempC <= 0.0 ->
+                        isFreezingDrizzle || temperatureC <= 2.0 || apparentTempC <= 0.0 ->
                             "Rinse paws with lukewarm water and dry thoroughly after returning (salt & grit)."
                         else ->
                             "Adjust your route to the weather and keep an eye on your pet."

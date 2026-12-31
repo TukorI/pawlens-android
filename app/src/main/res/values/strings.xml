@@ -344,6 +344,60 @@
     <string name="profile_empty_scan_btn">Pass scannen</string>
     <string name="profile_history_eyebrow">VERLAUF &amp; IMPFUNGEN</string>
 
+    <!-- Offline Vaccination Schedule Templates (StIKo Vet) -->
+    <string name="vax_template_open_button">Impfkalender-Vorlagen (StIKo Vet)</string>
+    <string name="vax_template_eyebrow">OFFLINE-VORLAGEN • STIKO VET</string>
+    <string name="vax_template_title">Impfkalender vorplanen</string>
+    <string name="vax_template_disclaimer">Orientierung nach StIKo Vet – ersetzt nicht den individuellen Impfplan deiner Tierarztpraxis.</string>
+    <string name="vax_template_base_date_label">Start- / Stichtag</string>
+    <string name="vax_template_change_date">Datum ändern</string>
+    <string name="vax_template_already_planned">Bereits geplant</string>
+    <string name="vax_template_core_badge">Core</string>
+    <string name="vax_template_apply_button">Ausgewählte Termine übernehmen (%1$d)</string>
+
+    <!-- Emergency QR Code & Lockscreen Card -->
+    <string name="emergency_qr_eyebrow">OFFLINE-QR &amp; SPERRBILDSCHIRM-KARTE</string>
+    <string name="emergency_qr_title">Notfall-Steckbrief für Sitter &amp; Sperrbildschirm</string>
+    <string name="emergency_qr_hint">Scannbar mit jeder Handykamera ohne Internet. Enthält Gewicht, Chipnummer, Hinweise und Tierarzt-Telefon.</string>
+    <string name="emergency_qr_cd">Offline-Notfall-QR-Code für %1$s</string>
+    <string name="emergency_card_save_button">Als Sperrbildschirm-PNG speichern</string>
+    <string name="emergency_card_share_button">Notfallkarte teilen</string>
+    <string name="emergency_card_saved">Notfallkarte als PNG gespeichert.</string>
+    <string name="emergency_card_error">Notfallkarte konnte nicht erstellt werden.</string>
+
+    <!-- Calendar (.ics) Export -->
+    <string name="calendar_export_all_button">Alle Termine (.ics)</string>
+    <string name="calendar_export_entry_cd">Termin als Kalenderdatei (.ics) exportieren</string>
+    <string name="calendar_export_chooser_title">Termin in Kalender öffnen</string>
+    <string name="calendar_export_saved">Kalenderdatei (.ics) gespeichert.</string>
+    <string name="calendar_export_no_app">Keine Kalender-App gefunden – Datei wird stattdessen gespeichert.</string>
+
+    <!-- Toxic Dose Calculator & Emergency UX -->
+    <string name="emergency_dose_eyebrow">GEWICHTS-CHECK (ERSTE HILFE)</string>
+    <string name="emergency_dose_title">Gift-Dosis-Rechner</string>
+    <string name="emergency_dose_disclaimer">Nur grobe Erste-Hilfe-Orientierung – ersetzt niemals Tierarzt oder Giftnotruf. Im Zweifel sofort anrufen!</string>
+    <string name="emergency_dose_weight_label">Gewicht (kg)</string>
+    <string name="emergency_clinic_map_button">Praxis in Karten-App öffnen</string>
+    <string name="emergency_clinic_no_maps">Keine Karten-App auf diesem Gerät gefunden.</string>
+    <string name="emergency_brightness_boost_on">QR-Helligkeit erhöht (auto)</string>
+    <string name="emergency_brightness_boost_off">QR-Helligkeit erhöhen</string>
+
+    <!-- Multi-Page EU Passport Scan -->
+    <string name="tierpass_add_page_button">Weitere Seite scannen</string>
+    <string name="tierpass_pages_badge_single">1 Seite gescannt</string>
+    <string name="tierpass_pages_badge_multi">%1$d Seiten kombiniert</string>
+    <string name="tierpass_append_loading">Weitere Seite wird ausgewertet …</string>
+
+    <!-- Backup Reminder & Import Preview -->
+    <string name="backup_status_never_title">Noch kein lokales Backup erstellt</string>
+    <string name="backup_status_overdue_title">Letztes Backup ist älter als %1$d Tage</string>
+    <string name="backup_status_fresh_title">Zuletzt gesichert: %1$s (%2$s)</string>
+    <string name="backup_status_reminder_body">Sichere deine Tierprofile und Impfdaten regelmäßig als Datei – alles bleibt 100 % unter deiner Kontrolle.</string>
+    <string name="backup_preview_title">Backup-Vorschau prüfen</string>
+    <string name="backup_preview_merge_button">Hinzufügen</string>
+    <string name="backup_preview_replace_button">Ersetzen</string>
+    <string name="backup_preview_warning">„Ersetzen“ löscht deine aktuellen lokalen Daten vor dem Import vollständig. „Hinzufügen“ ergänzt die Einträge.</string>
+
     <!-- Active compatibility toast -->
     <string name="pro_unlocked_toast">Alle Funktionen von PawLens sind dauerhaft frei und kostenlos nutzbar.</string>
 </resources>

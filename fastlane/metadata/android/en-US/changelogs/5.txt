@@ -1,0 +1,4 @@
+• New: Offline StIKo Vet vaccination schedule templates with duplicate detection and automatic reminders.
+• New: Offline emergency QR code (with auto brightness boost), 9:16 lockscreen PNG card, clinic maps shortcut, and weight-based toxic dose estimator.
+• New: Multi-page EU passport scan and RFC 5545 calendar export (.ics) for single or all upcoming appointments.
+• New: 30-day backup reminder & Merge/Replace import preview, plus leaner release APK (< 30 MB, WebP assets & optional ABI splits).

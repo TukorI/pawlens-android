@@ -6,15 +6,15 @@ Dieses Dokument listet alle mitgelieferten Grafik- und Icon-Dateien von **PawLen
 
 | Datei | Zweck | Lizenz / Herkunft (vor Einreichung prüfen) |
 | --- | --- | --- |
-| `app/src/main/res/drawable/img_hero_dog_cat.jpg` | Dynamisches Titelbild (Hund & Katze) | Echtes Foto: *Cat and dog companions, Mosteiros, São Miguel Island, Azores, Portugal* von **Jules Verne Times Two** (Wikimedia Commons) – **CC BY-SA 4.0** |
-| `app/src/main/res/drawable/img_hero_dog.jpg` | Dynamisches Titelbild (Hund) | Echtes Foto: *Beagle in Viroinval (DSC04556)* von **Trougnouf (Benoit Brummer)** (Wikimedia Commons) – **CC BY 4.0** |
-| `app/src/main/res/drawable/img_hero_cat.jpg` | Dynamisches Titelbild (Katze) | Echtes Foto: *Calico cat, Assisi, Italy* von **Terragio67** (Wikimedia Commons) – **CC BY-SA 4.0** |
-| `app/src/main/res/drawable/ic_pawlens_icon.jpg` | App-Symbol / Grafik | **Bitte bestätigen:** Ersteller / Quelle / Lizenz (z. B. eigene Erstellung, CC0 oder Apache-2.0) eintragen |
+| `app/src/main/res/drawable/img_hero_dog_cat.webp` | Dynamisches Titelbild (Hund & Katze) | Echtes Foto: *Cat and dog companions, Mosteiros, São Miguel Island, Azores, Portugal* von **Jules Verne Times Two** (Wikimedia Commons) – **CC BY-SA 4.0** |
+| `app/src/main/res/drawable/img_hero_dog.webp` | Dynamisches Titelbild (Hund) | Echtes Foto: *Beagle in Viroinval (DSC04556)* von **Trougnouf (Benoit Brummer)** (Wikimedia Commons) – **CC BY 4.0** |
+| `app/src/main/res/drawable/img_hero_cat.webp` | Dynamisches Titelbild (Katze) | Echtes Foto: *Calico cat, Assisi, Italy* von **Terragio67** (Wikimedia Commons) – **CC BY-SA 4.0** |
+| `app/src/main/res/drawable/ic_pawlens_icon.webp` | App-Symbol / Grafik | **Bitte bestätigen:** Ersteller / Quelle / Lizenz (z. B. eigene Erstellung, CC0 oder Apache-2.0) eintragen |
 | `app/src/main/res/drawable/ic_launcher_background.xml` | Adaptive Launcher-Hintergrund (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |
 | `app/src/main/res/drawable/ic_launcher_foreground.xml` | Adaptive Launcher-Vordergrund (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |
 | `app/src/main/res/drawable/ic_notification_paw.xml` | Benachrichtigungssymbol für lokale Erinnerungen (XML-Vektor) | Teil dieses Projekts (`Apache-2.0`) |
 | `app/src/main/res/mipmap-anydpi-v26/` | Adaptive App-Icon-Definitionen | Teil dieses Projekts (`Apache-2.0`) |
-| `app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/` | Rasterisierte Launcher-Icons | Aus dem Projekt-Icon erzeugt – Lizenz folgt dem Ursprungs-Icon (`ic_pawlens_icon.jpg` / Launcher-Vektor) |
+| `app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/` | Rasterisierte Launcher-Icons | Aus dem Projekt-Icon erzeugt – Lizenz folgt dem Ursprungs-Icon (`ic_pawlens_icon.webp` / Launcher-Vektor) |
 | `app/src/main/res/font/fraunces.ttf` | Lokal gebündelte Überschriftenschrift (*Fraunces*) | Google Fonts / Undercase Type – **SIL Open Font License 1.1** (frei, F-Droid-kompatibel) |
 | `app/src/main/res/font/plus_jakarta_sans.ttf` | Lokal gebündelte Fließtextschrift (*Plus Jakarta Sans*) | Google Fonts / Tokotype – **SIL Open Font License 1.1** (frei, F-Droid-kompatibel) |
 | `app/src/main/assets/tessdata/deu.traineddata` | Deutsches Sprachmodell für Offline-Tierpass-OCR (*Tesseract tessdata_fast*) | Tesseract-OCR (`tesseract-ocr/tessdata_fast`) – **Apache-2.0** (frei, F-Droid-kompatibel) |

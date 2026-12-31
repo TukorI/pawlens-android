@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,8 +80,12 @@ import com.example.data.privacy.findActivity
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
+import com.example.data.backup.BackupPreferencesStore
 import com.example.ui.theme.LocalPawSemanticColors
 import com.example.ui.viewmodel.PetProfileViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun SettingsPrivacyScreen(
@@ -107,7 +112,14 @@ fun SettingsPrivacyScreen(
     val themeMode by profileViewModel.themeMode.collectAsStateWithLifecycle()
     val backupMessage by profileViewModel.backupMessage.collectAsStateWithLifecycle()
     val backupIsError by profileViewModel.backupIsError.collectAsStateWithLifecycle()
+    val lastBackupTs by profileViewModel.lastBackupTimestampMillis.collectAsStateWithLifecycle()
+    val lastBackupFmt by profileViewModel.lastBackupFormat.collectAsStateWithLifecycle()
+    val pendingBackupImport by profileViewModel.pendingBackupImport.collectAsStateWithLifecycle()
     val semanticColors = LocalPawSemanticColors.current
+    val backupDateFmt = remember(isGerman) {
+        if (isGerman) SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+        else SimpleDateFormat("MMM d, yyyy", Locale.US)
+    }
     val supportUrl = stringResource(R.string.support_url)
     val noBrowserMessage = stringResource(R.string.error_no_browser)
     val noFileManagerExportMsg = stringResource(R.string.settings_no_file_manager_export)
@@ -138,7 +150,7 @@ fun SettingsPrivacyScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            profileViewModel.importBackupAuto(uri)
+            profileViewModel.inspectBackupForImport(uri)
         }
     }
 
@@ -389,6 +401,61 @@ fun SettingsPrivacyScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val backupIsOverdue = remember(lastBackupTs) {
+                        lastBackupTs <= 0L ||
+                            (System.currentTimeMillis() - lastBackupTs).coerceAtLeast(0L) >=
+                            BackupPreferencesStore.REMINDER_THRESHOLD_DAYS.toLong() * 86_400_000L
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (backupIsOverdue) semanticColors.statusWarningContainer else semanticColors.statusSafeContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            (if (backupIsOverdue) semanticColors.statusWarningBar else semanticColors.statusSafeBar).copy(alpha = 0.3f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("backup_status_reminder_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = if (backupIsOverdue) Icons.Default.WarningAmber else Icons.Default.VerifiedUser,
+                                contentDescription = null,
+                                tint = if (backupIsOverdue) semanticColors.statusOnWarningContainer else semanticColors.statusOnSafeContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = when {
+                                        lastBackupTs <= 0L -> stringResource(R.string.backup_status_never_title)
+                                        backupIsOverdue -> stringResource(
+                                            R.string.backup_status_overdue_title,
+                                            BackupPreferencesStore.REMINDER_THRESHOLD_DAYS
+                                        )
+                                        else -> stringResource(
+                                            R.string.backup_status_fresh_title,
+                                            backupDateFmt.format(Date(lastBackupTs)),
+                                            lastBackupFmt.ifBlank { "BACKUP" }
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (backupIsOverdue) semanticColors.statusOnWarningContainer else semanticColors.statusOnSafeContainer
+                                )
+                                if (backupIsOverdue) {
+                                    Text(
+                                        text = stringResource(R.string.backup_status_reminder_body),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = semanticColors.statusOnWarningContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (backupMessage != null) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -720,6 +787,69 @@ fun SettingsPrivacyScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    pendingBackupImport?.let { pending ->
+        val p = pending.preview
+        val dateText = p.exportedAtMillis?.let { backupDateFmt.format(Date(it)) }
+            ?: if (isGerman) "Unbekannt" else "Unknown"
+        AlertDialog(
+            onDismissRequest = { profileViewModel.dismissBackupPreview() },
+            title = { Text(stringResource(R.string.backup_preview_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = if (isGerman) {
+                            "Format: ${if (p.isZip) "ZIP (inkl. Fotos)" else "JSON"} • Datum: $dateText"
+                        } else {
+                            "Format: ${if (p.isZip) "ZIP (incl. photos)" else "JSON"} • Date: $dateText"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isGerman) {
+                            "• ${p.profileCount} Tierprofile\n• ${p.healthEntryCount} Gesundheitseinträge\n• ${p.scanCount} Verhaltensscans\n• ${p.customFoodCount} eigene Futtermittel\n• ${p.photoCount} Fotos" +
+                                if (p.hasVetContact) "\n• Tierarztkontakt enthalten" else ""
+                        } else {
+                            "• ${p.profileCount} pet profiles\n• ${p.healthEntryCount} health records\n• ${p.scanCount} behavior scans\n• ${p.customFoodCount} custom foods\n• ${p.photoCount} photos" +
+                                if (p.hasVetContact) "\n• Vet contact included" else ""
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.backup_preview_warning),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        onClick = { profileViewModel.confirmBackupImport(replaceExisting = true) },
+                        modifier = Modifier.testTag("backup_preview_replace_button")
+                    ) {
+                        Text(
+                            stringResource(R.string.backup_preview_replace_button),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Button(
+                        onClick = { profileViewModel.confirmBackupImport(replaceExisting = false) },
+                        modifier = Modifier.testTag("backup_preview_merge_button")
+                    ) {
+                        Text(stringResource(R.string.backup_preview_merge_button))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { profileViewModel.dismissBackupPreview() }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }

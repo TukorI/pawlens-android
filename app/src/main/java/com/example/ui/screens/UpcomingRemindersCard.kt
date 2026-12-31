@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -118,6 +120,7 @@ internal fun UpcomingRemindersCard(
     onEntryClick: (HealthEntryEntity) -> Unit,
     modifier: Modifier = Modifier,
     onRepeatEntry: ((HealthEntryEntity) -> Unit)? = null,
+    onExportAllIcs: (() -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") isPro: Boolean = true,
     @Suppress("UNUSED_PARAMETER") onUnlockPro: () -> Unit = {}
 ) {
@@ -245,6 +248,30 @@ internal fun UpcomingRemindersCard(
                         )
                     }
                 }
+            }
+        }
+
+        if (onExportAllIcs != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            OutlinedButton(
+                onClick = onExportAllIcs,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .testTag("export_all_reminders_ics_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CalendarMonth,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.calendar_export_all_button),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

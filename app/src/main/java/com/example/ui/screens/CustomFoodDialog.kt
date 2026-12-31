@@ -170,14 +170,27 @@ internal fun AddCustomFoodDialog(
                             selected = foodType == type,
                             onClick = {
                                 foodType = type
-                                if (type == "Nassfutter") {
-                                    moistureText = String.format(locale, "%.1f", 79.0)
-                                    ashText = String.format(locale, "%.1f", 2.2)
-                                    fiberText = String.format(locale, "%.1f", 0.5)
-                                } else if (type == "Trockenfutter") {
-                                    moistureText = String.format(locale, "%.1f", 9.0)
-                                    ashText = String.format(locale, "%.1f", 7.0)
-                                    fiberText = String.format(locale, "%.1f", 2.5)
+                                when (type) {
+                                    "Nassfutter" -> {
+                                        moistureText = String.format(locale, "%.1f", 79.0)
+                                        ashText = String.format(locale, "%.1f", 2.2)
+                                        fiberText = String.format(locale, "%.1f", 0.5)
+                                    }
+                                    "Trockenfutter" -> {
+                                        moistureText = String.format(locale, "%.1f", 9.0)
+                                        ashText = String.format(locale, "%.1f", 7.0)
+                                        fiberText = String.format(locale, "%.1f", 2.5)
+                                    }
+                                    "Halbfeucht" -> {
+                                        moistureText = String.format(locale, "%.1f", 19.0)
+                                        ashText = String.format(locale, "%.1f", 6.0)
+                                        fiberText = String.format(locale, "%.1f", 2.5)
+                                    }
+                                    "Snack" -> {
+                                        moistureText = String.format(locale, "%.1f", 12.0)
+                                        ashText = String.format(locale, "%.1f", 5.0)
+                                        fiberText = String.format(locale, "%.1f", 2.0)
+                                    }
                                 }
                             },
                             label = { Text(label, maxLines = 1) }
@@ -307,10 +320,23 @@ internal fun AddCustomFoodDialog(
 
                             val p = proteinText.replace(',', '.').toDoubleOrNull()
                             val f = fatText.replace(',', '.').toDoubleOrNull()
-                            val fib = fiberText.replace(',', '.').toDoubleOrNull() ?: 2.0
-                            val ash = ashText.replace(',', '.').toDoubleOrNull() ?: 5.0
-                            val moist = moistureText.replace(',', '.').toDoubleOrNull()
-                                ?: if (foodType == "Nassfutter") 79.0 else 9.0
+                            val fib = fiberText.replace(',', '.').toDoubleOrNull() ?: when (foodType) {
+                                "Nassfutter" -> 0.5
+                                "Halbfeucht" -> 2.5
+                                else -> 2.0
+                            }
+                            val ash = ashText.replace(',', '.').toDoubleOrNull() ?: when (foodType) {
+                                "Nassfutter" -> 2.2
+                                "Halbfeucht" -> 6.0
+                                "Snack" -> 5.0
+                                else -> 7.0
+                            }
+                            val moist = moistureText.replace(',', '.').toDoubleOrNull() ?: when (foodType) {
+                                "Nassfutter" -> 79.0
+                                "Halbfeucht" -> 19.0
+                                "Snack" -> 12.0
+                                else -> 9.0
+                            }
 
                             Button(
                                 onClick = {

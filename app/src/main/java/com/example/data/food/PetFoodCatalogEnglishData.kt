@@ -1,15 +1,27 @@
 package com.example.data.food
 
 internal object PetFoodCatalogEnglishData {
+    fun normalizeFoodType(type: String): String {
+        return when (type.trim().lowercase()) {
+            "trockenfutter", "dry food", "dry" -> "Trockenfutter"
+            "nassfutter", "wet food", "wet" -> "Nassfutter"
+            "halbfeucht", "semi-moist", "semimoist" -> "Halbfeucht"
+            "snack", "snacks", "treat", "treats" -> "Snack"
+            "barf", "raw", "raw (barf)" -> "BARF"
+            else -> type.trim().ifEmpty { "Trockenfutter" }
+        }
+    }
+
     fun localizeFoodType(type: String, isGerman: Boolean): String {
-        if (isGerman) return type
-        return when (type) {
+        val canonical = normalizeFoodType(type)
+        if (isGerman) return canonical
+        return when (canonical) {
             "Trockenfutter" -> "Dry food"
             "Nassfutter" -> "Wet food"
             "Halbfeucht" -> "Semi-moist"
             "Snack" -> "Snack"
             "BARF" -> "Raw (BARF)"
-            else -> type
+            else -> canonical
         }
     }
 

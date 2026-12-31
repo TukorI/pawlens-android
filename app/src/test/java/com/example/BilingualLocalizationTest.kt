@@ -509,6 +509,579 @@ class BilingualLocalizationTest {
         }
     }
 
+    @Test
+    fun auditRegressions_weatherFreezingRainQaGuardsAndFoodNormalization() = runBlocking {
+        // 1. WalkWeatherService: WMO 66 (freezing rain) -> DANGER, WMO 56 (freezing drizzle) -> CAUTION even at 2.5°C
+        val freezingRainEn = com.example.data.network.WalkWeatherService.evaluateWalkSafety(
+            temperatureC = 1.5,
+            apparentTempC = -0.5,
+            windSpeedKmh = 12.0,
+            weatherCode = 66,
+            isGerman = false
+        )
+        assertEquals(com.example.data.network.WalkSafetyLevel.DANGER, freezingRainEn.level)
+        assertTrue(freezingRainEn.headlineDe.contains("Freezing rain", ignoreCase = true))
+
+        val freezingDrizzleEn = com.example.data.network.WalkWeatherService.evaluateWalkSafety(
+            temperatureC = 2.5,
+            apparentTempC = 1.5,
+            windSpeedKmh = 10.0,
+            weatherCode = 56,
+            isGerman = false
+        )
+        assertEquals(com.example.data.network.WalkSafetyLevel.CAUTION, freezingDrizzleEn.level)
+        assertTrue(freezingDrizzleEn.adviceDe.contains("salt", ignoreCase = true))
+
+        // 2. LocalEthologyAiRepository: health/behavior questions must NOT trigger toxic-food false positives
+        val repo = com.example.data.ai.LocalEthologyAiRepository()
+        val heatstrokeEn = repo.askPetAdvice(PetSpecies.DOG, "My dog has heatstroke", isGerman = false)
+        assertFalse("Heatstroke must not return toxic-food alert: $heatstrokeEn", heatstrokeEn.contains("TOXIC / EMERGENCY"))
+        val paleGumsEn = repo.askPetAdvice(PetSpecies.DOG, "My dog has pale gums", isGerman = false)
+        assertFalse("Pale gums must not return toxic-food alert: $paleGumsEn", paleGumsEn.contains("TOXIC / EMERGENCY"))
+        val fireworksEn = repo.askPetAdvice(PetSpecies.DOG, "Is my dog safe during fireworks?", isGerman = false)
+        assertFalse("Fireworks question must not return food alert: $fireworksEn", fireworksEn.contains("TOXIC / EMERGENCY"))
+        val bedDe = repo.askPetAdvice(PetSpecies.DOG, "Darf mein Hund ins Bett?", isGerman = true)
+        assertFalse("Bed question must not return food alert: $bedDe", bedDe.contains("GIFTIG"))
+        val chocolateEn = repo.askPetAdvice(PetSpecies.DOG, "Can my dog eat chocolate?", isGerman = false)
+        assertTrue("Chocolate must still trigger toxic alert: $chocolateEn", chocolateEn.contains("TOXIC"))
+
+        // 3. EncyclopediaViewModel: infer CAT when query mentions cat
+        assertEquals(
+            PetSpecies.CAT,
+            com.example.ui.viewmodel.EncyclopediaViewModel.inferSpeciesFromQuery("Warum schnurrt meine Katze?")
+        )
+        assertEquals(
+            PetSpecies.CAT,
+            com.example.ui.viewmodel.EncyclopediaViewModel.inferSpeciesFromQuery("Why does my cat hide?")
+        )
+        assertEquals(
+            PetSpecies.DOG,
+            com.example.ui.viewmodel.EncyclopediaViewModel.inferSpeciesFromQuery("Why is my dog panting?")
+        )
+
+        // 4. OpenPetFoodFactsService: prefers product_name_en when !isGerman and product_name_de when isGerman
+        val productJson = org.json.JSONObject(
+            """
+            {
+              "code": "1234567890123",
+              "brands": "TestBrand",
+              "product_name": "Generic Food",
+              "product_name_de": "Rind & Reis",
+              "product_name_en": "Beef & Rice",
+              "nutriments": { "energy-kcal_100g": 360.0 }
+            }
+            """.trimIndent()
+        )
+        val parsedDe = com.example.data.network.OpenPetFoodFactsService.parseProductJson(productJson, isGerman = true)
+        val parsedEn = com.example.data.network.OpenPetFoodFactsService.parseProductJson(productJson, isGerman = false)
+        assertEquals("Rind & Reis", parsedDe?.productName)
+        assertEquals("Beef & Rice", parsedEn?.productName)
+
+        // 5. PetFoodCatalogEnglishData: normalizeFoodType & localizeFoodType round-trip cleanly
+        assertEquals("Trockenfutter", com.example.data.food.PetFoodCatalogEnglishData.normalizeFoodType("Dry food"))
+        assertEquals("Nassfutter", com.example.data.food.PetFoodCatalogEnglishData.normalizeFoodType("Wet food"))
+        assertEquals("Trockenfutter", com.example.data.food.PetFoodCatalogEnglishData.localizeFoodType("Dry food", isGerman = true))
+        assertEquals("Dry food", com.example.data.food.PetFoodCatalogEnglishData.localizeFoodType("Trockenfutter", isGerman = false))
+
+        // 6. FoodNutritionViewModel: switching species clears mismatched custom food selection
+        val foodVm = FoodNutritionViewModel()
+        foodVm.setCalcSpecies(PetSpecies.DOG)
+        foodVm.selectCustomFood(
+            com.example.data.local.CustomFoodEntity(
+                id = 7,
+                name = "Dog Kibble",
+                species = "DOG",
+                kcalPer100g = 370.0,
+                foodType = "Dry food"
+            )
+        )
+        assertNotNull(foodVm.selectedFood.value)
+        assertEquals("Trockenfutter", foodVm.selectedFood.value?.foodType)
+        foodVm.setCalcSpecies(PetSpecies.CAT)
+        assertEquals(null, foodVm.selectedFood.value)
+    }
+
+    @Test
+    fun petProfileViewModel_editingVaccinationDoesNotOverwriteManuallyUpdatedWeight() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val store = ProPreferencesStore(context)
+        store.clearAll()
+        val proManager = ProAccessManager(context, isDebugBuild = true, store = store)
+
+        suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (!predicate() && System.currentTimeMillis() < deadline) {
+                org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+                kotlinx.coroutines.delay(25)
+            }
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        }
+
+        try {
+            val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao())
+            val petId = repo.saveProfile(
+                PetProfileEntity(
+                    name = "Bello",
+                    species = "DOG",
+                    breed = "Beagle",
+                    birthYear = 2021,
+                    weightKg = 12.5
+                )
+            )
+            val now = 1_750_000_000_000L
+            // Older weight entry (10.0 kg), while profile was manually updated to 12.5 kg
+            repo.saveHealthEntry(
+                HealthEntryEntity(
+                    petId = petId,
+                    timestamp = now - 86_400_000L,
+                    category = "GEWICHT",
+                    title = "10.0 kg",
+                    weightValue = 10.0
+                )
+            )
+            val vaccineId = repo.saveHealthEntry(
+                HealthEntryEntity(
+                    petId = petId,
+                    timestamp = now,
+                    category = "IMPFUNG",
+                    title = "Tollwut"
+                )
+            )
+
+            val vm = PetProfileViewModel(
+                petRepository = repo,
+                context = context,
+                proAccessManager = proManager
+            )
+            awaitCondition { repo.allProfiles.first().isNotEmpty() }
+
+            val vaccineEntry = repo.getHealthEntries(petId).first().first { it.id == vaccineId }
+            vm.updateHealthEntry(vaccineEntry.copy(notes = "Updated batch"))
+            awaitCondition {
+                repo.getHealthEntries(petId).first().first { it.id == vaccineId }.notes == "Updated batch"
+            }
+
+            // Profile weight must remain 12.5 kg, not revert to older 10.0 kg entry
+            val petAfter = repo.allProfiles.first().first { it.id == petId }
+            assertEquals(12.5, petAfter.weightKg, 0.01)
+        } finally {
+            store.clearAll()
+            db.close()
+        }
+    }
+
+    @Test
+    fun v130Features_stikoTemplatesEmergencyQrCardAndRfc5545IcsExport() = runBlocking {
+        // 1. StIKo Vet offline vaccination templates: species + age recommendation & duplicate detection
+        val puppy = PetProfileEntity(
+            id = 10,
+            name = "Milo",
+            species = "DOG",
+            breed = "Golden Retriever",
+            birthYear = 2025,
+            weightKg = 6.2
+        )
+        val adultCat = PetProfileEntity(
+            id = 11,
+            name = "Mimi",
+            species = "CAT",
+            breed = "British Shorthair",
+            birthYear = 2021,
+            weightKg = 4.4,
+            chipNumber = "276098104567890",
+            notes = "Allergie gegen Rind; benötigt täglich Schilddrüsentablette."
+        )
+        val dogRec = com.example.data.reminders.VaccinationScheduleTemplates.recommendedTemplateFor(puppy, currentYear = 2026)
+        assertEquals(com.example.data.reminders.VaccineTemplatePlanId.DOG_PUPPY, dogRec.id)
+        val catRec = com.example.data.reminders.VaccinationScheduleTemplates.recommendedTemplateFor(adultCat, currentYear = 2026)
+        assertEquals(com.example.data.reminders.VaccineTemplatePlanId.CAT_ADULT_OUTDOOR, catRec.id)
+
+        val now = 1_750_000_000_000L
+        val adultDogTemplate = com.example.data.reminders.VaccinationScheduleTemplates.allTemplates
+            .first { it.id == com.example.data.reminders.VaccineTemplatePlanId.DOG_ADULT }
+        val existingRabies = listOf(
+            HealthEntryEntity(
+                id = 1,
+                petId = 10,
+                timestamp = now,
+                category = "IMPFUNG",
+                title = "Tollwut Auffrischung",
+                nextDueDate = now + 90L * 86_400_000L
+            )
+        )
+        val dups = com.example.data.reminders.VaccinationScheduleTemplates.findDuplicateItemIds(
+            adultDogTemplate,
+            existingRabies,
+            nowMillis = now
+        )
+        assertTrue("Expected rabies template item to be flagged as duplicate", "dog_adult_rabies" in dups)
+        assertFalse("Leptospirosis should not be flagged as duplicate", "dog_adult_lepto" in dups)
+
+        // 2. Emergency QR Code payload + ZXing round-trip decode + 1080x1920 lockscreen card render
+        val vet = com.example.data.privacy.VetContact(
+            clinicName = "Tierklinik Nord",
+            phoneNumber = "+49 30 123456",
+            emergencyNote = "24/7 Notdienst"
+        )
+        val payloadDe = com.example.data.emergency.EmergencyCardGenerator.buildEmergencyQrPayload(
+            pet = adultCat,
+            vetContact = vet,
+            isGerman = true,
+            locale = Locale.GERMANY
+        )
+        assertTrue(payloadDe.contains("Mimi"))
+        assertTrue(payloadDe.contains("276098104567890"))
+        assertTrue(payloadDe.contains("+49 30 123456"))
+
+        val qrBmp = com.example.data.emergency.EmergencyCardGenerator.generateQrBitmap(payloadDe, sizePx = 320)
+        try {
+            assertEquals(320, qrBmp.width)
+            assertEquals(320, qrBmp.height)
+            // Verify the generated QR code actually decodes back to the exact payload via ZXing
+            val pixels = IntArray(qrBmp.width * qrBmp.height)
+            qrBmp.getPixels(pixels, 0, qrBmp.width, 0, 0, qrBmp.width, qrBmp.height)
+            val source = com.google.zxing.RGBLuminanceSource(qrBmp.width, qrBmp.height, pixels)
+            val binaryBitmap = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+            val decoded = com.google.zxing.MultiFormatReader().decode(
+                binaryBitmap,
+                mapOf(com.google.zxing.DecodeHintType.CHARACTER_SET to "UTF-8")
+            )
+            assertEquals(payloadDe, decoded.text)
+        } finally {
+            qrBmp.recycle()
+        }
+
+        val cardBmp = com.example.data.emergency.EmergencyCardGenerator.renderLockscreenCardBitmap(
+            pet = adultCat,
+            vetContact = vet,
+            isGerman = false,
+            locale = Locale.US
+        )
+        try {
+            assertEquals(1080, cardBmp.width)
+            assertEquals(1920, cardBmp.height)
+        } finally {
+            cardBmp.recycle()
+        }
+
+        // 3. RFC 5545 Calendar (.ics) export: escaping, CRLF, deterministic UID, VALARM, <= 75-byte line folding
+        val calEntry = HealthEntryEntity(
+            id = 42,
+            petId = adultCat.id,
+            timestamp = now,
+            category = "IMPFUNG",
+            title = "RCP, Tollwut; Kontrolle \\ sehr langer Titel 🐾🩺 für RFC-5545 Zeilenumbruch-Prüfung",
+            notes = "Charge: AB-123\nBitte Impfpass, Chipkarte; mitbringen 🐾",
+            nextDueDate = now + 30L * 86_400_000L
+        )
+        val ics = com.example.data.reminders.CalendarIcsExporter.buildIcsForEntries(
+            pet = adultCat,
+            entries = listOf(calEntry),
+            isGerman = true,
+            nowMillis = now
+        )
+        assertTrue(ics.startsWith("BEGIN:VCALENDAR\r\n"))
+        assertTrue(ics.trimEnd().endsWith("END:VCALENDAR"))
+        assertTrue(ics.contains("UID:pawlens-pet11-entry42@pawlens.local\r\n"))
+        assertTrue(ics.contains("BEGIN:VALARM\r\n"))
+        assertTrue(ics.contains("TRIGGER:-P1D\r\n"))
+        assertTrue(ics.contains("\\,"))
+        assertTrue(ics.contains("\\;"))
+        assertTrue(ics.contains("\\\\"))
+        assertTrue(ics.contains("\\n"))
+        // Every physical CRLF-separated line must be <= 75 UTF-8 octets and contain no broken UTF-16 surrogates
+        val physicalLines = ics.split("\r\n").filter { it.isNotEmpty() }
+        assertTrue(
+            "Found line exceeding 75 UTF-8 bytes: ${physicalLines.firstOrNull { it.toByteArray(Charsets.UTF_8).size > 75 }}",
+            physicalLines.all { it.toByteArray(Charsets.UTF_8).size <= 75 }
+        )
+        assertTrue(
+            "Found orphan UTF-16 surrogate after RFC 5545 line folding",
+            physicalLines.all { line ->
+                line.indices.all { idx ->
+                    val ch = line[idx]
+                    when {
+                        Character.isHighSurrogate(ch) -> idx + 1 < line.length && Character.isLowSurrogate(line[idx + 1])
+                        Character.isLowSurrogate(ch) -> idx > 0 && Character.isHighSurrogate(line[idx - 1])
+                        else -> true
+                    }
+                }
+            }
+        )
+
+        // 4. PetProfileViewModel.applyVaccinationTemplate saves entries & updates status message
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val store = ProPreferencesStore(context)
+        store.clearAll()
+        val proManager = ProAccessManager(context, isDebugBuild = true, store = store)
+        try {
+            val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao())
+            val savedId = repo.saveProfile(puppy.copy(id = 0))
+            val savedPet = puppy.copy(id = savedId)
+            val vm = PetProfileViewModel(repo, context, proManager)
+            vm.applyVaccinationTemplate(savedPet, adultDogTemplate.items.take(2), baseDateMillis = now)
+
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (repo.getHealthEntries(savedId).first().size < 2 && System.currentTimeMillis() < deadline) {
+                org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+                kotlinx.coroutines.delay(25)
+            }
+            val created = repo.getHealthEntries(savedId).first()
+            assertEquals(2, created.size)
+            assertTrue(created.all { it.nextDueDate != null && it.nextDueDate > now })
+        } finally {
+            store.clearAll()
+            db.close()
+        }
+    }
+
+    @Test
+    fun v130FollowUp_toxicDoseCalculatorMultiPageMergeAndBackupPreviewReplace() = runBlocking {
+        // 1. ToxicDoseCalculator thresholds & bilingual output
+        val lowChocoEn = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.MILK_CHOCOLATE,
+            amount = 10.0, // ~20 mg theobromine / 10 kg = 2 mg/kg
+            weightKg = 10.0,
+            species = PetSpecies.DOG,
+            isGerman = false
+        )
+        assertNotNull(lowChocoEn)
+        assertEquals(com.example.data.food.DoseUrgency.LOW_MONITOR, lowChocoEn!!.urgency)
+        assertTrue(lowChocoEn.estimatedDosePerKgText.contains("theobromine"))
+
+        val modChocoDe = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.DARK_CHOCOLATE,
+            amount = 50.0, // 275 mg / 10 kg = 27.5 mg/kg
+            weightKg = 10.0,
+            species = PetSpecies.DOG,
+            isGerman = true
+        )
+        assertNotNull(modChocoDe)
+        assertEquals(com.example.data.food.DoseUrgency.MODERATE_CALL_VET, modChocoDe!!.urgency)
+        assertTrue(modChocoDe.estimatedDosePerKgText.contains("Theobromin"))
+
+        val severeCocoa = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.BAKING_COCOA,
+            amount = 30.0, // 480 mg / 10 kg = 48 mg/kg
+            weightKg = 10.0,
+            species = PetSpecies.DOG,
+            isGerman = false
+        )
+        assertEquals(com.example.data.food.DoseUrgency.SEVERE_EMERGENCY, severeCocoa?.urgency)
+
+        // Xylitol thresholds for dog vs cat
+        val xylitolDogEmerg = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.XYLITOL,
+            amount = 1.0, // 0.1 g/kg -> >= 0.08 hypoglycemia emergency
+            weightKg = 10.0,
+            species = PetSpecies.DOG,
+            isGerman = false
+        )
+        assertEquals(com.example.data.food.DoseUrgency.SEVERE_EMERGENCY, xylitolDogEmerg?.urgency)
+        val xylitolCat = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.XYLITOL,
+            amount = 2.0,
+            weightKg = 4.0,
+            species = PetSpecies.CAT,
+            isGerman = true
+        )
+        assertEquals(com.example.data.food.DoseUrgency.MODERATE_CALL_VET, xylitolCat?.urgency)
+
+        // Grapes / raisins have no safe dose
+        val tinyGrape = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.GRAPES_RAISINS,
+            amount = 1.0,
+            weightKg = 35.0,
+            species = PetSpecies.DOG,
+            isGerman = false
+        )
+        assertEquals(com.example.data.food.DoseUrgency.SEVERE_EMERGENCY, tinyGrape?.urgency)
+
+        // Paracetamol & Ibuprofen are always critical emergencies for cats
+        val catParacetamol = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.PARACETAMOL,
+            amount = 5.0,
+            weightKg = 4.0,
+            species = PetSpecies.CAT,
+            isGerman = true
+        )
+        assertEquals(com.example.data.food.DoseUrgency.SEVERE_EMERGENCY, catParacetamol?.urgency)
+        assertTrue(catParacetamol!!.estimatedDosePerKgText.contains("1,3 mg/kg"))
+        val catIbuprofen = com.example.data.food.ToxicDoseCalculator.evaluate(
+            substance = com.example.data.food.ToxicSubstanceId.IBUPROFEN,
+            amount = 5.0,
+            weightKg = 4.0,
+            species = PetSpecies.CAT,
+            isGerman = false
+        )
+        assertEquals(com.example.data.food.DoseUrgency.SEVERE_EMERGENCY, catIbuprofen?.urgency)
+
+        // Invalid inputs safely return null
+        assertEquals(
+            null,
+            com.example.data.food.ToxicDoseCalculator.evaluate(
+                com.example.data.food.ToxicSubstanceId.DARK_CHOCOLATE, 0.0, 10.0, PetSpecies.DOG, true
+            )
+        )
+        assertEquals(
+            null,
+            com.example.data.food.ToxicDoseCalculator.evaluate(
+                com.example.data.food.ToxicSubstanceId.DARK_CHOCOLATE, Double.NaN, 10.0, PetSpecies.DOG, true
+            )
+        )
+
+        // 2. Multi-page EU pet passport scan merge & deduplication
+        val page1 = TierpassParser.parseOcrText(
+            rawText = "Name: Luna\nArt: Hund\nRasse: Beagle",
+            nowMillis = 1_750_000_000_000L,
+            currentYear = 2026,
+            isGerman = true
+        )
+        val page2 = TierpassParser.parseOcrText(
+            rawText = "Transponder: 276098104567890\nTollwut\nDatum: 10.05.2025",
+            nowMillis = 1_750_000_000_000L,
+            currentYear = 2026,
+            isGerman = true
+        )
+        val page3DupAndNew = TierpassParser.parseOcrText(
+            rawText = "Tollwut\nDatum: 10.05.2025\nLeptospirose\nDatum: 12.06.2025",
+            nowMillis = 1_750_000_000_000L,
+            currentYear = 2026,
+            isGerman = true
+        )
+        val merged12 = TierpassParser.mergeMultiPageResults(page1, page2, isGerman = true)
+        val merged123 = TierpassParser.mergeMultiPageResults(merged12, page3DupAndNew, isGerman = true)
+        assertEquals(3, merged123.scannedPageCount)
+        assertEquals("Luna", merged123.petName)
+        assertEquals("DOG", merged123.species)
+        assertEquals("Beagle", merged123.breed)
+        assertEquals("276098104567890", merged123.chipNumber)
+        assertEquals(2, merged123.entries.size)
+        assertEquals(2, merged123.entries.map { it.tempId }.toSet().size)
+        assertTrue(merged123.rawOcrText.contains("--- Seite 1 ---"))
+        assertTrue(merged123.rawOcrText.contains("--- Seite 2 ---"))
+        assertTrue(merged123.rawOcrText.contains("--- Seite 3 ---"))
+
+        // 3. BackupPreferencesStore reminder thresholds
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val backupPrefs = com.example.data.backup.BackupPreferencesStore(context)
+        try {
+            backupPrefs.clear()
+            val tNow = 1_760_000_000_000L
+            assertTrue(backupPrefs.isBackupOverdue(nowMillis = tNow))
+            assertEquals(null, backupPrefs.daysSinceLastBackup(nowMillis = tNow))
+
+            backupPrefs.recordBackup("zip", timestampMillis = tNow - 5L * 86_400_000L)
+            assertFalse(backupPrefs.isBackupOverdue(nowMillis = tNow))
+            assertEquals(5, backupPrefs.daysSinceLastBackup(nowMillis = tNow))
+            assertEquals("ZIP", backupPrefs.lastBackupFormat)
+
+            backupPrefs.recordBackup("json", timestampMillis = tNow - 31L * 86_400_000L)
+            assertTrue(backupPrefs.isBackupOverdue(nowMillis = tNow))
+            assertEquals(31, backupPrefs.daysSinceLastBackup(nowMillis = tNow))
+
+            backupPrefs.clear()
+            assertTrue(backupPrefs.isBackupOverdue(nowMillis = tNow))
+        } finally {
+            backupPrefs.clear()
+        }
+
+        // 4. DataBackupManager inspectBackup (JSON & ZIP) + merge vs replace import
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val tempDir = kotlin.io.path.createTempDirectory("pawlens_backup_test").toFile()
+        val jsonFile = java.io.File(tempDir, "backup.json")
+        val zipFile = java.io.File(tempDir, "backup.zip")
+        try {
+            val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao())
+            val manager = DataBackupManager(context, repo)
+
+            val savedPetId = repo.saveProfile(
+                PetProfileEntity(
+                    name = "Milo",
+                    species = "DOG",
+                    breed = "Beagle",
+                    birthYear = 2022,
+                    weightKg = 11.2
+                )
+            )
+            repo.saveHealthEntry(
+                HealthEntryEntity(
+                    petId = savedPetId,
+                    timestamp = 1_750_000_000_000L,
+                    category = "IMPFUNG",
+                    title = "Tollwut"
+                )
+            )
+            repo.saveCustomFood(
+                com.example.data.local.CustomFoodEntity(
+                    name = "Test Kibble",
+                    species = "DOG",
+                    kcalPer100g = 350.0,
+                    foodType = "Trockenfutter"
+                )
+            )
+
+            val jsonUri = android.net.Uri.fromFile(jsonFile)
+            val exportJsonRes = manager.exportJsonBackup(jsonUri)
+            assertTrue(exportJsonRes.isSuccess)
+
+            val jsonPreview = manager.inspectBackup(jsonUri).getOrThrow()
+            assertFalse(jsonPreview.isZip)
+            assertNotNull(jsonPreview.exportedAtMillis)
+            assertEquals(1, jsonPreview.profileCount)
+            assertEquals(1, jsonPreview.healthEntryCount)
+            assertEquals(1, jsonPreview.customFoodCount)
+            assertEquals(0, jsonPreview.photoCount)
+
+            val zipUri = android.net.Uri.fromFile(zipFile)
+            val exportZipRes = manager.exportZipBackup(zipUri, includePhotos = true)
+            assertTrue(exportZipRes.isSuccess)
+
+            val zipPreview = manager.inspectBackup(zipUri).getOrThrow()
+            assertTrue(zipPreview.isZip)
+            assertNotNull(zipPreview.exportedAtMillis)
+            assertEquals(1, zipPreview.profileCount)
+            assertEquals(1, zipPreview.healthEntryCount)
+
+            // Add another profile before testing merge vs replace
+            repo.saveProfile(
+                PetProfileEntity(
+                    name = "ExtraCat",
+                    species = "CAT",
+                    breed = "EKH",
+                    birthYear = 2020,
+                    weightKg = 4.3
+                )
+            )
+            assertEquals(2, repo.getAllProfilesOnce().size)
+
+            // Merge keeps ExtraCat and adds Milo from backup -> 3 profiles
+            val mergeRes = manager.importBackupAuto(jsonUri, replaceExisting = false)
+            assertTrue(mergeRes.isSuccess)
+            assertEquals(3, repo.getAllProfilesOnce().size)
+
+            // Replace clears existing profiles first and leaves only Milo -> 1 profile
+            val replaceRes = manager.importBackupAuto(zipUri, replaceExisting = true)
+            assertTrue(replaceRes.isSuccess)
+            val remainingProfiles = repo.getAllProfilesOnce()
+            assertEquals(1, remainingProfiles.size)
+            assertEquals("Milo", remainingProfiles.first().name)
+            assertEquals(1, repo.getAllEntriesOnce().size)
+            assertEquals(1, repo.getAllCustomFoodsOnce().size)
+        } finally {
+            db.close()
+            tempDir.deleteRecursively()
+        }
+    }
+
     private fun com.example.model.BehaviorAnalysisResult.sourceTextCheck(expected: String): Boolean {
         return expertBioInsight.contains(expected)
     }

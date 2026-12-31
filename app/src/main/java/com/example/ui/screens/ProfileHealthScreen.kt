@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -58,18 +59,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PetPhotoStore
+import com.example.data.reminders.CalendarIcsExporter
 import com.example.data.reminders.RecurringReminderHelper
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.components.PawScreenHeader
 import com.example.ui.viewmodel.PetProfileViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 
 @Composable
@@ -115,8 +120,12 @@ fun ProfileHealthScreen(
     var entryToRepeat by remember { mutableStateOf<HealthEntryEntity?>(null) }
     var petToDelete by remember { mutableStateOf<PetProfileEntity?>(null) }
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCropIsAppend by remember { mutableStateOf(false) }
     var showEmergencySheet by remember { mutableStateOf(false) }
     var showVetEditorDialog by remember { mutableStateOf(false) }
+    var showVaccinationTemplatesSheet by remember { mutableStateOf(false) }
+    var pendingIcsEntries by remember { mutableStateOf<Pair<PetProfileEntity, List<HealthEntryEntity>>?>(null) }
+    val coroutineScope = rememberCoroutineScope()
     val entryDateFmt = remember(isGerman, locale) {
         SimpleDateFormat(if (isGerman) "dd. MMMM yyyy" else "MMM d, yyyy", locale)
     }
@@ -140,6 +149,64 @@ fun ProfileHealthScreen(
         }
     }
 
+    val icsSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/calendar")
+    ) { uri ->
+        val pending = pendingIcsEntries
+        pendingIcsEntries = null
+        if (uri != null && pending != null) {
+            viewModel.exportEntriesToIcsUri(uri, pending.first, pending.second)
+        }
+    }
+
+    fun exportAppointmentsToCalendar(pet: PetProfileEntity, entries: List<HealthEntryEntity>) {
+        if (entries.isEmpty()) return
+        val safePet = pet.name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Pet" }
+        val fileName = if (entries.size == 1) {
+            val safeTitle = entries.first().title.replace(Regex("[^A-Za-z0-9_-]"), "_").take(24)
+            val fallbackTitle = if (isGerman) "Termin" else "Event"
+            "PawLens_${safePet}_${safeTitle.ifBlank { fallbackTitle }}.ics"
+        } else {
+            val suffix = if (isGerman) "Termine" else "Calendar"
+            "PawLens_${safePet}_$suffix.ics"
+        }
+        coroutineScope.launch {
+            val ics = CalendarIcsExporter.buildIcsForEntries(
+                pet = pet,
+                entries = entries,
+                isGerman = isGerman
+            )
+            val cacheResult = CalendarIcsExporter.writeIcsToShareCache(context, fileName, ics)
+            val cachedFile = cacheResult.getOrNull()
+            if (cachedFile != null) {
+                val contentUri = runCatching {
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", cachedFile)
+                }.getOrNull()
+                if (contentUri != null) {
+                    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(contentUri, "text/calendar")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val opened = runCatching {
+                        context.startActivity(viewIntent)
+                    }.isSuccess
+                    if (opened) return@launch
+                }
+            }
+            // Fallback to SAF document save if no calendar app handles text/calendar
+            pendingIcsEntries = pet to entries
+            try {
+                icsSaveLauncher.launch(fileName)
+            } catch (_: ActivityNotFoundException) {
+                pendingIcsEntries = null
+                viewModel.showOperationError(
+                    if (isGerman) "Auf diesem Gerät wurde keine Kalender-App oder Dateiverwaltung gefunden."
+                    else "No calendar app or file manager was found on this device."
+                )
+            }
+        }
+    }
+
     val petPhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -157,12 +224,14 @@ fun ProfileHealthScreen(
         }
     }
 
-    fun launchTierpassScanner() {
+    fun launchTierpassScanner(appendToCurrentReview: Boolean = false) {
+        pendingCropIsAppend = appendToCurrentReview
         try {
             tierpassPhotoLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         } catch (_: ActivityNotFoundException) {
+            pendingCropIsAppend = false
             viewModel.showOperationError(
                 if (isGerman) "Auf diesem Gerät ist keine Foto-Auswahl verfügbar."
                 else "No photo picker is available on this device."
@@ -492,7 +561,8 @@ fun ProfileHealthScreen(
                 item {
                     VaccinationStatusCard(
                         entries = healthEntries,
-                        onEntryClick = { entryToEdit = it }
+                        onEntryClick = { entryToEdit = it },
+                        onOpenScheduleTemplates = { showVaccinationTemplatesSheet = true }
                     )
                 }
             }
@@ -538,12 +608,16 @@ fun ProfileHealthScreen(
             }
 
             // Upcoming reminders countdown
-            if (selectedPet != null) {
+            selectedPet?.let { pet ->
+                val upcomingForExport = healthEntries.filter { it.nextDueDate != null }
                 item {
                     UpcomingRemindersCard(
                         entries = healthEntries,
                         onEntryClick = { entryToEdit = it },
-                        onRepeatEntry = { entryToRepeat = it }
+                        onRepeatEntry = { entryToRepeat = it },
+                        onExportAllIcs = if (upcomingForExport.isNotEmpty()) {
+                            { exportAppointmentsToCalendar(pet, upcomingForExport) }
+                        } else null
                     )
                 }
             }
@@ -602,6 +676,7 @@ fun ProfileHealthScreen(
                     }
                 } else {
                     items(healthEntries, key = { it.id }) { entry ->
+                        val activePetForIcs = selectedPet
                         HealthEntryItemCard(
                             entry = entry,
                             dateFmt = entryDateFmt,
@@ -609,6 +684,9 @@ fun ProfileHealthScreen(
                             onDelete = { viewModel.deleteHealthEntry(entry) },
                             onRepeatDone = if (entry.nextDueDate != null) {
                                 { entryToRepeat = entry }
+                            } else null,
+                            onExportIcs = if (activePetForIcs != null && (entry.nextDueDate != null || entry.category != "GEWICHT")) {
+                                { exportAppointmentsToCalendar(activePetForIcs, listOf(entry)) }
                             } else null
                         )
                     }
@@ -622,7 +700,8 @@ fun ProfileHealthScreen(
         existingProfiles = profiles,
         currentSelectedPet = selectedPet,
         onDismiss = { viewModel.dismissTierpassScan() },
-        onRetryPickPhoto = { launchTierpassScanner() },
+        onRetryPickPhoto = { launchTierpassScanner(appendToCurrentReview = false) },
+        onAddAnotherPage = { launchTierpassScanner(appendToCurrentReview = true) },
         onCommitImport = { targetExistingPet, draft, entries ->
             if (entries.any { it.nextDueDateMillis != null }) {
                 requestNotificationPermissionIfNeeded()
@@ -702,12 +781,21 @@ fun ProfileHealthScreen(
     }
 
     pendingCropUri?.let { cropUri ->
+        val appendMode = pendingCropIsAppend
         TierpassCropSheet(
             imageUri = cropUri,
-            onDismiss = { pendingCropUri = null },
+            onDismiss = {
+                pendingCropUri = null
+                pendingCropIsAppend = false
+            },
             onScan = { rotationDegrees, cropRect ->
                 pendingCropUri = null
-                viewModel.scanTierpassPhoto(cropUri, rotationDegrees, cropRect)
+                pendingCropIsAppend = false
+                if (appendMode) {
+                    viewModel.appendTierpassPageScan(cropUri, rotationDegrees, cropRect)
+                } else {
+                    viewModel.scanTierpassPhoto(cropUri, rotationDegrees, cropRect)
+                }
             }
         )
     }
@@ -720,6 +808,19 @@ fun ProfileHealthScreen(
             onOpenVetSettings = {
                 showEmergencySheet = false
                 showVetEditorDialog = true
+            }
+        )
+    }
+
+    if (showVaccinationTemplatesSheet && currentPet != null) {
+        VaccinationTemplateSheet(
+            pet = currentPet,
+            existingEntries = healthEntries,
+            onDismiss = { showVaccinationTemplatesSheet = false },
+            onApply = { chosenItems, baseDateMillis ->
+                requestNotificationPermissionIfNeeded()
+                viewModel.applyVaccinationTemplate(currentPet, chosenItems, baseDateMillis)
+                showVaccinationTemplatesSheet = false
             }
         )
     }

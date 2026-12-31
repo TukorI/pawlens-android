@@ -2,9 +2,9 @@ PawLens is an ad-free, offline-first open-source app (Apache 2.0) for dog and ca
 
 Features:
 • Behavior Guide: Structured interpretation of ears, tail, eyes, mouth, posture, and everyday situations – with a dynamic header photo (active pet photo, real CC-licensed pet photos, or your own gallery photo).
-• Pet Passport & Health: Unlimited pet profiles with local avatar photos, vaccination traffic-light status, 1-tap emergency mode (direct vet call, dosing weight, copyable microchip, offline toxic check & first aid), offline passport OCR (Tesseract with crop & rotate), weight progression chart, calendar and recurring reminders (+1/+3/+6/+12 months), ZIP/JSON backup/restore (optionally including photos), and printable PDF passport export.
+• Pet Passport & Health: Unlimited pet profiles with local avatar photos, vaccination traffic-light status, offline StIKo Vet vaccination templates, 1-tap emergency mode (direct vet call, clinic maps shortcut, dosing weight, copyable microchip, offline QR code with brightness boost, lockscreen PNG card, toxic dose estimator & first aid), multi-page offline passport OCR (Tesseract with crop & rotate), weight chart, calendar and recurring reminders (+1/+3/+6/+12 months), .ics calendar export, ZIP/JSON backup with 30-day reminder & Merge/Replace import preview, and PDF passport export.
 • Nearby Vets, Dog Parks & Walk Weather (Opt-in): OpenStreetMap search (Nominatim & Overpass) and Open-Meteo paw-safety weather alerts (hot asphalt, frost, road salt, storms) by postal code or city – zero GPS permissions required.
-• Toxic Food Checker: Searchable reference with traffic-light ratings (toxic, caution, safe) and free-text evaluation.
+• Toxic Food Checker: Searchable reference with traffic-light ratings (toxic, caution, safe), weight-based toxic dose orientation, and free-text evaluation.
 • Ration Calculator, Food Catalog & Offline Barcode Scanner: FEDIAF-based calorie and daily portion calculator with 40+ curated brands, custom foods, on-device EAN/UPC barcode scanning (CameraX + ZXing), and opt-in Open Pet Food Facts lookup.
 • Knowledge & Breeds: 40+ dog and cat breed profiles, ethology articles, and local Q&A guide.
 

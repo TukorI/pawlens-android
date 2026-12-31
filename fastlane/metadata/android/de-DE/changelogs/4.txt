@@ -1,0 +1,5 @@
+• Verbesserter Gassi-Wetter-Check: Gefrierender Regen (Gefahr) und gefrierender Nieselregen (Vorsicht) mit eigenen Warnungen und passenden Icons.
+• Offline-Ratgeber präzisiert: Keine falschen Gift-Warnungen mehr bei allgemeinen Gesundheits- oder Verhaltensfragen; automatische Katzen-Erkennung.
+• Tierpass-Import schützt vorhandene Rassen- & Chip-Daten zuverlässig vor Überschreiben.
+• Rationsrechner bewahrt Aktivitäts- & Lebensphasen-Faktoren bei Gewichts-Updates und trennt eigenes Futter nach Tierart.
+• Bessere PDF-Textkürzung, optimierter Speicherverbrauch bei OCR und sauberer DE/EN-Sprachwechsel.

@@ -403,7 +403,7 @@ internal fun FoodCalculatorSection(
                                 Column(modifier = Modifier.weight(1f)) {
                                     PawEyebrow(
                                         text = if (isGerman) {
-                                            "GEWÄHLTES FUTTER • ${food.foodType.uppercase(locale)}"
+                                            "GEWÄHLTES FUTTER • ${localizedFoodType(food.foodType, true).uppercase(locale)}"
                                         } else {
                                             "SELECTED FOOD • ${localizedFoodType(food.foodType, false).uppercase(locale)}"
                                         },

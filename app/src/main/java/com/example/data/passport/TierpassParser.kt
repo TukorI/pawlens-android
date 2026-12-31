@@ -209,6 +209,76 @@ object TierpassParser {
         )
     }
 
+    /**
+     * Combines multiple scanned pages from one EU pet passport (e.g., page 1 with pet details
+     * and chip number, pages 2+ with vaccination stickers) into a single deduplicated review draft.
+     */
+    fun mergeMultiPageResults(
+        existing: ParsedTierpassResult,
+        addedPage: ParsedTierpassResult,
+        isGerman: Boolean = true
+    ): ParsedTierpassResult {
+        val nextPageIndex = existing.scannedPageCount + 1
+        val mergedChip = when {
+            existing.chipNumber.length == 15 -> existing.chipNumber
+            addedPage.chipNumber.length == 15 -> addedPage.chipNumber
+            else -> existing.chipNumber.ifBlank { addedPage.chipNumber }
+        }
+        val mergedSpecies = when {
+            existing.petName.isNotBlank() || existing.breed.isNotBlank() -> existing.species
+            else -> addedPage.species
+        }
+        val mergedSource = when {
+            existing.source == TierpassScanSource.COMBINED_OCR_AND_VISION ||
+                addedPage.source == TierpassScanSource.COMBINED_OCR_AND_VISION ->
+                TierpassScanSource.COMBINED_OCR_AND_VISION
+            existing.source == TierpassScanSource.LOCAL_OCR_FALLBACK ||
+                addedPage.source == TierpassScanSource.LOCAL_OCR_FALLBACK ->
+                TierpassScanSource.LOCAL_OCR_FALLBACK
+            else -> TierpassScanSource.LOCAL_OCR
+        }
+        val reindexedAdded = addedPage.entries.mapIndexed { idx, entry ->
+            entry.copy(tempId = (existing.entries.maxOfOrNull { it.tempId } ?: 0L) + idx + 1L)
+        }
+        val mergedEntries = mergeHealthEntries(primary = existing.entries, secondary = reindexedAdded)
+
+        val pageLabel = if (isGerman) "Seite" else "Page"
+        val combinedRaw = buildString {
+            if (existing.rawOcrText.isNotBlank()) {
+                if (existing.scannedPageCount == 1 && !existing.rawOcrText.startsWith("---")) {
+                    append("--- $pageLabel 1 ---\n")
+                }
+                append(existing.rawOcrText.trim())
+            }
+            if (addedPage.rawOcrText.isNotBlank()) {
+                if (isNotEmpty()) append("\n\n")
+                append("--- $pageLabel $nextPageIndex ---\n")
+                append(addedPage.rawOcrText.trim())
+            }
+        }
+
+        val combinedNotes = listOf(existing.notes.trim(), addedPage.notes.trim())
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" • ")
+
+        return ParsedTierpassResult(
+            petName = existing.petName.ifBlank { addedPage.petName },
+            species = mergedSpecies,
+            breed = existing.breed.ifBlank { addedPage.breed },
+            birthYear = existing.birthYear ?: addedPage.birthYear,
+            chipNumber = mergedChip,
+            weightKg = existing.weightKg ?: addedPage.weightKg,
+            notes = combinedNotes,
+            entries = mergedEntries,
+            rawOcrText = combinedRaw,
+            source = mergedSource,
+            providerLabel = existing.providerLabel ?: addedPage.providerLabel,
+            warningMessage = addedPage.warningMessage,
+            scannedPageCount = nextPageIndex
+        )
+    }
+
     private fun detectSpecies(fullLower: String): String {
         // Use word boundaries so "vaccination" or "certificate" never match "cat".
         val catScore = catSignalRegexes.count { it.containsMatchIn(fullLower) }

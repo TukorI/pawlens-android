@@ -2,9 +2,9 @@ PawLens ist eine werbefreie, offline nutzbare Open-Source-App (Apache 2.0) für 
 
 Funktionen:
 • Verhaltensdeutung: Strukturierte Einordnung von Ohren, Rute, Augen, Maul und Körperhaltung sowie typischer Alltagssituationen – inklusive dynamischem Titelbild (eigenes Tierfoto, echte CC-Tierfotos oder eigenes Galeriefoto).
-• Tierpass & Gesundheit: Unbegrenzte Tierprofile mit lokalem Foto, Impfstatus-Ampel, 1-Tipp-Notfallmodus (Direkt-Anruf, Gewicht, kopierbare Chipnummer, Offline-Gift-Check & Erste Hilfe), Offline-Tierpass-OCR (Tesseract inkl. Zuschneiden & Drehen), Gewichtsdiagramm, Erinnerungen per Kalender-Auswahl und wiederkehrenden Intervallen (+1/+3/+6/+12 Monate), ZIP-/JSON-Backup (optional inkl. Fotos) und PDF-Tierpass-Export.
+• Tierpass & Gesundheit: Unbegrenzte Tierprofile mit lokalem Foto, Impfstatus-Ampel, Offline-Impfkalender-Vorlagen (StIKo Vet), 1-Tipp-Notfallmodus (Direkt-Anruf, Praxis-Kartenlink, Gewicht, kopierbare Chipnummer, Offline-QR-Code mit Helligkeits-Boost, Sperrbildschirm-PNG, Gift-Dosis-Rechner & Erste Hilfe), mehrseitige Offline-Tierpass-OCR (Tesseract inkl. Zuschneiden & Drehen), Gewichtsdiagramm, Erinnerungen per Kalender-Auswahl, .ics-Kalenderexport, wiederkehrende Intervalle (+1/+3/+6/+12 Monate), ZIP-/JSON-Backup mit 30-Tage-Erinnerung & Import-Vorschau (Hinzufügen/Ersetzen) und PDF-Tierpass-Export.
 • Tierärzte, Hundewiesen & Gassi-Wetter (Opt-in): OpenStreetMap-Suche (Nominatim & Overpass) sowie Open-Meteo-Wetterwarnungen (heißer Asphalt, Frost, Streusalz, Gewitter) rein per PLZ oder Ort – ganz ohne GPS-Berechtigung.
-• Futter- & Giftstoff-Prüfer: Durchsuchbare Übersicht mit Ampelbewertung (giftig, Vorsicht, sicher) inklusive Freitext-Prüfung und Notfallhinweisen.
+• Futter- & Giftstoff-Prüfer: Durchsuchbare Übersicht mit Ampelbewertung (giftig, Vorsicht, sicher), gewichtsabhängiger Gift-Dosis-Orientierung, Freitext-Prüfung und Notfallhinweisen.
 • Rationsrechner, Markenkatalog & Offline-Barcode-Scanner: FEDIAF-orientierter Bedarfsrechner mit über 40 kuratierten Futtermarken, eigenen Futtermitteln, lokalem EAN-/UPC-Barcode-Scanner (CameraX + ZXing) und optionaler Open-Pet-Food-Facts-Suche.
 • Wissen & Rassenlexikon: Über 40 Hunde- und Katzenrassen, ethologische Fachartikel und lokaler Ratgeber.
 

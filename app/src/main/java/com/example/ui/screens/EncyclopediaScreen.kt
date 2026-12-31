@@ -110,6 +110,7 @@ fun EncyclopediaScreen(
             isLiveSearchEnabled = isLiveSearchEnabled,
             isSearchingLive = isSearchingLive,
             liveSearchResult = liveSearchResult,
+            liveSearchNoResult = liveSearchNoResult,
             onBack = { viewModel.selectBreed(null) },
             onFetchWikipedia = { viewModel.performLiveSearch(it) },
             onOpenSettings = onOpenSettings,

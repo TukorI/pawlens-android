@@ -1,0 +1,4 @@
+• Neu: Offline-Impfkalender-Vorlagen (StIKo Vet) mit Duplikat-Erkennung und automatischen Erinnerungen.
+• Neu: Notfall-Steckbrief als Offline-QR-Code (inkl. Auto-Helligkeit), Sperrbildschirm-PNG, Praxis-Kartenlink & gewichtsabhängigem Gift-Dosis-Rechner.
+• Neu: Mehrseitiger EU-Impfpass-Scan & RFC-5545-Kalender-Export (.ics) für einzelne oder alle Termine.
+• Neu: Backup-Erinnerung (30 Tage) & Import-Vorschau (Hinzufügen oder Ersetzen) sowie schlankere Release-APK (< 30 MB, WebP & optionale ABI-Splits).

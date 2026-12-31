@@ -19,9 +19,17 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
-# ZXing barcode decoder (pure Java, offline)
+# ZXing barcode decoder & QR generator (pure Java, offline)
 -dontwarn com.google.zxing.**
 -keepclassmembers enum com.google.zxing.BarcodeFormat {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.google.zxing.EncodeHintType {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.google.zxing.qrcode.decoder.ErrorCorrectionLevel {
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }

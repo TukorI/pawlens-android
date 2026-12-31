@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -336,7 +337,8 @@ internal fun HealthEntryItemCard(
     dateFmt: SimpleDateFormat,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onRepeatDone: (() -> Unit)? = null
+    onRepeatDone: (() -> Unit)? = null,
+    onExportIcs: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val isGerman = AppLanguageStore.isGerman(context)
@@ -413,6 +415,18 @@ internal fun HealthEntryItemCard(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onExportIcs != null) {
+                    IconButton(
+                        onClick = onExportIcs,
+                        modifier = Modifier.testTag("export_ics_entry_button_${entry.id}")
+                    ) {
+                        Icon(
+                            Icons.Default.CalendarMonth,
+                            contentDescription = stringResource(R.string.calendar_export_entry_cd),
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                }
                 if (entry.nextDueDate != null && onRepeatDone != null) {
                     IconButton(
                         onClick = onRepeatDone,

@@ -112,7 +112,10 @@ fun WalkWeatherCard(
                     val headerIcon = when {
                         report == null -> Icons.Default.WbSunny
                         report.weatherCode in setOf(95, 96, 99) -> Icons.Default.Thunderstorm
-                        report.temperatureC <= 2.0 -> Icons.Default.AcUnit
+                        report.weatherCode in setOf(56, 57, 66, 67, 71, 73, 75, 77, 85, 86) ||
+                            report.temperatureC <= 2.0 -> Icons.Default.AcUnit
+                        report.windSpeedKmh >= 50.0 -> Icons.Default.Air
+                        report.safetyLevel == WalkSafetyLevel.DANGER -> Icons.Default.Warning
                         report.weatherCode in setOf(51, 53, 55, 61, 63, 65, 80, 81, 82) -> Icons.Default.Umbrella
                         report.safetyLevel == WalkSafetyLevel.SAFE -> Icons.Default.CheckCircle
                         else -> Icons.Default.WbSunny

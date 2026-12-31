@@ -87,6 +87,7 @@ internal fun TierpassScanSheet(
     currentSelectedPet: PetProfileEntity?,
     onDismiss: () -> Unit,
     onRetryPickPhoto: () -> Unit,
+    onAddAnotherPage: () -> Unit = {},
     onCommitImport: (
         targetExistingPet: PetProfileEntity?,
         petProfileDraft: PetProfileEntity,
@@ -161,9 +162,11 @@ internal fun TierpassScanSheet(
             is TierpassScanUiState.Review -> {
                 TierpassReviewContent(
                     scanResult = scanState.result,
+                    isAppendingPage = scanState.isAppendingPage,
                     existingProfiles = existingProfiles,
                     currentSelectedPet = currentSelectedPet,
                     onDismiss = onDismiss,
+                    onAddAnotherPage = onAddAnotherPage,
                     onCommitImport = onCommitImport
                 )
             }
@@ -175,9 +178,11 @@ internal fun TierpassScanSheet(
 @Composable
 private fun TierpassReviewContent(
     scanResult: com.example.data.passport.ParsedTierpassResult,
+    isAppendingPage: Boolean,
     existingProfiles: List<PetProfileEntity>,
     currentSelectedPet: PetProfileEntity?,
     onDismiss: () -> Unit,
+    onAddAnotherPage: () -> Unit,
     onCommitImport: (
         targetExistingPet: PetProfileEntity?,
         petProfileDraft: PetProfileEntity,
@@ -193,7 +198,7 @@ private fun TierpassReviewContent(
         SimpleDateFormat(if (isGerman) "dd.MM.yyyy" else "MMM d, yyyy", locale)
     }
 
-    var targetExistingPetId by remember(scanResult) {
+    var targetExistingPetId by remember {
         val trimmedScannedName = scanResult.petName.trim()
         val matchedByName = if (trimmedScannedName.isNotEmpty()) {
             existingProfiles.firstOrNull { it.name.equals(trimmedScannedName, ignoreCase = true) }
@@ -211,15 +216,16 @@ private fun TierpassReviewContent(
     }
     val selectedExistingPet = existingProfiles.firstOrNull { it.id == targetExistingPetId }
 
-    var petName by remember(scanResult) {
+    var petName by remember {
         mutableStateOf(scanResult.petName.ifBlank { selectedExistingPet?.name.orEmpty() })
     }
-    var species by remember(scanResult) { mutableStateOf(scanResult.species) }
-    var breed by remember(scanResult) { mutableStateOf(scanResult.breed) }
-    var birthYearText by remember(scanResult) {
+    var species by remember { mutableStateOf(scanResult.species) }
+    var breed by remember { mutableStateOf(scanResult.breed) }
+    var birthYearText by remember {
         mutableStateOf((scanResult.birthYear ?: (currentYear - 2).coerceAtLeast(1990)).toString())
     }
-    var weightText by remember(scanResult, locale) {
+    var birthYearEdited by remember { mutableStateOf(false) }
+    var weightText by remember(locale) {
         mutableStateOf(
             scanResult.weightKg?.let { String.format(locale, "%.1f", it) }
                 ?: if (scanResult.species == "CAT") {
@@ -229,7 +235,8 @@ private fun TierpassReviewContent(
                 }
         )
     }
-    var chipNumber by remember(scanResult) { mutableStateOf(scanResult.chipNumber) }
+    var weightEdited by remember { mutableStateOf(false) }
+    var chipNumber by remember { mutableStateOf(scanResult.chipNumber) }
     var showRawOcr by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var breedDropdownExpanded by remember { mutableStateOf(false) }
@@ -248,10 +255,39 @@ private fun TierpassReviewContent(
         withMix.take(8)
     }
 
-    var nextManualId by remember(scanResult) { mutableLongStateOf(5000L) }
-    val editableEntries = remember(scanResult) {
+    var nextManualId by remember { mutableLongStateOf(5000L) }
+    val seenIncomingIds = remember {
+        mutableStateListOf<Long>().apply {
+            addAll(scanResult.entries.map { it.tempId })
+        }
+    }
+    val editableEntries = remember {
         mutableStateListOf<ParsedPassportEntry>().apply {
             addAll(scanResult.entries)
+        }
+    }
+
+    // Merge newly scanned pages into the editable review state without wiping manual edits or deleted entries
+    androidx.compose.runtime.LaunchedEffect(scanResult.scannedPageCount, scanResult.entries.size) {
+        val hadNoIdentity = petName.isBlank() && breed.isBlank() && chipNumber.isBlank()
+        if (petName.isBlank() && scanResult.petName.isNotBlank()) petName = scanResult.petName
+        if (breed.isBlank() && scanResult.breed.isNotBlank()) breed = scanResult.breed
+        if (chipNumber.isBlank() && scanResult.chipNumber.isNotBlank()) chipNumber = scanResult.chipNumber
+        if (!birthYearEdited && scanResult.birthYear != null) {
+            birthYearText = scanResult.birthYear.toString()
+        }
+        if (!weightEdited && scanResult.weightKg != null) {
+            weightText = String.format(locale, "%.1f", scanResult.weightKg)
+        }
+        if (hadNoIdentity && (scanResult.petName.isNotBlank() || scanResult.breed.isNotBlank())) {
+            species = scanResult.species
+        }
+        val knownIds = seenIncomingIds.toSet()
+        scanResult.entries.forEach { incoming ->
+            if (incoming.tempId !in knownIds) {
+                seenIncomingIds.add(incoming.tempId)
+                editableEntries.add(incoming)
+            }
         }
     }
 
@@ -297,6 +333,53 @@ private fun TierpassReviewContent(
             }
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel))
+            }
+        }
+
+        // Multi-page scan badge & action row
+        PawHairlineCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.28f)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (scanResult.scannedPageCount <= 1) {
+                            stringResource(R.string.tierpass_pages_badge_single)
+                        } else {
+                            stringResource(R.string.tierpass_pages_badge_multi, scanResult.scannedPageCount)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                    if (isAppendingPage) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Text(
+                                text = stringResource(R.string.tierpass_append_loading),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = onAddAnotherPage,
+                    enabled = !isAppendingPage,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("tierpass_add_another_page_button")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.tierpass_add_page_button), maxLines = 1)
+                }
             }
         }
 
@@ -437,6 +520,7 @@ private fun TierpassReviewContent(
                             value = birthYearText,
                             onValueChange = {
                                 birthYearText = it
+                                birthYearEdited = true
                                 validationError = null
                             },
                             label = { Text(stringResource(R.string.profile_birth_year_label)) },
@@ -448,6 +532,7 @@ private fun TierpassReviewContent(
                             value = weightText,
                             onValueChange = {
                                 weightText = it
+                                weightEdited = true
                                 validationError = null
                             },
                             label = { Text(if (isGerman) "Gewicht (kg)" else "Weight (kg)") },
@@ -761,8 +846,8 @@ private fun TierpassReviewContent(
                     onCommitImport(
                         selectedExistingPet,
                         selectedExistingPet.copy(
-                            breed = breed.trim().ifBlank { selectedExistingPet.breed },
-                            chipNumber = chipNumber.trim().ifBlank { selectedExistingPet.chipNumber }
+                            breed = selectedExistingPet.breed.ifBlank { breed.trim() },
+                            chipNumber = selectedExistingPet.chipNumber.ifBlank { chipNumber.trim() }
                         ),
                         chosenEntries
                     )

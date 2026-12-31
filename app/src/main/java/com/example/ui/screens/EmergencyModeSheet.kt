@@ -1,13 +1,21 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,16 +26,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Emergency
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,28 +54,43 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.example.R
+import com.example.data.emergency.EmergencyCardGenerator
+import com.example.data.food.DoseUrgency
+import com.example.data.food.ToxicDoseCalculator
 import com.example.data.food.ToxicFoodDatabase
+import com.example.data.food.ToxicSubstanceId
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
+import com.example.data.privacy.findActivity
 import com.example.model.PetSpecies
 import com.example.model.ToxicityLevel
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import com.example.ui.theme.LocalPawSemanticColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * High-contrast, calm 1-tap emergency sheet combining active pet dosing facts (weight, chip),
@@ -82,9 +112,76 @@ fun EmergencyModeSheet(
 
     var toxicQuery by remember { mutableStateOf("") }
     var dialError by remember { mutableStateOf<String?>(null) }
+    var mapError by remember { mutableStateOf<String?>(null) }
     var chipCopied by remember { mutableStateOf(false) }
+    var boostBrightness by remember { mutableStateOf(pet != null) }
+    var selectedSubstance by remember { mutableStateOf(ToxicSubstanceId.DARK_CHOCOLATE) }
+    var doseAmountText by remember { mutableStateOf("") }
+    var doseWeightText by remember(pet?.id, pet?.weightKg, isGerman) {
+        mutableStateOf(
+            pet?.weightKg?.let { String.format(locale, "%.1f", it) }
+                ?: if (isGerman) "10,0" else "10.0"
+        )
+    }
+    var cardStatusMessage by remember { mutableStateOf<String?>(null) }
+    var cardStatusIsError by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     val noDialerMsg = stringResource(R.string.error_no_dialer)
+    val noMapsMsg = stringResource(R.string.emergency_clinic_no_maps)
+    val cardSavedMsg = stringResource(R.string.emergency_card_saved)
+    val cardErrorMsg = stringResource(R.string.emergency_card_error)
+    val shareCardTitle = stringResource(R.string.emergency_card_share_button)
+
+    DisposableEffect(boostBrightness) {
+        val window = context.findActivity()?.window
+        val previousBrightness = window?.attributes?.screenBrightness
+        if (window != null && boostBrightness) {
+            val attrs = window.attributes
+            attrs.screenBrightness = 1.0f
+            window.attributes = attrs
+        }
+        onDispose {
+            if (window != null && previousBrightness != null && boostBrightness) {
+                val attrs = window.attributes
+                attrs.screenBrightness = previousBrightness
+                window.attributes = attrs
+            }
+        }
+    }
+
+    val saveLockscreenLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null && pet != null) {
+            coroutineScope.launch {
+                val res = EmergencyCardGenerator.saveCardPngToUri(
+                    context = context,
+                    targetUri = uri,
+                    pet = pet,
+                    vetContact = vetContact,
+                    isGerman = isGerman,
+                    locale = locale
+                )
+                cardStatusIsError = res.isFailure
+                cardStatusMessage = if (res.isSuccess) cardSavedMsg else (res.exceptionOrNull()?.message ?: cardErrorMsg)
+            }
+        }
+    }
+
+    val qrBitmap by produceState<Bitmap?>(initialValue = null, pet, vetContact, isGerman) {
+        value = if (pet != null) {
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    val payload = EmergencyCardGenerator.buildEmergencyQrPayload(pet, vetContact, isGerman, locale)
+                    EmergencyCardGenerator.generateQrBitmap(payload, sizePx = 420)
+                }.getOrNull()
+            }
+        } else {
+            null
+        }
+    }
+
     val speciesFilter = remember(pet?.species) {
         when (pet?.species) {
             "CAT" -> PetSpecies.CAT
@@ -204,7 +301,33 @@ fun EmergencyModeSheet(
                             Text(stringResource(R.string.emergency_add_vet_button))
                         }
                     }
+                    if (vetContact.clinicName.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                val opened = runCatching {
+                                    val geoUri = Uri.parse("geo:0,0?q=" + Uri.encode(vetContact.clinicName.trim()))
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, geoUri))
+                                }.isSuccess
+                                mapError = if (opened) null else noMapsMsg
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("emergency_open_clinic_map_button")
+                        ) {
+                            Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.emergency_clinic_map_button))
+                        }
+                    }
                     dialError?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    mapError?.let {
                         Text(
                             text = it,
                             style = MaterialTheme.typography.labelSmall,
@@ -307,6 +430,162 @@ fun EmergencyModeSheet(
                         }
                     }
                 }
+
+                // 2b. Offline QR Code & Lockscreen Emergency Card Export
+                PawHairlineCard(modifier = Modifier.testTag("emergency_qr_card")) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCode2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                PawEyebrow(text = stringResource(R.string.emergency_qr_eyebrow))
+                                Text(
+                                    text = stringResource(R.string.emergency_qr_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.emergency_qr_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val activeQr = qrBitmap
+                        if (activeQr != null && !activeQr.isRecycled) {
+                            val qrImageBitmap = remember(activeQr) { activeQr.asImageBitmap() }
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Image(
+                                        bitmap = qrImageBitmap,
+                                        contentDescription = stringResource(R.string.emergency_qr_cd, pet.name),
+                                        modifier = Modifier
+                                            .padding(10.dp)
+                                            .size(168.dp)
+                                            .background(Color.White)
+                                            .testTag("emergency_qr_image")
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                FilterChip(
+                                    selected = boostBrightness,
+                                    onClick = { boostBrightness = !boostBrightness },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.BrightnessHigh,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                if (boostBrightness) R.string.emergency_brightness_boost_on
+                                                else R.string.emergency_brightness_boost_off
+                                            ),
+                                            maxLines = 1
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("emergency_brightness_boost_chip")
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                coroutineScope.launch {
+                                    val cached = EmergencyCardGenerator.writeCardPngToShareCache(
+                                        context = context,
+                                        pet = pet,
+                                        vetContact = vetContact,
+                                        isGerman = isGerman,
+                                        locale = locale
+                                    )
+                                    val file = cached.getOrNull()
+                                    if (file == null) {
+                                        cardStatusIsError = true
+                                        cardStatusMessage = cached.exceptionOrNull()?.message ?: cardErrorMsg
+                                        return@launch
+                                    }
+                                    val shareOk = runCatching {
+                                        val uri = FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            file
+                                        )
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "image/png"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(sendIntent, shareCardTitle))
+                                    }.isSuccess
+                                    if (!shareOk) {
+                                        cardStatusIsError = true
+                                        cardStatusMessage = cardErrorMsg
+                                    } else {
+                                        cardStatusMessage = null
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("emergency_share_card_button")
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.emergency_card_share_button))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val safeName = pet.name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Pet" }
+                                val prefix = if (isGerman) "PawLens_Notfallkarte_" else "PawLens_EmergencyCard_"
+                                try {
+                                    saveLockscreenLauncher.launch("$prefix$safeName.png")
+                                } catch (_: ActivityNotFoundException) {
+                                    cardStatusIsError = true
+                                    cardStatusMessage = cardErrorMsg
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("emergency_save_card_button")
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.emergency_card_save_button))
+                        }
+                        cardStatusMessage?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (cardStatusIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
             }
 
             // 3. Quick Offline Toxic-Food Check
@@ -371,6 +650,123 @@ fun EmergencyModeSheet(
                                         color = fg
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3b. Weight-based Toxic Dose Estimator (First-Aid Orientation)
+            PawHairlineCard(modifier = Modifier.testTag("emergency_dose_calculator_card")) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PawEyebrow(text = stringResource(R.string.emergency_dose_eyebrow))
+                    Text(
+                        text = stringResource(R.string.emergency_dose_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.emergency_dose_disclaimer),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ToxicSubstanceId.entries.forEach { substance ->
+                            FilterChip(
+                                selected = selectedSubstance == substance,
+                                onClick = { selectedSubstance = substance },
+                                label = { Text(substance.label(isGerman), maxLines = 1) },
+                                modifier = Modifier.testTag("dose_substance_${substance.name.lowercase()}")
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = doseWeightText,
+                            onValueChange = { doseWeightText = it },
+                            label = { Text(stringResource(R.string.emergency_dose_weight_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("dose_weight_input")
+                        )
+                        OutlinedTextField(
+                            value = doseAmountText,
+                            onValueChange = { doseAmountText = it },
+                            label = { Text(selectedSubstance.unitLabel(isGerman)) },
+                            placeholder = { Text(selectedSubstance.amountHint(isGerman)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .testTag("dose_amount_input")
+                        )
+                    }
+                    val parsedDoseAmount = doseAmountText.trim().replace(',', '.').toDoubleOrNull()
+                    val parsedDoseWeight = doseWeightText.trim().replace(',', '.').toDoubleOrNull()
+                    val doseAssessment = remember(
+                        selectedSubstance,
+                        parsedDoseAmount,
+                        parsedDoseWeight,
+                        speciesFilter,
+                        isGerman,
+                        locale
+                    ) {
+                        if (parsedDoseAmount != null && parsedDoseWeight != null) {
+                            ToxicDoseCalculator.evaluate(
+                                substance = selectedSubstance,
+                                amount = parsedDoseAmount,
+                                weightKg = parsedDoseWeight,
+                                species = speciesFilter ?: PetSpecies.DOG,
+                                isGerman = isGerman,
+                                locale = locale
+                            )
+                        } else null
+                    }
+                    doseAssessment?.let { assessment ->
+                        val (bg, fg) = when (assessment.urgency) {
+                            DoseUrgency.SEVERE_EMERGENCY ->
+                                semanticColors.statusDangerContainer to semanticColors.statusOnDangerContainer
+                            DoseUrgency.MODERATE_CALL_VET ->
+                                semanticColors.statusWarningContainer to semanticColors.statusOnWarningContainer
+                            DoseUrgency.LOW_MONITOR ->
+                                semanticColors.statusSafeContainer to semanticColors.statusOnSafeContainer
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = bg,
+                            border = BorderStroke(1.dp, fg.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("dose_result_banner")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "${assessment.headline} (${assessment.estimatedDosePerKgText})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = fg
+                                )
+                                Text(
+                                    text = assessment.guidance,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = fg
+                                )
                             }
                         }
                     }

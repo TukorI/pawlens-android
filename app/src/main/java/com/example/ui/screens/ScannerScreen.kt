@@ -279,7 +279,12 @@ fun ScannerScreen(
                         FilterChip(
                             selected = selectedBreed != null && activePet == null,
                             onClick = { showBreedPickerSheet = true },
-                            label = { Text(selectedBreed?.nameGerman ?: stringResource(R.string.scanner_pick_breed)) },
+                            label = {
+                                Text(
+                                    selectedBreed?.let { BreedDatabase.localize(it, isGerman).nameGerman }
+                                        ?: stringResource(R.string.scanner_pick_breed)
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp)) }
                         )
                     }

@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.ai.LocalModelManager
 import com.example.data.ai.VisionSettingsStore
+import com.example.data.backup.BackupPreferencesStore
+import com.example.data.backup.BackupPreviewInfo
 import com.example.data.backup.DataBackupManager
 import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
@@ -19,6 +21,7 @@ import com.example.data.network.WalkWeatherService
 import com.example.data.passport.NormalizedCropRect
 import com.example.data.passport.ParsedPassportEntry
 import com.example.data.passport.ParsedTierpassResult
+import com.example.data.passport.TierpassParser
 import com.example.data.passport.TierpassScanCoordinator
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.AppThemeMode
@@ -31,8 +34,11 @@ import com.example.data.privacy.VetContactStore
 import com.example.data.pro.ProAccessManager
 import com.example.data.pro.ProAccessState
 import com.example.data.pro.ProFeatureReason
+import com.example.data.reminders.CalendarIcsExporter
 import com.example.data.reminders.HealthReminderScheduler
 import com.example.data.reminders.RecurringReminderHelper
+import com.example.data.reminders.VaccinationScheduleTemplates
+import com.example.data.reminders.VaccineScheduleItem
 import com.example.data.repository.PetRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,9 +57,17 @@ import kotlinx.coroutines.withContext
 sealed interface TierpassScanUiState {
     data object Idle : TierpassScanUiState
     data object Scanning : TierpassScanUiState
-    data class Review(val result: ParsedTierpassResult) : TierpassScanUiState
+    data class Review(
+        val result: ParsedTierpassResult,
+        val isAppendingPage: Boolean = false
+    ) : TierpassScanUiState
     data class Error(val message: String) : TierpassScanUiState
 }
+
+data class PendingBackupImport(
+    val sourceUri: Uri,
+    val preview: BackupPreviewInfo
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetProfileViewModel(
@@ -85,6 +99,7 @@ class PetProfileViewModel(
     private val themeStore = ThemePreferenceStore(appContext)
     private val privacyPreferences = PrivacyPreferences(appContext)
     private val backupManager = DataBackupManager(appContext, petRepository)
+    private val backupMetaStore = BackupPreferencesStore(appContext)
 
     private val _isLiveSearchEnabled = MutableStateFlow(privacyPreferences.liveSearchEnabled)
     val isLiveSearchEnabled: StateFlow<Boolean> = _isLiveSearchEnabled.asStateFlow()
@@ -174,6 +189,17 @@ class PetProfileViewModel(
 
     private val _backupIsError = MutableStateFlow(false)
     val backupIsError: StateFlow<Boolean> = _backupIsError.asStateFlow()
+
+    private val _lastBackupTimestampMillis = MutableStateFlow(backupMetaStore.lastBackupTimestampMillis)
+    val lastBackupTimestampMillis: StateFlow<Long> = _lastBackupTimestampMillis.asStateFlow()
+
+    private val _lastBackupFormat = MutableStateFlow(backupMetaStore.lastBackupFormat)
+    val lastBackupFormat: StateFlow<String> = _lastBackupFormat.asStateFlow()
+
+    private val _pendingBackupImport = MutableStateFlow<PendingBackupImport?>(null)
+    val pendingBackupImport: StateFlow<PendingBackupImport?> = _pendingBackupImport.asStateFlow()
+
+    private var inspectBackupJob: Job? = null
 
     private val _tierpassScanState = MutableStateFlow<TierpassScanUiState>(TierpassScanUiState.Idle)
     val tierpassScanState: StateFlow<TierpassScanUiState> = _tierpassScanState.asStateFlow()
@@ -424,8 +450,23 @@ class PetProfileViewModel(
                 val newId = petRepository.saveProfile(sanitized)
                 _selectedPet.value = sanitized.copy(id = newId)
             } else {
+                val previousPet = petRepository.allProfiles.first().firstOrNull { it.id == sanitized.id }
                 petRepository.updateProfile(sanitized)
                 _selectedPet.value = sanitized
+                if (previousPet != null && previousPet.name != sanitized.name) {
+                    val now = System.currentTimeMillis()
+                    petRepository.getHealthEntries(sanitized.id).first()
+                        .filter { it.nextDueDate != null && it.nextDueDate > now }
+                        .forEach { reminderEntry ->
+                            HealthReminderScheduler.scheduleReminder(
+                                context = appContext,
+                                entryId = reminderEntry.id,
+                                petName = sanitized.name,
+                                title = reminderEntry.title,
+                                dueDateMillis = reminderEntry.nextDueDate!!
+                            )
+                        }
+                }
             }
         }
     }
@@ -474,8 +515,13 @@ class PetProfileViewModel(
 
     fun updateHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
+            val previousEntry = petRepository.getHealthEntries(entry.petId)
+                .first()
+                .firstOrNull { it.id == entry.id }
             petRepository.updateHealthEntry(entry)
-            syncLatestWeightToPetProfile(entry.petId)
+            if (entry.category == "GEWICHT" || previousEntry?.category == "GEWICHT") {
+                syncLatestWeightToPetProfile(entry.petId)
+            }
             HealthReminderScheduler.cancelReminder(appContext, entry.id)
             val defaultPetName = if (isGerman()) "Dein Tier" else "Your pet"
             val petName = profiles.value.firstOrNull { it.id == entry.petId }?.name
@@ -561,6 +607,86 @@ class PetProfileViewModel(
         }
     }
 
+    fun applyVaccinationTemplate(
+        pet: PetProfileEntity,
+        items: List<VaccineScheduleItem>,
+        baseDateMillis: Long = System.currentTimeMillis()
+    ) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val german = isGerman()
+            val nowMillis = System.currentTimeMillis()
+            var createdCount = 0
+            for (item in items) {
+                val dueDateMillis = VaccinationScheduleTemplates.computeDueDateMillis(
+                    baseDateMillis = baseDateMillis,
+                    offsetDays = item.offsetDaysFromStart
+                )
+                val entry = HealthEntryEntity(
+                    petId = pet.id,
+                    timestamp = nowMillis,
+                    category = item.category,
+                    title = item.localizedTitle(german),
+                    notes = item.localizedNotes(german),
+                    weightValue = null,
+                    nextDueDate = dueDateMillis
+                )
+                val newId = petRepository.saveHealthEntry(entry)
+                HealthReminderScheduler.scheduleReminder(
+                    context = appContext,
+                    entryId = newId,
+                    petName = pet.name,
+                    title = entry.title,
+                    dueDateMillis = dueDateMillis
+                )
+                createdCount++
+            }
+            _operationIsError.value = false
+            _operationMessage.value = if (german) {
+                "$createdCount Impfkalender-Termine für „${pet.name}“ eingeplant."
+            } else {
+                "Scheduled $createdCount vaccination calendar items for \"${pet.name}\"."
+            }
+        }
+    }
+
+    fun exportEntriesToIcsUri(
+        targetUri: Uri,
+        pet: PetProfileEntity,
+        entries: List<HealthEntryEntity>
+    ) {
+        if (entries.isEmpty()) return
+        viewModelScope.launch {
+            val german = isGerman()
+            val ics = CalendarIcsExporter.buildIcsForEntries(
+                pet = pet,
+                entries = entries,
+                isGerman = german
+            )
+            val result = CalendarIcsExporter.writeIcsToUri(
+                context = appContext,
+                targetUri = targetUri,
+                icsContent = ics,
+                isGerman = german
+            )
+            result.onSuccess {
+                _operationIsError.value = false
+                _operationMessage.value = if (german) {
+                    "Kalenderdatei (.ics) mit ${entries.size} Termin(en) gespeichert."
+                } else {
+                    "Saved calendar file (.ics) with ${entries.size} appointment(s)."
+                }
+            }.onFailure { err ->
+                _operationIsError.value = true
+                _operationMessage.value = err.message ?: if (german) {
+                    "Kalenderdatei (.ics) konnte nicht gespeichert werden."
+                } else {
+                    "Could not save calendar file (.ics)."
+                }
+            }
+        }
+    }
+
     fun scanTierpassPhoto(
         imageUri: Uri,
         rotationDegrees: Int = 0,
@@ -585,6 +711,45 @@ class PetProfileViewModel(
                     } else {
                         "Could not read the pet passport."
                     }
+                )
+            }
+        }
+    }
+
+    fun appendTierpassPageScan(
+        imageUri: Uri,
+        rotationDegrees: Int = 0,
+        cropRect: NormalizedCropRect = NormalizedCropRect.FULL
+    ) {
+        val currentReview = _tierpassScanState.value as? TierpassScanUiState.Review ?: return
+        tierpassScanJob?.cancel()
+        val requestId = ++tierpassScanRequestId
+        tierpassScanJob = viewModelScope.launch {
+            _tierpassScanState.value = currentReview.copy(isAppendingPage = true)
+            val german = isGerman()
+            val result = tierpassCoordinator.scanPassportPhoto(
+                imageUri = imageUri,
+                rotationDegrees = rotationDegrees,
+                cropRect = cropRect,
+                isGerman = german
+            )
+            if (tierpassScanRequestId != requestId) return@launch
+            result.onSuccess { nextPage ->
+                val merged = TierpassParser.mergeMultiPageResults(
+                    existing = currentReview.result,
+                    addedPage = nextPage,
+                    isGerman = german
+                )
+                _tierpassScanState.value = TierpassScanUiState.Review(merged, isAppendingPage = false)
+            }.onFailure { err ->
+                val msg = err.message ?: if (german) {
+                    "Die zusätzliche Seite konnte nicht gelesen werden."
+                } else {
+                    "Could not read the additional page."
+                }
+                _tierpassScanState.value = currentReview.copy(
+                    result = currentReview.result.copy(warningMessage = msg),
+                    isAppendingPage = false
                 )
             }
         }
@@ -691,6 +856,9 @@ class PetProfileViewModel(
             val german = isGerman()
             val result = backupManager.exportZipBackup(targetUri, includePhotos = includePhotos)
             result.onSuccess { summary ->
+                backupMetaStore.recordBackup("ZIP")
+                _lastBackupTimestampMillis.value = backupMetaStore.lastBackupTimestampMillis
+                _lastBackupFormat.value = backupMetaStore.lastBackupFormat
                 _backupIsError.value = false
                 if (german) {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
@@ -712,14 +880,46 @@ class PetProfileViewModel(
         }
     }
 
-    fun importBackupAuto(sourceUri: Uri) {
+    fun inspectBackupForImport(sourceUri: Uri) {
+        inspectBackupJob?.cancel()
+        inspectBackupJob = viewModelScope.launch {
+            val german = isGerman()
+            val result = backupManager.inspectBackup(sourceUri)
+            result.onSuccess { preview ->
+                _pendingBackupImport.value = PendingBackupImport(sourceUri, preview)
+            }.onFailure { err ->
+                _backupIsError.value = true
+                _backupMessage.value = err.message ?: if (german) {
+                    "Backup-Datei konnte nicht geprüft werden."
+                } else {
+                    "Could not inspect backup file."
+                }
+            }
+        }
+    }
+
+    fun dismissBackupPreview() {
+        inspectBackupJob?.cancel()
+        _pendingBackupImport.value = null
+    }
+
+    fun confirmBackupImport(replaceExisting: Boolean) {
+        val pending = _pendingBackupImport.value ?: return
+        _pendingBackupImport.value = null
+        importBackupAuto(pending.sourceUri, replaceExisting = replaceExisting)
+    }
+
+    fun importBackupAuto(sourceUri: Uri, replaceExisting: Boolean = false) {
         viewModelScope.launch {
             val german = isGerman()
-            val result = backupManager.importBackupAuto(sourceUri)
+            val result = backupManager.importBackupAuto(sourceUri, replaceExisting = replaceExisting)
             result.onSuccess { summary ->
                 _vetContact.value = vetStore.load()
-                if (summary.photoCount > 0) {
+                if (replaceExisting || summary.photoCount > 0) {
                     _photoVersion.value += 1
+                }
+                if (replaceExisting) {
+                    _selectedPet.value = null
                 }
                 _backupIsError.value = false
                 if (german) {
@@ -751,6 +951,9 @@ class PetProfileViewModel(
             val german = isGerman()
             val result = backupManager.exportJsonBackup(targetUri)
             result.onSuccess { summary ->
+                backupMetaStore.recordBackup("JSON")
+                _lastBackupTimestampMillis.value = backupMetaStore.lastBackupTimestampMillis
+                _lastBackupFormat.value = backupMetaStore.lastBackupFormat
                 _backupIsError.value = false
                 if (german) {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
@@ -835,6 +1038,7 @@ class PetProfileViewModel(
             petRepository.clearAllPersonalData()
             withContext(Dispatchers.IO) {
                 appContext.filesDir.resolve("photo_scans").deleteRecursively()
+                appContext.cacheDir.resolve("exports").deleteRecursively()
                 petPhotoStore.clearAll()
                 HeroBannerStore(appContext).clearAll()
                 LocalModelManager(appContext).removeImportedModel()
@@ -842,8 +1046,13 @@ class PetProfileViewModel(
                 PrivacyPreferences(appContext).clearAll()
                 themeStore.clear()
                 vetStore.clear()
+                backupMetaStore.clear()
             }
             proAccessManager.clearAll()
+            inspectBackupJob?.cancel()
+            _lastBackupTimestampMillis.value = 0L
+            _lastBackupFormat.value = ""
+            _pendingBackupImport.value = null
             clearNearbyResults()
             clearWalkWeather(clearSavedQuery = true)
             refreshPrivacySettings()

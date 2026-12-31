@@ -45,6 +45,17 @@ data class BackupSummary(
     val photoCount: Int = 0
 )
 
+data class BackupPreviewInfo(
+    val isZip: Boolean,
+    val exportedAtMillis: Long?,
+    val profileCount: Int,
+    val healthEntryCount: Int,
+    val scanCount: Int,
+    val customFoodCount: Int,
+    val photoCount: Int,
+    val hasVetContact: Boolean
+)
+
 class DataBackupManager(
     context: Context,
     private val petRepository: PetRepository
@@ -127,7 +138,7 @@ class DataBackupManager(
         }
     }
 
-    suspend fun importBackupAuto(sourceUri: Uri): Result<BackupSummary> = withContext(Dispatchers.IO) {
+    suspend fun inspectBackup(sourceUri: Uri): Result<BackupPreviewInfo> = withContext(Dispatchers.IO) {
         val german = AppLanguageStore.isGerman(appContext)
         try {
             val bytes = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
@@ -142,7 +153,21 @@ class DataBackupManager(
             )
 
             if (isZipMagic(bytes)) {
-                importZipBytes(bytes)
+                val contents = readZipArchive(ByteArrayInputStream(bytes), isGerman = german)
+                val parsed = parseBackupJson(contents.jsonText, isGerman = german)
+                val photoTotal = contents.petPhotos.size + (if (contents.heroPhotoBytes != null) 1 else 0)
+                Result.success(
+                    BackupPreviewInfo(
+                        isZip = true,
+                        exportedAtMillis = parsed.exportedAtMillis,
+                        profileCount = parsed.profiles.size,
+                        healthEntryCount = parsed.healthEntries.size,
+                        scanCount = parsed.scans.size,
+                        customFoodCount = parsed.customFoods.size,
+                        photoCount = photoTotal,
+                        hasVetContact = parsed.vetContact?.hasAnyInfo == true
+                    )
+                )
             } else {
                 if (bytes.size > MAX_BACKUP_BYTES) {
                     throw IllegalArgumentException(
@@ -151,7 +176,54 @@ class DataBackupManager(
                     )
                 }
                 val parsed = parseBackupJson(String(bytes, Charsets.UTF_8), isGerman = german)
-                val summary = persistParsedBackup(parsed)
+                Result.success(
+                    BackupPreviewInfo(
+                        isZip = false,
+                        exportedAtMillis = parsed.exportedAtMillis,
+                        profileCount = parsed.profiles.size,
+                        healthEntryCount = parsed.healthEntries.size,
+                        scanCount = parsed.scans.size,
+                        customFoodCount = parsed.customFoods.size,
+                        photoCount = 0,
+                        hasVetContact = parsed.vetContact?.hasAnyInfo == true
+                    )
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun importBackupAuto(
+        sourceUri: Uri,
+        replaceExisting: Boolean = false
+    ): Result<BackupSummary> = withContext(Dispatchers.IO) {
+        val german = AppLanguageStore.isGerman(appContext)
+        try {
+            val bytes = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                readBoundedBytes(
+                    input,
+                    MAX_ZIP_BACKUP_BYTES,
+                    if (german) "Die Backup-Datei ist größer als 30 MB." else "The backup file is larger than 30 MB."
+                )
+            } ?: throw IllegalArgumentException(
+                if (german) "Die ausgewählte Backup-Datei konnte nicht gelesen werden."
+                else "Could not read the selected backup file."
+            )
+
+            if (isZipMagic(bytes)) {
+                importZipBytes(bytes, replaceExisting = replaceExisting)
+            } else {
+                if (bytes.size > MAX_BACKUP_BYTES) {
+                    throw IllegalArgumentException(
+                        if (german) "Die JSON-Backup-Datei ist größer als 5 MB."
+                        else "The JSON backup file is larger than 5 MB."
+                    )
+                }
+                val parsed = parseBackupJson(String(bytes, Charsets.UTF_8), isGerman = german)
+                val summary = persistParsedBackup(parsed, replaceExisting = replaceExisting)
                 Result.success(summary)
             }
         } catch (ce: CancellationException) {
@@ -182,14 +254,17 @@ class DataBackupManager(
         }
     }
 
-    internal suspend fun importZipBytes(zipBytes: ByteArray): Result<BackupSummary> = withContext(Dispatchers.IO) {
+    internal suspend fun importZipBytes(
+        zipBytes: ByteArray,
+        replaceExisting: Boolean = false
+    ): Result<BackupSummary> = withContext(Dispatchers.IO) {
         val german = AppLanguageStore.isGerman(appContext)
         try {
             val contents = readZipArchive(ByteArrayInputStream(zipBytes), isGerman = german)
             val parsed = parseBackupJson(contents.jsonText, isGerman = german)
             val petPhotoStore = PetPhotoStore(appContext)
             val heroBannerStore = HeroBannerStore(appContext)
-            val (summary, oldToNewPetId) = persistParsedBackupWithMap(parsed)
+            val (summary, oldToNewPetId) = persistParsedBackupWithMap(parsed, replaceExisting = replaceExisting)
 
             var restoredPhotos = 0
             for ((oldId, photoBytes) in contents.petPhotos) {
@@ -236,11 +311,25 @@ class DataBackupManager(
         }
     }
 
-    private suspend fun persistParsedBackup(parsed: ParsedBackup): BackupSummary {
-        return persistParsedBackupWithMap(parsed).first
+    private suspend fun persistParsedBackup(
+        parsed: ParsedBackup,
+        replaceExisting: Boolean = false
+    ): BackupSummary {
+        return persistParsedBackupWithMap(parsed, replaceExisting = replaceExisting).first
     }
 
-    private suspend fun persistParsedBackupWithMap(parsed: ParsedBackup): Pair<BackupSummary, Map<Long, Long>> {
+    private suspend fun persistParsedBackupWithMap(
+        parsed: ParsedBackup,
+        replaceExisting: Boolean = false
+    ): Pair<BackupSummary, Map<Long, Long>> {
+        if (replaceExisting) {
+            val existingEntries = petRepository.getAllEntriesOnce()
+            existingEntries.forEach { HealthReminderScheduler.cancelReminder(appContext, it.id) }
+            petRepository.clearAllPersonalData()
+            PetPhotoStore(appContext).clearAll()
+            HeroBannerStore(appContext).clearAll()
+            vetStore.clear()
+        }
         val oldToNewPetId = mutableMapOf<Long, Long>()
         val newPetNames = mutableMapOf<Long, String>()
 
@@ -510,16 +599,28 @@ class DataBackupManager(
                             "TIERARZT" -> if (isGerman) "TIERARZT" else "VET"
                             else -> entry.category
                         }
-                        canvas.drawText("$dateText  [$catLabel] ${entry.title.take(58)}$weightPart", margin, y, bodyPaint)
+                        val maxLineWidth = pageWidth - margin * 2
+                        val maxDetailWidth = maxLineWidth - 10f
+                        val headlineLine = ellipsizeToWidth(
+                            "$dateText  [$catLabel] ${entry.title}$weightPart",
+                            bodyPaint,
+                            maxLineWidth
+                        )
+                        canvas.drawText(headlineLine, margin, y, bodyPaint)
                         y += 14f
                         val detailParts = buildList {
-                            if (entry.notes.isNotBlank()) add(entry.notes.replace('\n', ' ').take(95))
+                            if (entry.notes.isNotBlank()) add(entry.notes.replace('\n', ' '))
                             entry.nextDueDate?.let {
                                 add("${if (isGerman) "Fällig" else "Due"}: ${dateFmt.format(Date(it))}")
                             }
                         }
                         if (detailParts.isNotEmpty()) {
-                            canvas.drawText(detailParts.joinToString(" | "), margin + 10f, y, mutedPaint)
+                            val detailLine = ellipsizeToWidth(
+                                detailParts.joinToString(" | "),
+                                mutedPaint,
+                                maxDetailWidth
+                            )
+                            canvas.drawText(detailLine, margin + 10f, y, mutedPaint)
                             y += 14f
                         }
                         y += 6f
@@ -541,12 +642,16 @@ class DataBackupManager(
                         out.flush()
                         true
                     } ?: run {
-                        val file = java.io.File(targetUri.path.orEmpty())
-                        if (file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true) {
-                            java.io.FileInputStream(tempFile).use { input ->
-                                java.io.FileOutputStream(file).use { out -> input.copyTo(out) }
+                        if (targetUri.scheme == "file" && !targetUri.path.isNullOrBlank()) {
+                            val file = java.io.File(targetUri.path.orEmpty())
+                            if (file.parentFile?.exists() == true || file.parentFile?.mkdirs() == true) {
+                                java.io.FileInputStream(tempFile).use { input ->
+                                    java.io.FileOutputStream(file).use { out -> input.copyTo(out) }
+                                }
+                                true
+                            } else {
+                                false
                             }
-                            true
                         } else {
                             false
                         }
@@ -577,7 +682,8 @@ class DataBackupManager(
         val healthEntries: List<HealthEntryEntity>,
         val scans: List<BehaviorScanEntity>,
         val vetContact: VetContact?,
-        val customFoods: List<CustomFoodEntity> = emptyList()
+        val customFoods: List<CustomFoodEntity> = emptyList(),
+        val exportedAtMillis: Long? = null
     )
 
     internal data class ZipBackupContents(
@@ -962,7 +1068,8 @@ class DataBackupManager(
                     val kcal = obj.optDouble("kcalPer100g", 360.0).let {
                         if (it.isFinite()) it.coerceIn(10.0, 1000.0) else 360.0
                     }
-                    val foodType = obj.optString("foodType", "Trockenfutter").trim().take(40).ifEmpty { "Trockenfutter" }
+                    val rawFoodType = obj.optString("foodType", "Trockenfutter").trim().take(40).ifEmpty { "Trockenfutter" }
+                    val foodType = com.example.data.food.PetFoodCatalogEnglishData.normalizeFoodType(rawFoodType)
                     add(
                         CustomFoodEntity(
                             name = name,
@@ -984,7 +1091,18 @@ class DataBackupManager(
                 )
             }
 
-            return ParsedBackup(profiles, entries, scans, vetContact, customFoods)
+            val exportedAt = root.optLong("exportedAt", 0L).takeIf { it > 0L }
+            return ParsedBackup(profiles, entries, scans, vetContact, customFoods, exportedAtMillis = exportedAt)
+        }
+
+        private fun ellipsizeToWidth(text: String, paint: Paint, maxWidth: Float): String {
+            if (text.isEmpty() || maxWidth <= 0f) return text
+            if (paint.measureText(text) <= maxWidth) return text
+            val ellipsis = "…"
+            val ellipsisWidth = paint.measureText(ellipsis)
+            val available = (maxWidth - ellipsisWidth).coerceAtLeast(0f)
+            val count = paint.breakText(text, true, available, null)
+            return if (count <= 0) ellipsis else text.substring(0, count).trimEnd() + ellipsis
         }
     }
 }

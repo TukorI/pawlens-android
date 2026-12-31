@@ -142,7 +142,6 @@ fun AppNavigation(
             val previous = lastSyncedPet
             if (previous == null ||
                 previous.id != target.id ||
-                previous.weightKg != target.weightKg ||
                 previous.species != target.species
             ) {
                 foodViewModel.applyPetProfile(target)
@@ -150,6 +149,9 @@ fun AppNavigation(
                 if (previous?.id != target.id) {
                     scannerViewModel.setActivePet(target)
                 }
+                lastSyncedPet = target
+            } else if (previous.weightKg != target.weightKg) {
+                foodViewModel.setCalcWeight(target.weightKg)
                 lastSyncedPet = target
             }
         }

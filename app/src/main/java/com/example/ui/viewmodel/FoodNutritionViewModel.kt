@@ -33,7 +33,8 @@ data class SelectedFoodPortion(
     val title: String,
     val foodType: String,
     val kcalPer100g: Double,
-    val sourceLabel: String
+    val sourceLabel: String,
+    val species: String? = null
 )
 
 class FoodNutritionViewModel(
@@ -74,8 +75,12 @@ class FoodNutritionViewModel(
                         "Markenkatalog", "Brand catalog" -> if (currentIsGerman) "Markenkatalog" else "Brand catalog"
                         else -> selected.sourceLabel
                     }
-                    if (updatedSource != selected.sourceLabel) {
-                        _selectedFood.value = selected.copy(sourceLabel = updatedSource)
+                    val updatedFoodType = PetFoodCatalogEnglishData.localizeFoodType(selected.foodType, currentIsGerman)
+                    if (updatedSource != selected.sourceLabel || updatedFoodType != selected.foodType) {
+                        _selectedFood.value = selected.copy(
+                            foodType = updatedFoodType,
+                            sourceLabel = updatedSource
+                        )
                     }
                 }
             }
@@ -157,22 +162,24 @@ class FoodNutritionViewModel(
         if (foodDao == null || name.isBlank() || !kcalPer100g.isFinite() || kcalPer100g <= 0.0) return
         val clampedKcal = kcalPer100g.coerceIn(10.0, 1000.0)
         val cleanName = name.trim()
+        val canonicalType = PetFoodCatalogEnglishData.normalizeFoodType(foodType)
         viewModelScope.launch {
             val insertedId = foodDao.insertCustomFood(
                 CustomFoodEntity(
                     name = cleanName,
                     species = species,
                     kcalPer100g = clampedKcal,
-                    foodType = foodType,
+                    foodType = canonicalType,
                     notes = notes.trim()
                 )
             )
             _selectedFood.value = SelectedFoodPortion(
                 id = "custom_$insertedId",
                 title = cleanName,
-                foodType = foodType,
+                foodType = canonicalType,
                 kcalPer100g = clampedKcal,
-                sourceLabel = if (isGerman()) "Mein Futter" else "My food"
+                sourceLabel = if (isGerman()) "Mein Futter" else "My food",
+                species = species
             )
         }
     }
@@ -193,17 +200,20 @@ class FoodNutritionViewModel(
             title = item.displayName,
             foodType = item.foodType,
             kcalPer100g = item.kcalPer100g,
-            sourceLabel = if (isGerman()) "Markenkatalog" else "Brand catalog"
+            sourceLabel = if (isGerman()) "Markenkatalog" else "Brand catalog",
+            species = item.species.name
         )
     }
 
     fun selectCustomFood(food: CustomFoodEntity) {
+        val canonicalType = PetFoodCatalogEnglishData.normalizeFoodType(food.foodType)
         _selectedFood.value = SelectedFoodPortion(
             id = "custom_${food.id}",
             title = food.name,
-            foodType = food.foodType,
+            foodType = canonicalType,
             kcalPer100g = food.kcalPer100g,
-            sourceLabel = if (isGerman()) "Mein Futter" else "My food"
+            sourceLabel = if (isGerman()) "Mein Futter" else "My food",
+            species = food.species
         )
     }
 
@@ -258,11 +268,18 @@ class FoodNutritionViewModel(
     }
 
     private fun clearMismatchedBrandSelection(targetSpecies: PetSpecies) {
-        val currentSelected = _selectedFood.value
-        if (currentSelected != null && currentSelected.id.startsWith("brand_")) {
+        val currentSelected = _selectedFood.value ?: return
+        if (currentSelected.id.startsWith("brand_")) {
             val brandId = currentSelected.id.removePrefix("brand_")
             val brandItem = PetFoodCatalog.items.firstOrNull { it.id == brandId }
             if (brandItem != null && brandItem.species != targetSpecies) {
+                _selectedFood.value = null
+            }
+        } else if (currentSelected.id.startsWith("custom_")) {
+            val customId = currentSelected.id.removePrefix("custom_").toLongOrNull()
+            val customSpecies = currentSelected.species
+                ?: customId?.let { id -> customFoods.value.firstOrNull { it.id == id }?.species }
+            if ((customSpecies == "DOG" || customSpecies == "CAT") && customSpecies != targetSpecies.name) {
                 _selectedFood.value = null
             }
         }

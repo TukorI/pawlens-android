@@ -30,5 +30,6 @@ data class ParsedTierpassResult(
     val rawOcrText: String = "",
     val source: TierpassScanSource = TierpassScanSource.LOCAL_OCR,
     val providerLabel: String? = null,
-    val warningMessage: String? = null
+    val warningMessage: String? = null,
+    val scannedPageCount: Int = 1
 )

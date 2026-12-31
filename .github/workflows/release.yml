@@ -62,7 +62,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease -x test --no-daemon --stacktrace
 
-      - name: Rename APK and check IzzyOnDroid 30 MB size limit
+      - name: Rename APK and generate SHA-256 checksum
         id: apk
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
@@ -72,9 +72,34 @@ jobs:
           SIZE_BYTES=$(stat -c%s "$APK_OUT")
           SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / (1024 * 1024)}")
           echo "Built $APK_OUT (${SIZE_MB} MB)"
+          if [ "$SIZE_BYTES" -gt 31457280 ]; then
+            echo "::warning::Release APK (${SIZE_MB} MB) exceeds IzzyOnDroid's 30 MB guideline."
+          else
+            echo "APK size (${SIZE_MB} MB) is within IzzyOnDroid's 30 MB limit."
+          fi
           echo "apk_path=$APK_OUT" >> "$GITHUB_OUTPUT"
           sha256sum "$APK_OUT" > "${APK_OUT}.sha256"
           echo "sha_path=${APK_OUT}.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed per-ABI release APKs (smaller downloads)
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'pawlens-key' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease -PenableAbiSplits=true -x test --no-daemon --stacktrace
+          TAG_NAME="${GITHUB_REF_NAME}"
+          for ABI in arm64-v8a armeabi-v7a; do
+            SRC="app/build/outputs/apk/release/app-${ABI}-release.apk"
+            if [ -f "$SRC" ]; then
+              OUT="pawlens-${TAG_NAME}-${ABI}.apk"
+              cp "$SRC" "$OUT"
+              sha256sum "$OUT" > "${OUT}.sha256"
+              SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $(stat -c%s "$OUT") / (1024 * 1024)}")
+              echo "Built $OUT (${SIZE_MB} MB)"
+            fi
+          done
 
       - name: Clean up temporary keystore
         if: always()
@@ -85,8 +110,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            "${{ steps.apk.outputs.apk_path }}" \
-            "${{ steps.apk.outputs.sha_path }}" \
-            --title "PawLens ${GITHUB_REF_NAME}" \
-            --generate-notes
+          ASSETS=("${{ steps.apk.outputs.apk_path }}" "${{ steps.apk.outputs.sha_path }}")
+          for F in pawlens-${GITHUB_REF_NAME}-arm64-v8a.apk pawlens-${GITHUB_REF_NAME}-arm64-v8a.apk.sha256 \
+                   pawlens-${GITHUB_REF_NAME}-armeabi-v7a.apk pawlens-${GITHUB_REF_NAME}-armeabi-v7a.apk.sha256; do
+            if [ -f "$F" ]; then ASSETS+=("$F"); fi
+          done
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${ASSETS[@]}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${ASSETS[@]}" \
+              --title "PawLens ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi

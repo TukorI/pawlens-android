@@ -249,6 +249,8 @@ class ScannerViewModel(
                             breedName = matchedBreed?.nameGerman ?: updated.breed.ifBlank { null },
                             tail = if (updatedSpecies == PetSpecies.DOG) TailPosture.NEUTRAL_LOOSE else TailPosture.QUESTION_MARK_UP
                         )
+                        _analysisResult.value = null
+                        _savedScanSuccess.value = false
                     } else {
                         _observation.value = _observation.value.copy(
                             breedName = matchedBreed?.nameGerman ?: updated.breed.ifBlank { null }

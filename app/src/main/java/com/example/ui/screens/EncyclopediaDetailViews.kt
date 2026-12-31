@@ -167,6 +167,7 @@ internal fun BreedDetailView(
     onBack: () -> Unit,
     onFetchWikipedia: (String) -> Unit,
     modifier: Modifier = Modifier,
+    liveSearchNoResult: Boolean = false,
     onOpenSettings: () -> Unit = {}
 ) {
     BackHandler { onBack() }
@@ -399,6 +400,14 @@ internal fun BreedDetailView(
                             color = MaterialTheme.colorScheme.primary
                         )
                     } else {
+                        if (liveSearchNoResult) {
+                            Text(
+                                text = stringResource(R.string.encyclopedia_live_search_no_result),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
                         Button(
                             onClick = { onFetchWikipedia(breed.wikipediaTitle) },
                             shape = RoundedCornerShape(10.dp)

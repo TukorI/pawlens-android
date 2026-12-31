@@ -20,7 +20,11 @@ object OcrImagePreprocessor {
      * so faint ink, yellow passport paper, and soft shadows become crisp dark-on-light text.
      */
     fun enhanceContrastGrayscale(source: Bitmap): Bitmap {
-        val working = downscaleIfNeeded(ensureArgbCopy(source), MAX_OCR_EDGE_PX)
+        val argbCopy = ensureArgbCopy(source)
+        val working = downscaleIfNeeded(argbCopy, MAX_OCR_EDGE_PX)
+        if (working !== argbCopy && argbCopy !== source && !argbCopy.isRecycled) {
+            argbCopy.recycle()
+        }
         val width = working.width
         val height = working.height
         val total = width * height

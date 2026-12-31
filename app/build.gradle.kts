@@ -13,8 +13,8 @@ android {
     applicationId = "com.aistudio.pawlens.kxmpzq"
     minSdk = 24
     targetSdk = 37
-    versionCode = 3
-    versionName = "1.2.0"
+    versionCode = 5
+    versionName = "1.3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -37,11 +37,14 @@ android {
 
   buildTypes {
     release {
-      isCrunchPngs = false
+      isCrunchPngs = true
       isMinifyEnabled = true
       isShrinkResources = true
-      ndk {
-        abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+      val enableAbiSplits = project.findProperty("enableAbiSplits")?.toString()?.toBoolean() == true
+      if (!enableAbiSplits) {
+        ndk {
+          abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
       }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
@@ -56,6 +59,16 @@ android {
     jniLibs {
       useLegacyPackaging = true
     }
+    resources {
+      excludes += setOf(
+        "META-INF/AL2.0",
+        "META-INF/LGPL2.1",
+        "META-INF/*.version",
+        "META-INF/com/android/build/gradle/app-metadata.properties",
+        "DebugProbesKt.bin",
+        "kotlin-tooling-metadata.json"
+      )
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -66,12 +79,23 @@ android {
     buildConfig = true
   }
   androidResources {
-    noCompress += listOf("tflite", "traineddata")
+    noCompress += listOf("tflite")
+    localeFilters += listOf("de", "en")
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = false
+  }
+  if (project.findProperty("enableAbiSplits")?.toString()?.toBoolean() == true) {
+    splits {
+      abi {
+        isEnable = true
+        reset()
+        include("arm64-v8a", "armeabi-v7a")
+        isUniversalApk = false
+      }
+    }
   }
 }
 

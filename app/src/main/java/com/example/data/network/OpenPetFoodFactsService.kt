@@ -66,7 +66,7 @@ class OpenPetFoodFactsService {
             val encoded = URLEncoder.encode(cleaned, "UTF-8")
             val url = "https://world.openpetfoodfacts.org/cgi/search.pl" +
                 "?search_terms=$encoded&search_simple=1&action=process&json=1&page_size=12" +
-                "&fields=code,product_name,product_name_de,brands,quantity,nutriments,categories_tags"
+                "&fields=code,product_name,product_name_de,product_name_en,brands,quantity,nutriments,categories_tags"
 
             val request = Request.Builder()
                 .url(url)
@@ -88,7 +88,7 @@ class OpenPetFoodFactsService {
                             if (isGerman) "Antwort zu groß oder leer." else "Response too large or empty."
                         )
                     )
-                Result.success(parseSearchResponse(body))
+                Result.success(parseSearchResponse(body, isGerman = isGerman))
             }
         } catch (ce: CancellationException) {
             throw ce
@@ -107,7 +107,7 @@ class OpenPetFoodFactsService {
 
         try {
             val url = "https://world.openpetfoodfacts.org/api/v2/product/$cleanCode.json" +
-                "?fields=code,product_name,product_name_de,brands,quantity,nutriments,categories_tags"
+                "?fields=code,product_name,product_name_de,product_name_en,brands,quantity,nutriments,categories_tags"
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
@@ -127,7 +127,7 @@ class OpenPetFoodFactsService {
                 val root = runCatching { JSONObject(body) }.getOrNull() ?: return@withContext Result.success(null)
                 if (root.optInt("status", 0) != 1) return@withContext Result.success(null)
                 val productObj = root.optJSONObject("product") ?: return@withContext Result.success(null)
-                Result.success(parseProductJson(productObj))
+                Result.success(parseProductJson(productObj, isGerman = isGerman))
             }
         } catch (ce: CancellationException) {
             throw ce
@@ -141,14 +141,14 @@ class OpenPetFoodFactsService {
         private const val USER_AGENT = "PawLensAndroid/1.0 (OpenSource Pet Companion; Apache-2.0)"
         private const val MAX_RESPONSE_BYTES = 512 * 1024
 
-        internal fun parseSearchResponse(rawJson: String): List<OpenPetFoodProduct> {
+        internal fun parseSearchResponse(rawJson: String, isGerman: Boolean = true): List<OpenPetFoodProduct> {
             val root = runCatching { JSONObject(rawJson) }.getOrNull() ?: return emptyList()
             val arr = root.optJSONArray("products") ?: return emptyList()
             val results = mutableListOf<OpenPetFoodProduct>()
             val seenTitles = mutableSetOf<String>()
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                val parsed = parseProductJson(obj) ?: continue
+                val parsed = parseProductJson(obj, isGerman = isGerman) ?: continue
                 val dedupKey = parsed.displayTitle.lowercase()
                 if (seenTitles.add(dedupKey)) {
                     results.add(parsed)
@@ -164,12 +164,17 @@ class OpenPetFoodFactsService {
             }
         }
 
-        internal fun parseProductJson(obj: JSONObject): OpenPetFoodProduct? {
+        internal fun parseProductJson(obj: JSONObject, isGerman: Boolean = true): OpenPetFoodProduct? {
             val code = obj.optString("code", "").trim()
             val brand = obj.optString("brands", "").split(",").firstOrNull().orEmpty().trim()
             val nameDe = obj.optString("product_name_de", "").trim()
+            val nameEn = obj.optString("product_name_en", "").trim()
             val nameGeneric = obj.optString("product_name", "").trim()
-            val productName = nameDe.ifBlank { nameGeneric }
+            val productName = if (isGerman) {
+                nameDe.ifBlank { nameGeneric }.ifBlank { nameEn }
+            } else {
+                nameEn.ifBlank { nameGeneric }.ifBlank { nameDe }
+            }
             if (productName.isBlank() && brand.isBlank()) return null
 
             val quantity = obj.optString("quantity", "").trim().ifBlank { null }

@@ -2,6 +2,19 @@
 
 Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) werden in dieser Datei dokumentiert.
 
+## [1.3.0] (`versionCode = 5`) – Notfall-Tools, StIKo-Vet-Vorlagen, Mehrseiten-Scan & schlanke APK
+- **Offline-Impfkalender-Vorlagen (StIKo Vet)**: Vorlagen für Welpen, erwachsene Hunde, Kitten sowie Wohnungs- und Freigänger-Katzen mit wählbarem Stichtag, Duplikat-Erkennung und automatischer Planung lokaler Erinnerungen.
+- **Notfall-Steckbrief & tiefere Notfall-UX**: Scannbarer Offline-QR-Code (ZXing) mit automatischer Bildschirm-Helligkeitserhöhung (beim Schließen sicher zurückgesetzt), Export/Teilen als 9:16-Sperrbildschirm-PNG sowie 1-Tipp-Karten-Shortcut zur Tierarztpraxis (`geo:`).
+- **Gewichtsabhängiger Gift-Dosis-Rechner**: Offline-Erste-Hilfe-Einschätzung nach Tiergewicht & Tierart (Zartbitter-/Vollmilchschokolade, Backkakao, Xylit, Trauben/Rosinen, Ibuprofen, Paracetamol, Zwiebel, Koffein) mit klarer Notfall-Ampel und Warnhinweis.
+- **Mehrseitiger EU-Impfpass-Scan**: Mehrere Pass- oder Impfaufkleber-Seiten nacheinander scannen und in einer deduplizierten Gesamtprüfung übernehmen (gelöschte Einträge bleiben verworfen, fehlende Stammdaten von Folgeseiten werden ergänzt).
+- **Kalender-Export (`.ics`)**: Einzelne Termine oder alle anstehenden Erinnerungen eines Tiers als RFC-5545-konforme `.ics`-Datei direkt in jede Kalender-App (Etar, DAVx5, Nextcloud usw.) öffnen oder per SAF speichern.
+- **Backup-Erinnerung & Import-Vorschau**: Lokale 30-Tage-Backup-Erinnerung in den Einstellungen sowie detaillierte ZIP-/JSON-Import-Vorschau mit Wahl zwischen **Hinzufügen** (Zusammenführen) und **Ersetzen** (inkl. vollständiger Foto-/Banner-Bereinigung).
+- **APK-Größenoptimierung & optionale ABI-Splits**: WebP-Umstellung gebündelter Hero-Grafiken (`1,38 MB → 724 KB`), komprimiertes OCR-Sprachmodell, `de`/`en`-Sprachfilter und opt-in `-PenableAbiSplits=true` für separate `arm64-v8a`-/`armeabi-v7a`-Release-APKs neben dem Universal-Build.
+- **Qualität & Fehlerbehebungen**: Präziserer Gassi-Wetter-Check (Glatteis/gefrierender Nieselregen), fehlerfreie Offline-Ratgeber-Erkennung, geschützte Stammdaten beim Tierpass-Import und sauberer DE/EN-Sprachwechsel.
+
+## [1.2.1] (`versionCode = 4`) – Release Tag Synchronization Fix
+- **GitHub Release Fix**: Bumped version to 1.2.1 to cleanly trigger a fresh automated GitHub Actions release build without tag-collision errors.
+
 ## [1.2.0] (`versionCode = 3`) – Stable Release & Build Pipeline Optimization
 - **Build Pipeline & Release Automation**: Removed APK size limit check blocks and configured release builds to skip external remote test compilation (`-x test`) to bypass Maven Central rate limits (HTTP 429) during GitHub Actions builds.
 - **Full Bilingual Support & Bugfixes**: Ensured complete DE/EN consistency across UI states, OCR, and nutrition logic.

@@ -95,14 +95,14 @@ internal fun BarcodeScannerDialog(
         permissionRequested = true
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
-
     val hasCameraHardware = remember(context) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    }
+
+    LaunchedEffect(hasCameraHardware) {
+        if (hasCameraHardware && !hasCameraPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
 
     Dialog(

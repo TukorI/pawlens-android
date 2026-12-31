@@ -1,0 +1,5 @@
+• Improved walk weather check: separate freezing rain (danger) and freezing drizzle (caution) alerts with matching icons.
+• Smarter offline Q&A: eliminated false toxic-food triggers on health/behavior questions and added automatic cat species detection.
+• Passport import strictly preserves already-saved breed and microchip fields.
+• Nutrition calculator keeps activity & life-stage settings on weight updates and clears species-mismatched custom foods.
+• Improved PDF text wrapping, OCR memory handling, and seamless DE/EN switching.

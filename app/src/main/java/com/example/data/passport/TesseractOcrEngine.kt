@@ -2,6 +2,7 @@ package com.example.data.passport
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.example.BuildConfig
 import com.example.data.privacy.AppLanguageStore
 import com.googlecode.tesseract.android.TessBaseAPI
 import kotlinx.coroutines.CancellationException
@@ -152,13 +153,17 @@ class TesseractOcrEngine(
                 }
             }
             val targetFile = File(tessDir, "$LANGUAGE_CODE.traineddata")
+            val versionFile = File(tessDir, "$LANGUAGE_CODE.traineddata.version")
+            val currentVersion = BuildConfig.VERSION_CODE.toString()
             val expectedAssetSize = readAssetLengthOrNull()
 
             val upToDate = when {
                 expectedAssetSize != null && expectedAssetSize > 0L ->
                     targetFile.exists() && targetFile.length() == expectedAssetSize
                 else ->
-                    targetFile.exists() && targetFile.length() > MIN_VALID_TRAINEDDATA_BYTES
+                    targetFile.exists() &&
+                        targetFile.length() > MIN_VALID_TRAINEDDATA_BYTES &&
+                        runCatching { versionFile.readText().trim() == currentVersion }.getOrDefault(false)
             }
             if (upToDate) {
                 return rootDir
@@ -181,6 +186,7 @@ class TesseractOcrEngine(
                     tmpFile.copyTo(targetFile, overwrite = true)
                     tmpFile.delete()
                 }
+                runCatching { versionFile.writeText(currentVersion) }
                 return rootDir
             } finally {
                 if (tmpFile.exists()) tmpFile.delete()
