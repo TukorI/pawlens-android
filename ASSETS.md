@@ -1,6 +1,6 @@
 # Assets & Herkunftsnachweise (PawLens)
 
-Dieses Dokument listet alle mitgelieferten Grafik-, Schrift- und Sprachmodell-Dateien von **PawLens** (`com.aistudio.pawlens.kxmpzq`) samt Lizenz und Herkunft auf.
+Dieses Dokument listet alle mitgelieferten Grafik-, Schrift- und Sprachmodell-Dateien von **PawLens** (`app.pawlens.android`) samt Lizenz und Herkunft auf.
 
 ## Mitgelieferte Grafik-Assets
 

@@ -1,6 +1,6 @@
 # Google Play Store Checkliste & Store-Texte (PawLens)
 
-Diese Datei enthält alle vorbereiteten Texte, Antworten für die Play-Console-Formulare sowie die konkrete Schritt-für-Schritt-Anleitung für **PawLens** (`com.aistudio.pawlens.kxmpzq`).
+Diese Datei enthält alle vorbereiteten Texte, Antworten für die Play-Console-Formulare sowie die konkrete Schritt-für-Schritt-Anleitung für **PawLens** (`app.pawlens.android`).
 
 ---
 

@@ -10,7 +10,7 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.pawlens.kxmpzq"
+    applicationId = "app.pawlens.android"
     minSdk = 24
     targetSdk = 37
     versionCode = 5

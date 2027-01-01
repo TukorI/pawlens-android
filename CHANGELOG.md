@@ -1,6 +1,6 @@
 # Changelog
 
-Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) werden in dieser Datei dokumentiert.
+Alle wesentlichen Änderungen an **PawLens** (`app.pawlens.android`) werden in dieser Datei dokumentiert.
 
 ## [1.3.0] (`versionCode = 5`) – Notfall-Tools, StIKo-Vet-Vorlagen, Mehrseiten-Scan & schlanke APK
 - **Offline-Impfkalender-Vorlagen (StIKo Vet)**: Vorlagen für Welpen, erwachsene Hunde, Kitten sowie Wohnungs- und Freigänger-Katzen mit wählbarem Stichtag, Duplikat-Erkennung und automatischer Planung lokaler Erinnerungen.
