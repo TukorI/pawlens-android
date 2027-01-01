@@ -94,3 +94,27 @@ interface FoodDao {
     @Query("DELETE FROM custom_foods")
     suspend fun clearCustomFoods()
 }
+
+@Dao
+interface MedicationDao {
+    @Query("SELECT * FROM medications WHERE petId = :petId ORDER BY isActive DESC, name ASC")
+    fun getMedicationsForPet(petId: Long): Flow<List<MedicationEntity>>
+
+    @Query("SELECT * FROM medications ORDER BY petId ASC, name ASC")
+    suspend fun getAllMedicationsOnce(): List<MedicationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMedication(medication: MedicationEntity): Long
+
+    @Update
+    suspend fun updateMedication(medication: MedicationEntity)
+
+    @Delete
+    suspend fun deleteMedication(medication: MedicationEntity)
+
+    @Query("DELETE FROM medications WHERE petId = :petId")
+    suspend fun deleteMedicationsForPet(petId: Long)
+
+    @Query("DELETE FROM medications")
+    suspend fun clearMedications()
+}

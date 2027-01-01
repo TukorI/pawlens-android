@@ -2,7 +2,7 @@
 """
 Trainiert ein lizenzsauberes Offline-Rassenmodell für PawLens (Hunde & Katzen).
 
-Standard (empfohlen & lizenzsauber für F-Droid / IzzyOnDroid):
+Standard (empfohlen & lizenzsauber für öffentliche Releases):
   - Nur Oxford-IIIT Pet (37 Rassen: 12 Katzen + 25 Hunde)
   - Lizenz des Datensatzes: CC BY-SA 4.0
   - Ergebnis: ~3–4 MB großes INT8-.tflite-Modell mit eingebetteten Metadaten
@@ -182,7 +182,7 @@ def load_and_merge_datasets(
 
     print(
         "WARNUNG: --include-stanford-dogs aktiviert. Stanford Dogs basiert auf ImageNet "
-        "(Non-Commercial/Forschung) – bitte NICHT ungeprüft in öffentliche App-Store-/F-Droid-Builds aufnehmen!"
+        "(Non-Commercial/Forschung) – bitte NICHT ungeprüft in öffentliche App-Store-Releases aufnehmen!"
     )
     print("Lade Stanford Dogs (120 Hunderassen) …")
     sd_train, sd_info = tfds.load(
@@ -334,7 +334,7 @@ def write_license_notice(output_dir: Path, include_stanford_dogs: bool, num_clas
             "\n"
             "Hinweis: Dieses Modell enthält ausschließlich Daten aus Oxford-IIIT Pet\n"
             "(kein Stanford Dogs / ImageNet-Feintuning-Datensatz) und ist bei korrekter\n"
-            "Quellenangabe für Open-Source-Apps (inkl. F-Droid / IzzyOnDroid) geeignet.\n"
+            "Quellenangabe für öffentliche Open-Source-Apps geeignet.\n"
         )
     else:
         text = (
@@ -345,7 +345,7 @@ def write_license_notice(output_dir: Path, include_stanford_dogs: bool, num_clas
             "\n"
             "WARNUNG: Stanford Dogs basiert auf ImageNet-Bildern (Forschung / nicht-kommerziell).\n"
             "Dieses Modell ist nur für private Tests bestimmt und sollte nicht fest in eine\n"
-            "öffentliche App (F-Droid / IzzyOnDroid / Play Store) integriert werden.\n"
+            "öffentliche App (GitHub Release / Play Store) integriert werden.\n"
         )
     license_path.write_text(text, encoding="utf-8")
     print(f"Lizenzhinweis geschrieben: {license_path}")

@@ -12,6 +12,7 @@ import com.example.data.backup.BackupPreferencesStore
 import com.example.data.backup.BackupPreviewInfo
 import com.example.data.backup.DataBackupManager
 import com.example.data.local.HealthEntryEntity
+import com.example.data.local.MedicationEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.network.NearbyPlace
 import com.example.data.network.NearbyPlaceCategory
@@ -31,11 +32,9 @@ import com.example.data.privacy.PrivacyPreferences
 import com.example.data.privacy.ThemePreferenceStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
-import com.example.data.pro.ProAccessManager
-import com.example.data.pro.ProAccessState
-import com.example.data.pro.ProFeatureReason
 import com.example.data.reminders.CalendarIcsExporter
 import com.example.data.reminders.HealthReminderScheduler
+import com.example.data.reminders.MedicationPlannerHelper
 import com.example.data.reminders.RecurringReminderHelper
 import com.example.data.reminders.VaccinationScheduleTemplates
 import com.example.data.reminders.VaccineScheduleItem
@@ -73,7 +72,6 @@ data class PendingBackupImport(
 class PetProfileViewModel(
     private val petRepository: PetRepository,
     context: Context,
-    private val proAccessManager: ProAccessManager = ProAccessManager(context.applicationContext),
     private val tierpassCoordinator: TierpassScanCoordinator = TierpassScanCoordinator(context.applicationContext),
     private val openStreetMapService: OpenStreetMapService = OpenStreetMapService(),
     private val walkWeatherService: WalkWeatherService = WalkWeatherService(openStreetMapService)
@@ -134,9 +132,6 @@ class PetProfileViewModel(
     private var weatherJob: Job? = null
     private var weatherRequestId: Int = 0
 
-    val proState: StateFlow<ProAccessState> = proAccessManager.state
-    val proPromptReason: StateFlow<ProFeatureReason?> = proAccessManager.promptReason
-
     val profiles: StateFlow<List<PetProfileEntity>> = petRepository.allProfiles
         .stateIn(
             scope = viewModelScope,
@@ -151,6 +146,20 @@ class PetProfileViewModel(
         .flatMapLatest { pet ->
             if (pet != null) {
                 petRepository.getHealthEntries(pet.id)
+            } else {
+                flowOf(emptyList())
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    val petMedications: StateFlow<List<MedicationEntity>> = _selectedPet
+        .flatMapLatest { pet ->
+            if (pet != null) {
+                petRepository.getMedications(pet.id)
             } else {
                 flowOf(emptyList())
             }
@@ -235,13 +244,6 @@ class PetProfileViewModel(
     fun clearBackupMessage() {
         _backupMessage.value = null
     }
-
-    // All features are permanently free (FOSS policy); keep capability helpers for ViewModel callers.
-    fun canCreatePetProfile(existingCount: Int = profiles.value.size): Boolean =
-        proAccessManager.canCreatePetProfile(existingCount)
-
-    fun canAddHealthEntry(existingCount: Int = petHealthEntries.value.size): Boolean =
-        proAccessManager.canAddHealthEntry(existingCount)
 
     fun refreshPrivacySettings() {
         val enabled = privacyPreferences.liveSearchEnabled
@@ -442,11 +444,6 @@ class PetProfileViewModel(
         val sanitized = profile.copy(name = cleanName, weightKg = safeWeight)
         viewModelScope.launch {
             if (sanitized.id == 0L) {
-                val existingCount = petRepository.allProfiles.first().size
-                if (!proAccessManager.canCreatePetProfile(existingCount)) {
-                    proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PETS)
-                    return@launch
-                }
                 val newId = petRepository.saveProfile(sanitized)
                 _selectedPet.value = sanitized.copy(id = newId)
             } else {
@@ -488,11 +485,6 @@ class PetProfileViewModel(
 
     fun addHealthEntry(entry: HealthEntryEntity) {
         viewModelScope.launch {
-            val existingCount = petRepository.getHealthEntries(entry.petId).first().size
-            if (!proAccessManager.canAddHealthEntry(existingCount)) {
-                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_HEALTH_ENTRIES)
-                return@launch
-            }
             val newId = petRepository.saveHealthEntry(entry)
             if (entry.category == "GEWICHT" && entry.weightValue != null) {
                 syncLatestWeightToPetProfile(entry.petId)
@@ -776,24 +768,6 @@ class PetProfileViewModel(
         )
         if (targetExistingPet == null && sanitizedDraft.name.isEmpty()) return
         viewModelScope.launch {
-            val activeList = petRepository.allProfiles.first()
-            if (targetExistingPet == null && !proAccessManager.canCreatePetProfile(activeList.size)) {
-                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PETS)
-                return@launch
-            }
-
-            val existingEntriesCount = if (targetExistingPet != null) {
-                petRepository.getHealthEntries(targetExistingPet.id).first().size
-            } else {
-                0
-            }
-            if (selectedEntries.isNotEmpty() &&
-                !proAccessManager.canAddHealthEntry(existingEntriesCount + selectedEntries.size - 1)
-            ) {
-                proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_HEALTH_ENTRIES)
-                return@launch
-            }
-
             val resolvedPetId: Long
             val resolvedPetName: String
             if (targetExistingPet == null) {
@@ -862,12 +836,14 @@ class PetProfileViewModel(
                 _backupIsError.value = false
                 if (german) {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} Medikamente" else ""
                     val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
-                    _backupMessage.value = "ZIP-Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+                    _backupMessage.value = "ZIP-Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$medSuffix$photoSuffix)."
                 } else {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} medications" else ""
                     val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} photos" else ""
-                    _backupMessage.value = "ZIP backup exported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$photoSuffix)."
+                    _backupMessage.value = "ZIP backup exported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$medSuffix$photoSuffix)."
                 }
             }.onFailure { err ->
                 _backupIsError.value = true
@@ -924,12 +900,14 @@ class PetProfileViewModel(
                 _backupIsError.value = false
                 if (german) {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} Medikamente" else ""
                     val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} Fotos" else ""
-                    _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$photoSuffix)."
+                    _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$medSuffix$photoSuffix)."
                 } else {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} medications" else ""
                     val photoSuffix = if (summary.photoCount > 0) ", ${summary.photoCount} photos" else ""
-                    _backupMessage.value = "Backup imported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$photoSuffix)."
+                    _backupMessage.value = "Backup imported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$medSuffix$photoSuffix)."
                 }
             }.onFailure { err ->
                 _backupIsError.value = true
@@ -943,10 +921,6 @@ class PetProfileViewModel(
     }
 
     fun exportJsonBackup(targetUri: Uri) {
-        if (!proAccessManager.canUseJsonBackup()) {
-            proAccessManager.requestProPrompt(ProFeatureReason.JSON_BACKUP)
-            return
-        }
         viewModelScope.launch {
             val german = isGerman()
             val result = backupManager.exportJsonBackup(targetUri)
@@ -957,10 +931,12 @@ class PetProfileViewModel(
                 _backupIsError.value = false
                 if (german) {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
-                    _backupMessage.value = "Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} Medikamente" else ""
+                    _backupMessage.value = "Backup exportiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$medSuffix)."
                 } else {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
-                    _backupMessage.value = "Backup exported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix)."
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} medications" else ""
+                    _backupMessage.value = "Backup exported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$medSuffix)."
                 }
             }.onFailure { err ->
                 _backupIsError.value = true
@@ -974,10 +950,6 @@ class PetProfileViewModel(
     }
 
     fun importJsonBackup(sourceUri: Uri) {
-        if (!proAccessManager.canUseJsonBackup()) {
-            proAccessManager.requestProPrompt(ProFeatureReason.JSON_BACKUP)
-            return
-        }
         viewModelScope.launch {
             val german = isGerman()
             val result = backupManager.importJsonBackup(sourceUri)
@@ -986,10 +958,12 @@ class PetProfileViewModel(
                 _backupIsError.value = false
                 if (german) {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} eigene Futter" else ""
-                    _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix)."
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} Medikamente" else ""
+                    _backupMessage.value = "Backup importiert (${summary.profileCount} Profile, ${summary.healthEntryCount} Einträge, ${summary.scanCount} Scans$foodSuffix$medSuffix)."
                 } else {
                     val foodSuffix = if (summary.customFoodCount > 0) ", ${summary.customFoodCount} custom foods" else ""
-                    _backupMessage.value = "Backup imported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix)."
+                    val medSuffix = if (summary.medicationCount > 0) ", ${summary.medicationCount} medications" else ""
+                    _backupMessage.value = "Backup imported (${summary.profileCount} profiles, ${summary.healthEntryCount} records, ${summary.scanCount} scans$foodSuffix$medSuffix)."
                 }
             }.onFailure { err ->
                 _backupIsError.value = true
@@ -1002,11 +976,42 @@ class PetProfileViewModel(
         }
     }
 
-    fun exportPetPassportPdf(targetUri: Uri) {
-        if (!proAccessManager.canExportPdf()) {
-            proAccessManager.requestProPrompt(ProFeatureReason.PDF_EXPORT)
-            return
+    fun saveMedication(medication: MedicationEntity) {
+        val cleanName = medication.name.trim()
+        if (cleanName.isEmpty()) return
+        val sanitized = medication.copy(
+            name = cleanName.take(80),
+            dosage = medication.dosage.trim().take(80),
+            schedule = MedicationPlannerHelper.normalizeSchedule(medication.schedule),
+            notes = medication.notes.trim().take(300)
+        )
+        viewModelScope.launch {
+            if (sanitized.id == 0L) {
+                petRepository.saveMedication(sanitized)
+            } else {
+                petRepository.updateMedication(sanitized)
+            }
         }
+    }
+
+    fun deleteMedication(medication: MedicationEntity) {
+        viewModelScope.launch {
+            petRepository.deleteMedication(medication)
+        }
+    }
+
+    fun toggleMedicationSlot(
+        medication: MedicationEntity,
+        slot: String,
+        isoDate: String = MedicationPlannerHelper.todayIsoDate()
+    ) {
+        val updated = MedicationPlannerHelper.toggleMedicationSlot(medication, slot, isoDate)
+        viewModelScope.launch {
+            petRepository.updateMedication(updated)
+        }
+    }
+
+    fun exportPetPassportPdf(targetUri: Uri) {
         val pet = _selectedPet.value ?: return
         viewModelScope.launch {
             val german = isGerman()
@@ -1048,7 +1053,6 @@ class PetProfileViewModel(
                 vetStore.clear()
                 backupMetaStore.clear()
             }
-            proAccessManager.clearAll()
             inspectBackupJob?.cancel()
             _lastBackupTimestampMillis.value = 0L
             _lastBackupFormat.value = ""

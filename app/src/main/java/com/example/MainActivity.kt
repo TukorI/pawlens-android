@@ -17,7 +17,6 @@ import com.example.data.ai.LocalEthologyAiRepository
 import com.example.data.local.AppDatabase
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.AppThemeMode
-import com.example.data.pro.ProAccessManager
 import com.example.data.repository.PetRepository
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.theme.PawLensTheme
@@ -41,9 +40,9 @@ class MainActivity : ComponentActivity() {
             petDao = database.petDao(),
             scanDao = database.behaviorScanDao(),
             healthDao = database.healthEntryDao(),
-            foodDao = database.foodDao()
+            foodDao = database.foodDao(),
+            medicationDao = database.medicationDao()
         )
-        val proAccessManager = ProAccessManager(appContext)
 
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -53,8 +52,7 @@ class MainActivity : ComponentActivity() {
                         ScannerViewModel(
                             petRepository = petRepository,
                             aiRepository = LocalEthologyAiRepository(appContext),
-                            context = appContext,
-                            proAccessManager = proAccessManager
+                            context = appContext
                         ) as T
                     }
                     modelClass.isAssignableFrom(FoodNutritionViewModel::class.java) -> {
@@ -67,8 +65,7 @@ class MainActivity : ComponentActivity() {
                     modelClass.isAssignableFrom(PetProfileViewModel::class.java) -> {
                         PetProfileViewModel(
                             petRepository = petRepository,
-                            context = appContext,
-                            proAccessManager = proAccessManager
+                            context = appContext
                         ) as T
                     }
                     modelClass.isAssignableFrom(EncyclopediaViewModel::class.java) -> {

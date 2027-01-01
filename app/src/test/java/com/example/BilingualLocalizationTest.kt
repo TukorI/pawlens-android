@@ -23,8 +23,6 @@ import com.example.data.local.PetProfileEntity
 import com.example.data.network.OpenVisionService
 import com.example.data.passport.TierpassParser
 import com.example.data.privacy.PetPhotoStore
-import com.example.data.pro.ProAccessManager
-import com.example.data.pro.ProPreferencesStore
 import com.example.data.repository.PetRepository
 import com.example.ui.viewmodel.FoodNutritionViewModel
 import com.example.ui.viewmodel.PetProfileViewModel
@@ -381,9 +379,6 @@ class BilingualLocalizationTest {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        val store = ProPreferencesStore(context)
-        store.clearAll()
-        val proManager = ProAccessManager(context, isDebugBuild = true, store = store)
 
         suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
             val deadline = System.currentTimeMillis() + timeoutMs
@@ -427,8 +422,7 @@ class BilingualLocalizationTest {
 
             val vm = PetProfileViewModel(
                 petRepository = repo,
-                context = context,
-                proAccessManager = proManager
+                context = context
             )
             awaitCondition { repo.allProfiles.first().isNotEmpty() }
 
@@ -442,7 +436,6 @@ class BilingualLocalizationTest {
             val updatedPet = repo.allProfiles.first().first { it.id == petId }
             assertEquals(10.0, updatedPet.weightKg, 0.01)
         } finally {
-            store.clearAll()
             db.close()
         }
     }
@@ -607,9 +600,6 @@ class BilingualLocalizationTest {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        val store = ProPreferencesStore(context)
-        store.clearAll()
-        val proManager = ProAccessManager(context, isDebugBuild = true, store = store)
 
         suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
             val deadline = System.currentTimeMillis() + timeoutMs
@@ -653,8 +643,7 @@ class BilingualLocalizationTest {
 
             val vm = PetProfileViewModel(
                 petRepository = repo,
-                context = context,
-                proAccessManager = proManager
+                context = context
             )
             awaitCondition { repo.allProfiles.first().isNotEmpty() }
 
@@ -668,7 +657,6 @@ class BilingualLocalizationTest {
             val petAfter = repo.allProfiles.first().first { it.id == petId }
             assertEquals(12.5, petAfter.weightKg, 0.01)
         } finally {
-            store.clearAll()
             db.close()
         }
     }
@@ -817,14 +805,11 @@ class BilingualLocalizationTest {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        val store = ProPreferencesStore(context)
-        store.clearAll()
-        val proManager = ProAccessManager(context, isDebugBuild = true, store = store)
         try {
-            val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao())
+            val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao(), db.medicationDao())
             val savedId = repo.saveProfile(puppy.copy(id = 0))
             val savedPet = puppy.copy(id = savedId)
-            val vm = PetProfileViewModel(repo, context, proManager)
+            val vm = PetProfileViewModel(repo, context)
             vm.applyVaccinationTemplate(savedPet, adultDogTemplate.items.take(2), baseDateMillis = now)
 
             val deadline = System.currentTimeMillis() + 3_000L
@@ -836,7 +821,6 @@ class BilingualLocalizationTest {
             assertEquals(2, created.size)
             assertTrue(created.all { it.nextDueDate != null && it.nextDueDate > now })
         } finally {
-            store.clearAll()
             db.close()
         }
     }

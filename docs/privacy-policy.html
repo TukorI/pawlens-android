@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PawLens – Datenschutzerklärung / Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #f8f5ef;
+      --surface: #ffffff;
+      --border: #e5dfd3;
+      --text: #1f2421;
+      --muted: #5c635e;
+      --accent: #2d5a47;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 56px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.85rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    nav {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    nav a {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.35rem;
+      color: var(--accent);
+    }
+    h3 {
+      margin: 18px 0 6px;
+      font-size: 1.02rem;
+    }
+    p, li {
+      font-size: 0.96rem;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 6px 0 12px;
+    }
+    code {
+      background: #f1ece2;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    a { color: var(--accent); }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>PawLens – Datenschutzerklärung / Privacy Policy</h1>
+      <p class="subtitle">App-ID: <code>com.aistudio.pawlens.kxmpzq</code> · Stand / Effective date: 2026</p>
+      <nav aria-label="Language switch">
+        <a href="#de">Deutsch</a>
+        <a href="#en">English</a>
+      </nav>
+    </header>
+
+    <section id="de" lang="de">
+      <h2>Datenschutzerklärung (Deutsch)</h2>
+      <p>
+        <strong>PawLens</strong> ist eine datensparsame, werbefreie Open-Source-App (Apache-2.0) für Hunde- und Katzenhalter.
+        Der Schutz deiner Privatsphäre steht im Mittelpunkt: Die App funktioniert standardmäßig vollständig offline und überträgt
+        ohne dein aktives Zutun keinerlei Daten an uns oder Dritte.
+      </p>
+
+      <h3>1. Keine Datenerhebung durch den Entwickler</h3>
+      <ul>
+        <li>Kein Nutzerkonto, keine Registrierung und kein Login.</li>
+        <li>Keine Werbung, kein Tracking, keine Analyse-SDKs (kein Firebase, kein Google Analytics, kein Crashlytics).</li>
+        <li>Kein automatisches Cloud-Backup (<code>android:allowBackup="false"</code>).</li>
+      </ul>
+
+      <h3>2. Lokal auf deinem Gerät gespeicherte Daten</h3>
+      <p>
+        Alle Inhalte, die du in PawLens anlegst – Tierprofile, Fotos, Impf- und Gesundheitseinträge, Medikamentenpläne,
+        optionale Tierarztkosten, Gewichtsverläufe, Verhaltensnotizen, eigene Futtermittel sowie App-Einstellungen – werden
+        ausschließlich lokal auf deinem Gerät (in der privaten Room-SQLite-Datenbank und im internen App-Speicher) abgelegt.
+      </p>
+      <p>
+        Optionale API-Schlüssel, die du selbst für externe Bilddienste einträgst, werden verschlüsselt über den Android Keystore
+        (AES-256-GCM) gespeichert.
+      </p>
+
+      <h3>3. Berechtigungen</h3>
+      <ul>
+        <li><strong>Kamera (<code>CAMERA</code>, optional):</strong> Wird ausschließlich bei Bedarf angefragt, wenn du den lokalen Offline-Barcode-Scanner öffnest (CameraX + ZXing). Es werden keine Kamerabilder gespeichert oder hochgeladen.</li>
+        <li><strong>Benachrichtigungen &amp; Neustart (<code>POST_NOTIFICATIONS</code>, <code>RECEIVE_BOOT_COMPLETED</code>):</strong> Nur für lokale Erinnerungen an Impfungen, Wurmkuren und Tierarzttermine.</li>
+        <li><strong>Vibration (<code>VIBRATE</code>):</strong> Haptisches Feedback in der Oberfläche.</li>
+        <li><strong>Internet (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>):</strong> Ausschließlich für optionale, standardmäßig deaktivierte Online-Dienste (siehe Punkt 4).</li>
+        <li><strong>Keine Standort- und keine breiten Speicherberechtigungen:</strong> Die App nutzt keinen GPS-Zugriff und verwendet für Fotos ausschließlich den Android Photo Picker bzw. das Android Storage Access Framework (SAF) für Exporte/Backups.</li>
+      </ul>
+
+      <h3>4. Optionale Online-Dienste (Opt-in, standardmäßig deaktiviert)</h3>
+      <p>
+        Erst wenn du in den <em>Einstellungen</em> ausdrücklich Online-Dienste aktivierst oder eine entsprechende Abfrage startest,
+        sendet die App direkte Anfragen an den jeweiligen Dienst:
+      </p>
+      <ul>
+        <li><strong>Wikipedia &amp; DuckDuckGo:</strong> Suchbegriffe für ergänzende Wissensabfragen.</li>
+        <li><strong>Open Pet Food Facts:</strong> Produktnamen oder gescannte EAN/UPC-Barcodes zur Nährwertsuche.</li>
+        <li><strong>OpenStreetMap (Nominatim &amp; Overpass API):</strong> Manuell eingegebene Postleitzahl oder Ortsname (ohne GPS) zur Suche nach Tierärzten, Kliniken und Hundewiesen.</li>
+        <li><strong>Open-Meteo:</strong> Manuell eingegebene Postleitzahl oder Ortsname (ohne GPS) für das Gassi-Wetter.</li>
+        <li><strong>Optionale Vision-Endpunkte (z. B. selbst gehostetes Ollama, OpenRouter, Mistral Pixtral, Hugging Face oder eigener Endpunkt):</strong> Nur wenn von dir manuell eingerichtet und ausgelöst; dabei wird das ausgewählte Foto an den von dir konfigurierten Endpunkt übertragen.</li>
+      </ul>
+      <p>Für diese externen Dienste gelten die Datenschutzbestimmungen der jeweiligen Anbieter.</p>
+
+      <h3>5. Datenlöschung &amp; Export</h3>
+      <p>
+        Du hast jederzeit die volle Kontrolle über deine Daten: Du kannst alle Einträge als PDF, JSON oder ZIP lokal exportieren
+        und sämtliche gespeicherten Daten jederzeit direkt in der App unter <em>Einstellungen → Alle persönlichen Daten löschen</em>
+        oder durch Deinstallation der App vollständig entfernen. Da keine Server-Daten existieren, bleiben keine Kopien zurück.
+      </p>
+
+      <h3>6. Hinweis zu Tiergesundheits-Informationen</h3>
+      <p>
+        Alle Angaben zu Verhalten, Giftstoffen, Dosierungsorientierungen, Impfintervallen und Fütterung dienen ausschließlich der
+        allgemeinen Information und ersetzen keine tierärztliche Beratung, Diagnose oder Behandlung.
+      </p>
+
+      <h3>7. Kontakt &amp; Quellcode</h3>
+      <p>
+        Quellcode &amp; Kontakt (Issues):
+        <a href="https://github.com/TukorI/pawlens-android" rel="noopener noreferrer">https://github.com/TukorI/pawlens-android</a>
+      </p>
+    </section>
+
+    <section id="en" lang="en">
+      <h2>Privacy Policy (English)</h2>
+      <p>
+        <strong>PawLens</strong> is an ad-free, privacy-first open-source app (Apache-2.0) for dog and cat owners.
+        By default, the app works completely offline and does not collect, track, or transmit personal data to the developer or third parties.
+      </p>
+
+      <h3>1. No Data Collection by the Developer</h3>
+      <ul>
+        <li>No account, registration, or sign-in required.</li>
+        <li>No ads, no trackers, and no analytics or crash-reporting SDKs (no Firebase, no Google Analytics, no AdMob).</li>
+        <li>No automatic cloud backup (<code>android:allowBackup="false"</code>).</li>
+      </ul>
+
+      <h3>2. Data Stored Locally on Your Device</h3>
+      <p>
+        All content you create in PawLens — pet profiles, photos, vaccination and health records, medication schedules,
+        optional vet expenses, weight history, behavior notes, custom foods, and app preferences — is stored exclusively
+        on your device inside the private Room SQLite database and internal app storage.
+      </p>
+      <p>
+        Any optional API keys you choose to configure for external vision endpoints are encrypted using the Android Keystore
+        (AES-256-GCM).
+      </p>
+
+      <h3>3. Permissions</h3>
+      <ul>
+        <li><strong>Camera (<code>CAMERA</code>, optional):</strong> Requested only on demand when opening the offline barcode scanner (CameraX + ZXing). Camera frames are processed locally and never stored or uploaded.</li>
+        <li><strong>Notifications &amp; Boot Completed (<code>POST_NOTIFICATIONS</code>, <code>RECEIVE_BOOT_COMPLETED</code>):</strong> Used solely to schedule and restore local vaccination, deworming, and vet reminders.</li>
+        <li><strong>Vibration (<code>VIBRATE</code>):</strong> Haptic feedback in the UI.</li>
+        <li><strong>Internet (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>):</strong> Used exclusively for optional online services disabled by default (see Section 4).</li>
+        <li><strong>No location or broad storage permissions:</strong> PawLens does not request GPS permissions and uses the Android Photo Picker and Storage Access Framework (SAF) for photo selection and backups.</li>
+      </ul>
+
+      <h3>4. Optional Online Services (Opt-In, Disabled by Default)</h3>
+      <p>
+        Network requests only happen if you explicitly enable online services in <em>Settings</em> or trigger an optional lookup:
+      </p>
+      <ul>
+        <li><strong>Wikipedia &amp; DuckDuckGo:</strong> Search terms for optional reference lookups.</li>
+        <li><strong>Open Pet Food Facts:</strong> Product names or scanned EAN/UPC barcodes to look up pet food nutrition data.</li>
+        <li><strong>OpenStreetMap (Nominatim &amp; Overpass API):</strong> Manually entered postal code or city (no GPS) to search for nearby vets, clinics, and dog parks.</li>
+        <li><strong>Open-Meteo:</strong> Manually entered postal code or city (no GPS) for walk-weather and paw-safety alerts.</li>
+        <li><strong>Optional Vision Endpoints (e.g., self-hosted Ollama, OpenRouter, Mistral Pixtral, Hugging Face, or custom URL):</strong> Only if manually configured and triggered by you; sends the chosen photo to your configured endpoint.</li>
+      </ul>
+      <p>When you opt into any third-party service, that provider's privacy policy applies.</p>
+
+      <h3>5. Data Deletion &amp; Portability</h3>
+      <p>
+        You remain in full control of your data at all times. You can export your records locally as PDF, JSON, or ZIP,
+        and permanently delete all data inside the app via <em>Settings → Delete all personal data</em> or by uninstalling
+        the app. Because no server-side copies are created, deleting local data removes it completely.
+      </p>
+
+      <h3>6. Veterinary Information Disclaimer</h3>
+      <p>
+        Information provided by PawLens regarding pet behavior, toxic foods, dose estimates, vaccination schedules, and
+        nutrition is for general informational purposes only and does not replace professional veterinary advice, diagnosis, or treatment.
+      </p>
+
+      <h3>7. Contact &amp; Source Code</h3>
+      <p>
+        Source code &amp; support:
+        <a href="https://github.com/TukorI/pawlens-android" rel="noopener noreferrer">https://github.com/TukorI/pawlens-android</a>
+      </p>
+    </section>
+
+    <footer>
+      PawLens · Apache License 2.0 · Open Source
+    </footer>
+  </main>
+</body>
+</html>

@@ -5,7 +5,6 @@
 [![Material 3](https://img.shields.io/badge/Design-Material%203-orange.svg)](https://m3.material.io)
 [![Privacy](https://img.shields.io/badge/Privacy-Offline%20First-success.svg)](#privacy--image-recognition)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![F-Droid](https://img.shields.io/badge/F--Droid-Ready%20(see%20FDROID.md)-1976D2.svg)](FDROID.md)
 [![Buy Me A Coffee](https://img.shields.io/badge/Support-Buy%20Me%20A%20Coffee-yellow.svg)](https://buymeacoffee.com/tukori)
 
 **PawLens** is an ad-free, privacy-first Android app for dog and cat owners. It combines understandable behavior interpretation, an offline breed encyclopedia, a toxic food checker, and a private health passport in a modern Material Design 3 interface.
@@ -72,7 +71,7 @@
 - **Image Recognition without Google**:
   1. **Local `.tflite` Breed Model (100% offline)**: Import custom models with TFLite metadata.
   2. **Optional Open Vision APIs (Opt-in)**: Connect **Ollama** (self-hosted), **OpenRouter**, **Mistral Pixtral**, **Hugging Face**, or custom endpoints. API keys are encrypted via **Android Keystore (AES-GCM)**.
-- **F-Droid Compliant**: See [FDROID.md](FDROID.md) and [CHANGELOG.md](CHANGELOG.md).
+- **Open Source & Documentation**: See [CHANGELOG.md](CHANGELOG.md), [ASSETS.md](ASSETS.md), and the [Privacy Policy](docs/privacy-policy.html).
 
 ---
 

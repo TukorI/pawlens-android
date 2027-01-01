@@ -16,9 +16,6 @@ import com.example.data.passport.PassportOcrEngine
 import com.example.data.passport.TierpassParser
 import com.example.data.passport.TierpassScanCoordinator
 import com.example.data.passport.TierpassScanSource
-import com.example.data.pro.ProAccessManager
-import com.example.data.pro.ProFeatureReason
-import com.example.data.pro.ProPreferencesStore
 import com.example.data.repository.PetRepository
 import com.example.ui.viewmodel.PetProfileViewModel
 import com.example.ui.viewmodel.TierpassScanUiState
@@ -228,14 +225,11 @@ class TierpassRobolectricTest {
     }
 
     @Test
-    fun `petProfileViewModel commitTierpassImport creates new pet with reminders and respects quotas`() = runBlocking {
+    fun `petProfileViewModel commitTierpassImport creates new pet with reminders`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        val store = ProPreferencesStore(context)
-        store.clearAll()
-        val proManager = ProAccessManager(context, isDebugBuild = true, store = store)
         val alarmManager = context.getSystemService(android.app.AlarmManager::class.java)
         val shadowAlarm = org.robolectric.Shadows.shadowOf(alarmManager)
 
@@ -249,11 +243,10 @@ class TierpassRobolectricTest {
         }
 
         try {
-            val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao())
+            val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao(), db.medicationDao())
             val vm = PetProfileViewModel(
                 petRepository = repo,
-                context = context,
-                proAccessManager = proManager
+                context = context
             )
 
             val draft = PetProfileEntity(
@@ -330,7 +323,6 @@ class TierpassRobolectricTest {
             assertEquals(TierpassScanUiState.Idle, vm.tierpassScanState.value)
             assertEquals(0, repo.allProfiles.first().size)
         } finally {
-            store.clearAll()
             db.close()
         }
     }

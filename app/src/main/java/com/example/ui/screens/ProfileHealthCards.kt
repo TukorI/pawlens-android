@@ -57,6 +57,7 @@ import com.example.data.local.HealthEntryEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PetPhotoStore
+import com.example.data.reminders.MedicationPlannerHelper
 import com.example.ui.components.PawEyebrow
 import com.example.ui.components.PawHairlineCard
 import kotlinx.coroutines.Dispatchers
@@ -392,6 +393,18 @@ internal fun HealthEntryItemCard(
                         Text(
                             text = "$measuredPrefix: ${String.format(locale, "%.1f", entry.weightValue)} kg",
                             style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    val cost = entry.costEuro
+                    if (cost != null && cost.isFinite() && cost > 0.0) {
+                        Text(
+                            text = stringResource(
+                                R.string.vet_cost_entry_prefix,
+                                MedicationPlannerHelper.formatEuro(cost, isGerman, locale)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

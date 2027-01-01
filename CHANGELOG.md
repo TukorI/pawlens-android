@@ -68,8 +68,8 @@ Alle wesentlichen Änderungen an **PawLens** (`com.aistudio.pawlens.kxmpzq`) wer
 - `FlowRow` für Chip-/Button-Reihen, scrollbare Dialoge, begrenzte Bottom-Sheet-Höhe (`heightIn(max = 380.dp)`) und volle Breite für Chip-Nummern.
 - Memoriertes `SimpleDateFormat` in Diagrammen und Scanner-Komponenten.
 
-### F-Droid- & IzzyOnDroid-Vorbereitung
-- Google-Abhängigkeitsmetadaten in APK und AAB deaktiviert (`dependenciesInfo.includeInApk = false`, `dependenciesInfo.includeInBundle = false`).
+### Build- & Store-Vorbereitung
+- Abhängigkeitsmetadaten in APK und AAB deaktiviert (`dependenciesInfo.includeInApk = false`, `dependenciesInfo.includeInBundle = false`).
 - Ungenutzte proprietäre Katalog-/Gradle-Einträge (`firebase-*`, `play-services-location`, `credentials-*`, `google-services`, `accompanist-permissions`) entfernt und R8-Regeln für ZXing ergänzt.
-- Aktive 30-MB-APK-Größenprüfung in `.github/workflows/release.yml` ergänzt.
-- Fastlane-Store-Metadaten auf Deutsch (`de-DE`) und Englisch (`en-US`) unter `fastlane/metadata/android/` sowie Dokumentation unter `FDROID.md` und `ASSETS.md` aktualisiert.
+- Automatisierte Release-Pipeline in `.github/workflows/release.yml` für signierte Release-APKs und Play-Store-`.aab`-Bundles ergänzt.
+- Store-Metadaten auf Deutsch (`de-DE`) und Englisch (`en-US`) unter `fastlane/metadata/android/` sowie Dokumentation unter `PLAY_STORE.md` und `ASSETS.md` aktualisiert.

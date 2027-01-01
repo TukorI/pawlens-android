@@ -15,9 +15,6 @@ import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.HeroBannerMode
 import com.example.data.privacy.HeroBannerStore
 import com.example.data.privacy.ImageProcessingUtils
-import com.example.data.pro.ProAccessManager
-import com.example.data.pro.ProAccessState
-import com.example.data.pro.ProFeatureReason
 import com.example.data.repository.PetRepository
 import com.example.model.BehaviorAnalysisResult
 import com.example.model.BodyPosture
@@ -44,14 +41,11 @@ import java.util.UUID
 class ScannerViewModel(
     private val petRepository: PetRepository,
     private val aiRepository: AiRepository,
-    context: Context,
-    private val proAccessManager: ProAccessManager = ProAccessManager(context)
+    context: Context
 ) : ViewModel() {
 
     @SuppressLint("StaticFieldLeak")
     private val appContext: Context = context.applicationContext
-
-    val proState: StateFlow<ProAccessState> = proAccessManager.state
 
     private val _species = MutableStateFlow(PetSpecies.DOG)
     val species: StateFlow<PetSpecies> = _species.asStateFlow()
@@ -392,10 +386,6 @@ class ScannerViewModel(
     fun analyzePhotoUpload(description: String, photoUriString: String?) {
         if (_isAnalyzing.value) return
         refreshVisionStatus()
-        if (!proAccessManager.canRunPhotoScan()) {
-            proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_PHOTO_SCANS)
-            return
-        }
         val requestId = ++analysisRequestId
         val german = isGerman()
         analysisJob = viewModelScope.launch {
@@ -487,7 +477,6 @@ class ScannerViewModel(
                         photoSavedInScan = false
                     }
                 }
-                val countsAgainstQuota = photoUri == null || _visionStatus.value.hasAnyVisionEngine
                 val result = aiRepository.analyzePhoto(
                     species = _species.value,
                     imageDescription = description,
@@ -495,9 +484,6 @@ class ScannerViewModel(
                     isGerman = german
                 )
                 if (analysisRequestId != requestId) return@launch
-                if (countsAgainstQuota) {
-                    proAccessManager.recordPhotoScanIfFree()
-                }
                 val chosenBreed = _selectedBreed.value
                 val finalResult = if (
                     chosenBreed != null &&
@@ -533,11 +519,6 @@ class ScannerViewModel(
         isSavingScan = true
         viewModelScope.launch {
             try {
-                val existingCount = petRepository.allScans.first().size
-                if (!proAccessManager.canSaveBehaviorScan(existingCount)) {
-                    proAccessManager.requestProPrompt(ProFeatureReason.UNLIMITED_SCAN_HISTORY)
-                    return@launch
-                }
                 petRepository.saveScan(
                     BehaviorScanEntity(
                         petId = _activePet.value?.id,

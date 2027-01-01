@@ -23,7 +23,6 @@
     <string name="weather_disabled_notice">Online services are currently disabled. Enable them in Settings to check walk weather by postal code or city (Open-Meteo &amp; Nominatim).</string>
     <string name="weather_source_note">Data sources: Open-Meteo &amp; © OpenStreetMap contributors (no GPS access).</string>
 
-    <string name="support_url">https://buymeacoffee.com/tukori</string>
     <string name="action_save">Save</string>
     <string name="action_saved">Saved!</string>
     <string name="action_cancel">Cancel</string>
@@ -218,7 +217,7 @@
     <string name="settings_subtitle">Online services, language, appearance, backup &amp; privacy</string>
     <string name="settings_section_online">ONLINE SERVICES &amp; RECOGNITION</string>
     <string name="settings_section_appearance">APPEARANCE, LANGUAGE &amp; DATA</string>
-    <string name="settings_section_privacy">PRIVACY, SUPPORT &amp; INFO</string>
+    <string name="settings_section_privacy">PRIVACY &amp; INFO</string>
     <string name="settings_status_on">On</string>
     <string name="settings_status_off">Off</string>
     <string name="settings_vision_title">Photo recognition (.tflite &amp; Vision APIs)</string>
@@ -227,10 +226,6 @@
     <string name="settings_language_system">System</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_english">English</string>
-    <string name="settings_support_title">Support this project</string>
-    <string name="settings_support_meta" formatted="false">Built by tukori • 100% ad-free &amp; Open Source</string>
-    <string name="settings_support_body">Every feature in PawLens is completely free, with no limits, no ads, and no tracking. If you enjoy the app, you can optionally support development with a virtual coffee!</string>
-    <string name="settings_support_button">Buy Me a Coffee (tukori)</string>
     <string name="settings_privacy_title">Privacy Guarantee</string>
     <string name="settings_privacy_subtitle" formatted="false">100% ad-free, zero tracking &amp; Open Source</string>
     <string name="settings_privacy_pt1">• Stored locally: Profiles, weight logs, and behavior assessments stay on your device.</string>
@@ -398,6 +393,34 @@
     <string name="backup_preview_replace_button">Replace</string>
     <string name="backup_preview_warning">"Replace" deletes your current local data before importing. "Merge" keeps existing records and adds the backup.</string>
 
-    <!-- Active compatibility toast -->
-    <string name="pro_unlocked_toast">All PawLens features are permanently free and unlimited.</string>
+    <!-- Medication & Dosage Planner -->
+    <string name="medication_eyebrow">MEDICATION PLANNER</string>
+    <string name="medication_card_title">Medications &amp; Dosage</string>
+    <string name="medication_empty_desc">Track recurring medications, drops, or supplements and check off each dose for today.</string>
+    <string name="medication_add_button">Medication</string>
+    <string name="medication_add_dialog_title">Medication for %1$s</string>
+    <string name="medication_edit_dialog_title">Edit medication</string>
+    <string name="medication_name_label">Name (e.g. Apoquel, Vetmedin)*</string>
+    <string name="medication_dosage_label">Dosage (e.g. ½ tablet, 5 mg)</string>
+    <string name="medication_schedule_label">Schedule</string>
+    <string name="medication_notes_label">Notes (e.g. give with food)</string>
+    <string name="medication_name_error">Please enter a medication name.</string>
+    <string name="medication_given_today">Given today</string>
+    <string name="medication_mark_given">Mark as given</string>
+    <string name="medication_slot_morning">Morning</string>
+    <string name="medication_slot_evening">Evening</string>
+    <string name="medication_progress_today">%1$d/%2$d today</string>
+    <string name="medication_edit_cd">Edit medication</string>
+    <string name="medication_delete_cd">Delete medication</string>
+
+    <!-- Vet Cost Overview -->
+    <string name="vet_cost_eyebrow">VET EXPENSES</string>
+    <string name="vet_cost_card_title">Expense Overview %1$d</string>
+    <string name="vet_cost_this_year">Year %1$d</string>
+    <string name="vet_cost_all_time">All time</string>
+    <string name="vet_cost_entries_count_one">1 entry</string>
+    <string name="vet_cost_entries_count_many">%1$d entries</string>
+    <string name="vet_cost_input_label">Cost in € (optional)</string>
+    <string name="vet_cost_input_error">Please enter a valid amount between €0.01 and €100,000.</string>
+    <string name="vet_cost_entry_prefix">Cost: %1$s</string>
 </resources>

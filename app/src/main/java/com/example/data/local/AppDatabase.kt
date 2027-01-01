@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PetProfileEntity::class,
         BehaviorScanEntity::class,
         HealthEntryEntity::class,
-        CustomFoodEntity::class
+        CustomFoodEntity::class,
+        MedicationEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun behaviorScanDao(): BehaviorScanDao
     abstract fun healthEntryDao(): HealthEntryDao
     abstract fun foodDao(): FoodDao
+    abstract fun medicationDao(): MedicationDao
 
     companion object {
         @Volatile
@@ -42,11 +44,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE health_entries ADD COLUMN costEuro REAL DEFAULT NULL")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS medications (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "petId INTEGER NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "dosage TEXT NOT NULL, " +
+                        "schedule TEXT NOT NULL, " +
+                        "notes TEXT NOT NULL, " +
+                        "lastGivenDate TEXT, " +
+                        "lastGivenSlots TEXT NOT NULL, " +
+                        "isActive INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_medications_petId ON medications(petId)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val appContext = context.applicationContext
                 val instance = Room.databaseBuilder(appContext, AppDatabase::class.java, "pawlens_db")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                 INSTANCE = instance
                 instance

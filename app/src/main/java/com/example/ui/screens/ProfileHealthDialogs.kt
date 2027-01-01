@@ -338,10 +338,16 @@ internal fun HealthEntryEditorDialog(
             initial?.weightValue?.let { String.format(locale, "%.1f", it) }.orEmpty()
         )
     }
+    var costVal by remember(initial, locale) {
+        mutableStateOf(
+            initial?.costEuro?.takeIf { it.isFinite() && it > 0.0 }?.let { String.format(locale, "%.2f", it) }.orEmpty()
+        )
+    }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
     var selectedDueDateMillis by remember(initial) { mutableStateOf(initial?.nextDueDate) }
     var showDatePicker by remember { mutableStateOf(false) }
     var entryError by remember { mutableStateOf<String?>(null) }
+    val costInputErrorText = stringResource(R.string.vet_cost_input_error)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -403,6 +409,20 @@ internal fun HealthEntryEditorDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+
+                OutlinedTextField(
+                    value = costVal,
+                    onValueChange = {
+                        costVal = it
+                        entryError = null
+                    },
+                    label = { Text(stringResource(R.string.vet_cost_input_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("health_entry_cost_input")
+                )
 
                 OutlinedTextField(
                     value = notes,
@@ -514,6 +534,14 @@ internal fun HealthEntryEditorDialog(
                         }
                         return@Button
                     }
+                    val costInput = costVal.trim().replace(',', '.')
+                    val parsedCost = if (costInput.isNotEmpty()) {
+                        costInput.toDoubleOrNull()
+                    } else null
+                    if (costInput.isNotEmpty() && (parsedCost == null || !parsedCost.isFinite() || parsedCost !in 0.01..100000.0)) {
+                        entryError = costInputErrorText
+                        return@Button
+                    }
                     val defaultWeightTitle = if (isGerman) "Gewichtsmessung" else "Weight check"
                     onSave(
                         HealthEntryEntity(
@@ -524,7 +552,8 @@ internal fun HealthEntryEditorDialog(
                             title = if (trimmedTitle.isEmpty() && category == "GEWICHT") defaultWeightTitle else trimmedTitle,
                             weightValue = parsedWeight,
                             notes = notes.trim(),
-                            nextDueDate = selectedDueDateMillis
+                            nextDueDate = selectedDueDateMillis,
+                            costEuro = parsedCost
                         )
                     )
                 }

@@ -2,7 +2,7 @@
 
 `train_pet_breed_model.py` erzeugt standardmäßig ein **lizenzsauberes Offline-Modell (~3–4 MB)** ausschließlich auf Basis von **The Oxford-IIIT Pet Dataset (CC BY-SA 4.0)**:
 
-- **Standard (empfohlen & F-Droid-/IzzyOnDroid-tauglich):**
+- **Standard (empfohlen & lizenzsauber für öffentliche Releases):**
   - 37 Rassen (**12 Katzenrassen + 25 Hunderassen**)
   - Lizenz des Datensatzes: **CC BY-SA 4.0** (mit automatischem Quellenhinweis in `output/MODEL_LICENSE.txt`)
 - **Optional nur für private Tests (`--include-stanford-dogs`):**

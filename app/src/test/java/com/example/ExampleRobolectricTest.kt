@@ -236,44 +236,11 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `proAccessManager keeps all features unlocked without paywalls or limits`() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val store = com.example.data.pro.ProPreferencesStore(context)
-    store.clearAll()
-
-    val manager = com.example.data.pro.ProAccessManager(
-      context = context,
-      isDebugBuild = false,
-      store = store
-    )
-    assertTrue(manager.isPro)
-    assertTrue(manager.canCreatePetProfile(existingCount = 99))
-    assertTrue(manager.canAddHealthEntry(existingCount = 999))
-    assertTrue(manager.canSaveBehaviorScan(existingCount = 999))
-    assertTrue(manager.canRunPhotoScan())
-    assertTrue(manager.canExportPdf())
-    assertTrue(manager.canUseJsonBackup())
-
-    // Prompts are no-ops and photo scans never trigger quotas
-    manager.requestProPrompt(com.example.data.pro.ProFeatureReason.UNLIMITED_PETS)
-    assertNull(manager.promptReason.value)
-    repeat(10) { manager.recordPhotoScanIfFree() }
-    assertTrue(manager.canRunPhotoScan())
-  }
-
-  @Test
   fun `viewModels allow unlimited pets and photo scans without prompts`() = runBlocking {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
       .allowMainThreadQueries()
       .build()
-    val store = com.example.data.pro.ProPreferencesStore(context)
-    store.clearAll()
-    val proManager = com.example.data.pro.ProAccessManager(
-      context = context,
-      isDebugBuild = false,
-      store = store
-    )
 
     suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
       val deadline = System.currentTimeMillis() + timeoutMs
@@ -285,13 +252,12 @@ class ExampleRobolectricTest {
     }
 
     try {
-      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao())
-      val profileVm = com.example.ui.viewmodel.PetProfileViewModel(repo, context, proManager)
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao(), db.medicationDao())
+      val profileVm = com.example.ui.viewmodel.PetProfileViewModel(repo, context)
       val scannerVm = com.example.ui.viewmodel.ScannerViewModel(
         petRepository = repo,
         aiRepository = com.example.data.ai.LocalEthologyAiRepository(context = null),
-        context = context,
-        proAccessManager = proManager
+        context = context
       )
 
       // Multiple pets can be created immediately with zero prompts
@@ -299,17 +265,15 @@ class ExampleRobolectricTest {
       awaitCondition { repo.allProfiles.first().size == 1 }
       profileVm.saveProfile(PetProfileEntity(name = "Minka", species = "CAT", breed = "BKH"))
       awaitCondition { repo.allProfiles.first().size == 2 }
-      assertNull(profileVm.proPromptReason.value)
       assertEquals(2, repo.allProfiles.first().size)
 
       // Multiple situation/photo scans run freely without quota prompts
       repeat(5) { step ->
         scannerVm.analyzePhotoUpload("Hund gähnt #$step", null)
       }
-      assertNull(profileVm.proPromptReason.value)
-      assertTrue(profileVm.proState.value.isPro)
+      awaitCondition { scannerVm.analysisResult.value != null }
+      assertNotNull(scannerVm.analysisResult.value)
     } finally {
-      store.clearAll()
       db.close()
     }
   }
@@ -493,9 +457,6 @@ class ExampleRobolectricTest {
     val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
       .allowMainThreadQueries()
       .build()
-    val store = com.example.data.pro.ProPreferencesStore(context)
-    store.clearAll()
-    val proManager = com.example.data.pro.ProAccessManager(context, isDebugBuild = true, store = store)
 
     suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
       val deadline = System.currentTimeMillis() + timeoutMs
@@ -507,12 +468,11 @@ class ExampleRobolectricTest {
     }
 
     try {
-      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao())
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao(), db.medicationDao())
       val vm = com.example.ui.viewmodel.ScannerViewModel(
         petRepository = repo,
         aiRepository = com.example.data.ai.LocalEthologyAiRepository(context = null),
-        context = context,
-        proAccessManager = proManager
+        context = context
       )
       val savedPet = PetProfileEntity(name = "Bello", species = "DOG", breed = "Pudel")
       val savedPetId = repo.saveProfile(savedPet)
@@ -533,7 +493,6 @@ class ExampleRobolectricTest {
       assertNull(vm.analysisResult.value)
       assertEquals(false, vm.savedScanSuccess.value)
     } finally {
-      store.clearAll()
       db.close()
     }
   }
@@ -544,9 +503,6 @@ class ExampleRobolectricTest {
     val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
       .allowMainThreadQueries()
       .build()
-    val store = com.example.data.pro.ProPreferencesStore(context)
-    store.clearAll()
-    val proManager = com.example.data.pro.ProAccessManager(context, isDebugBuild = true, store = store)
 
     suspend fun awaitCondition(timeoutMs: Long = 3_000L, predicate: suspend () -> Boolean) {
       val deadline = System.currentTimeMillis() + timeoutMs
@@ -558,9 +514,9 @@ class ExampleRobolectricTest {
     }
 
     try {
-      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao())
+      val repo = PetRepository(db.petDao(), db.behaviorScanDao(), db.healthEntryDao(), db.foodDao(), db.medicationDao())
       val petId = repo.saveProfile(PetProfileEntity(name = "Balou", species = "DOG", breed = "Labrador", weightKg = 28.0))
-      val vm = com.example.ui.viewmodel.PetProfileViewModel(repo, context, proManager)
+      val vm = com.example.ui.viewmodel.PetProfileViewModel(repo, context)
       vm.selectPet(repo.allProfiles.first().first { it.id == petId })
 
       vm.addHealthEntry(
@@ -576,7 +532,6 @@ class ExampleRobolectricTest {
       assertEquals(29.4, repo.allProfiles.first().first { it.id == petId }.weightKg, 0.01)
       assertEquals(29.4, vm.selectedPet.value?.weightKg ?: 0.0, 0.01)
     } finally {
-      store.clearAll()
       db.close()
     }
   }

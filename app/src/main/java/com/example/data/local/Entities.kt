@@ -49,7 +49,8 @@ data class HealthEntryEntity(
     val title: String,
     val notes: String = "",
     val weightValue: Double? = null,
-    val nextDueDate: Long? = null
+    val nextDueDate: Long? = null,
+    val costEuro: Double? = null
 )
 
 @Entity(
@@ -63,4 +64,20 @@ data class CustomFoodEntity(
     val kcalPer100g: Double = 360.0,
     val foodType: String = "Trockenfutter", // "Trockenfutter", "Nassfutter", "Snack"
     val notes: String = ""
+)
+
+@Entity(
+    tableName = "medications",
+    indices = [Index(value = ["petId"])]
+)
+data class MedicationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val petId: Long,
+    val name: String,
+    val dosage: String = "",
+    val schedule: String = "MORNING", // "MORNING", "EVENING", "TWICE_DAILY", "WEEKLY", "AS_NEEDED"
+    val notes: String = "",
+    val lastGivenDate: String? = null, // Local "yyyy-MM-dd"
+    val lastGivenSlots: String = "", // Comma-separated slots for lastGivenDate: "MORNING", "EVENING", "DONE"
+    val isActive: Boolean = true
 )

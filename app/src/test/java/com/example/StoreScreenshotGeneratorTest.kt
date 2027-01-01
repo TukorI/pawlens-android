@@ -2,9 +2,12 @@ package com.example
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Looper
 import android.view.View
 import androidx.compose.ui.test.hasTestTag
@@ -290,6 +293,164 @@ class StoreScreenshotGeneratorTest {
             val views = mViewsField.get(instance) as? List<View>
             views?.filter { it.isShown && it.width > 0 && it.height > 0 }.orEmpty()
         }.getOrDefault(emptyList())
+    }
+
+    @Test
+    fun generateFeatureGraphics() {
+        Assume.assumeTrue("Set GENERATE_SCREENSHOTS=1 to render Play Store feature graphics", System.getenv("GENERATE_SCREENSHOTS") == "1")
+        val rootDir = findProjectRoot()
+        val fontDir = File(rootDir, "app/src/main/res/font")
+        val serifTypeface = runCatching { Typeface.createFromFile(File(fontDir, "fraunces.ttf")) }
+            .getOrDefault(Typeface.SERIF)
+        val sansTypeface = runCatching { Typeface.createFromFile(File(fontDir, "plus_jakarta_sans.ttf")) }
+            .getOrDefault(Typeface.SANS_SERIF)
+
+        renderFeatureGraphic(
+            rootDir = rootDir,
+            localeDir = "de-DE",
+            eyebrow = "HUND & KATZE  •  OFFLINE-FIRST",
+            title = "PawLens",
+            subtitle = "Tierpass, Gift-Prüfer &\nVerhaltensdeutung",
+            pills = listOf("Impfpass-OCR", "Gift-Dosis", "Ohne Tracking"),
+            serifTypeface = serifTypeface,
+            sansTypeface = sansTypeface
+        )
+        renderFeatureGraphic(
+            rootDir = rootDir,
+            localeDir = "en-US",
+            eyebrow = "DOG & CAT  •  OFFLINE-FIRST",
+            title = "PawLens",
+            subtitle = "Pet Passport, Toxic Food\nChecker & Behavior Guide",
+            pills = listOf("Passport OCR", "Toxic Dose", "Zero Tracking"),
+            serifTypeface = serifTypeface,
+            sansTypeface = sansTypeface
+        )
+    }
+
+    private fun renderFeatureGraphic(
+        rootDir: File,
+        localeDir: String,
+        eyebrow: String,
+        title: String,
+        subtitle: String,
+        pills: List<String>,
+        serifTypeface: Typeface,
+        sansTypeface: Typeface
+    ) {
+        val width = 1024
+        val height = 500
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // Warm Editorial Paper background
+        canvas.drawColor(Color.parseColor("#F7F3EB"))
+
+        // Subtle organic accent shapes on the right
+        val circlePaint1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#EAE3D4")
+        }
+        canvas.drawCircle(860f, 250f, 290f, circlePaint1)
+
+        val circlePaint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#DCE6DF")
+        }
+        canvas.drawCircle(900f, 410f, 165f, circlePaint2)
+
+        // Editorial hairline frame
+        val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = Color.parseColor("#DFD7C8")
+        }
+        canvas.drawRoundRect(RectF(24f, 24f, width - 24f, height - 24f), 24f, 24f, framePaint)
+
+        // Eyebrow text
+        val eyebrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#2D5A47")
+            textSize = 20f
+            letterSpacing = 0.14f
+            typeface = Typeface.create(sansTypeface, Typeface.BOLD)
+        }
+        canvas.drawText(eyebrow, 72f, 118f, eyebrowPaint)
+
+        // Main title
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#1D221F")
+            textSize = 86f
+            typeface = Typeface.create(serifTypeface, Typeface.BOLD)
+        }
+        canvas.drawText(title, 68f, 214f, titlePaint)
+
+        // Subtitle (two lines)
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#4A514C")
+            textSize = 31f
+            typeface = sansTypeface
+        }
+        subtitle.split("\n").forEachIndexed { idx, line ->
+            canvas.drawText(line, 72f, 272f + idx * 42f, subtitlePaint)
+        }
+
+        // Feature pills at bottom-left
+        val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FFFFFF")
+        }
+        val pillBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = Color.parseColor("#D4CBB9")
+        }
+        val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#2D5A47")
+            textSize = 21f
+            typeface = Typeface.create(sansTypeface, Typeface.BOLD)
+        }
+        var pillX = 72f
+        val pillY = 382f
+        val pillH = 48f
+        pills.forEach { label ->
+            val textW = pillTextPaint.measureText(label)
+            val pillW = textW + 40f
+            val rect = RectF(pillX, pillY, pillX + pillW, pillY + pillH)
+            canvas.drawRoundRect(rect, 24f, 24f, pillBgPaint)
+            canvas.drawRoundRect(rect, 24f, 24f, pillBorderPaint)
+            canvas.drawText(label, pillX + 20f, pillY + 31f, pillTextPaint)
+            pillX += pillW + 14f
+        }
+
+        // App icon card on the right
+        val iconFile = File(rootDir, "fastlane/metadata/android/$localeDir/images/icon.png")
+        val iconBmp = BitmapFactory.decodeFile(iconFile.absolutePath)
+        if (iconBmp != null) {
+            val cardRect = RectF(692f, 114f, 944f, 366f)
+            val cardShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(24, 29, 34, 31)
+            }
+            canvas.drawRoundRect(
+                RectF(cardRect.left, cardRect.top + 10f, cardRect.right, cardRect.bottom + 10f),
+                56f, 56f, cardShadow
+            )
+            val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            canvas.drawRoundRect(cardRect, 56f, 56f, cardBg)
+            val iconDst = RectF(cardRect.left + 16f, cardRect.top + 16f, cardRect.right - 16f, cardRect.bottom - 16f)
+            val saveCount = canvas.save()
+            val clipPath = android.graphics.Path().apply {
+                addRoundRect(iconDst, 44f, 44f, android.graphics.Path.Direction.CW)
+            }
+            canvas.clipPath(clipPath)
+            canvas.drawBitmap(iconBmp, null, iconDst, Paint(Paint.FILTER_BITMAP_FLAG))
+            canvas.restoreToCount(saveCount)
+            canvas.drawRoundRect(cardRect, 56f, 56f, framePaint)
+            iconBmp.recycle()
+        }
+
+        val outFile = File(rootDir, "fastlane/metadata/android/$localeDir/images/featureGraphic.png")
+        outFile.parentFile?.mkdirs()
+        FileOutputStream(outFile).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
+        assertTrue("Feature graphic missing: ${outFile.absolutePath}", outFile.exists() && outFile.length() > 0L)
     }
 
     private fun findProjectRoot(): File {

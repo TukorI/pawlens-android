@@ -39,7 +39,7 @@ data class OpenPetFoodProduct(
 
 /**
  * Freie, gemeinnützige Haustierfutter-Datenbank (Open Pet Food Facts – world.openpetfoodfacts.org).
- * Kein API-Key, kein Tracking, vollständig F-Droid-kompatibel.
+ * Kein API-Key, kein Tracking, vollständig offen (ODbL).
  */
 class OpenPetFoodFactsService {
 

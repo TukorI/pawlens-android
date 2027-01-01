@@ -65,6 +65,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.HealthEntryEntity
+import com.example.data.local.MedicationEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.PetPhotoStore
@@ -92,6 +93,7 @@ fun ProfileHealthScreen(
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val selectedPet by viewModel.selectedPet.collectAsStateWithLifecycle()
     val healthEntries by viewModel.petHealthEntries.collectAsStateWithLifecycle()
+    val medications by viewModel.petMedications.collectAsStateWithLifecycle()
     val vetContact by viewModel.vetContact.collectAsStateWithLifecycle()
     val operationMessage by viewModel.operationMessage.collectAsStateWithLifecycle()
     val operationIsError by viewModel.operationIsError.collectAsStateWithLifecycle()
@@ -118,6 +120,8 @@ fun ProfileHealthScreen(
     var showAddEntryDialog by remember { mutableStateOf(false) }
     var entryToEdit by remember { mutableStateOf<HealthEntryEntity?>(null) }
     var entryToRepeat by remember { mutableStateOf<HealthEntryEntity?>(null) }
+    var showAddMedicationDialog by remember { mutableStateOf(false) }
+    var medicationToEdit by remember { mutableStateOf<MedicationEntity?>(null) }
     var petToDelete by remember { mutableStateOf<PetProfileEntity?>(null) }
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCropIsAppend by remember { mutableStateOf(false) }
@@ -565,6 +569,17 @@ fun ProfileHealthScreen(
                         onOpenScheduleTemplates = { showVaccinationTemplatesSheet = true }
                     )
                 }
+
+                // Recurring Medication & Dosage Planner Card
+                item {
+                    MedicationPlannerCard(
+                        medications = medications,
+                        onAddClick = { showAddMedicationDialog = true },
+                        onEditClick = { medicationToEdit = it },
+                        onDeleteClick = { viewModel.deleteMedication(it) },
+                        onToggleSlot = { med, slot -> viewModel.toggleMedicationSlot(med, slot) }
+                    )
+                }
             }
 
             // Emergency Vet Contact Card
@@ -622,13 +637,16 @@ fun ProfileHealthScreen(
                 }
             }
 
-            // Weight progression chart
+            // Weight progression chart & yearly vet cost overview
             selectedPet?.let { pet ->
                 item {
                     WeightChartCard(
                         entries = healthEntries,
                         currentWeightKg = pet.weightKg
                     )
+                }
+                item {
+                    VetCostSummaryCard(entries = healthEntries)
                 }
             }
 
@@ -748,6 +766,24 @@ fun ProfileHealthScreen(
                 }
                 showAddEntryDialog = false
                 entryToEdit = null
+            }
+        )
+    }
+
+    // Add or Edit Medication Dialog
+    if ((showAddMedicationDialog || medicationToEdit != null) && currentPet != null) {
+        MedicationEditorDialog(
+            petName = currentPet.name,
+            petId = currentPet.id,
+            initial = medicationToEdit,
+            onDismiss = {
+                showAddMedicationDialog = false
+                medicationToEdit = null
+            },
+            onSave = { saved ->
+                viewModel.saveMedication(saved)
+                showAddMedicationDialog = false
+                medicationToEdit = null
             }
         )
     }

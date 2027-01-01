@@ -23,7 +23,6 @@
     <string name="weather_disabled_notice">Online-Dienste sind derzeit deaktiviert. Aktiviere sie in den Einstellungen, um das Gassi-Wetter per PLZ oder Ort (Open-Meteo &amp; Nominatim) abzufragen.</string>
     <string name="weather_source_note">Datenquellen: Open-Meteo &amp; © OpenStreetMap-Mitwirkende (ohne GPS-Zugriff).</string>
 
-    <string name="support_url">https://buymeacoffee.com/tukori</string>
     <string name="action_save">Speichern</string>
     <string name="action_saved">Gespeichert!</string>
     <string name="action_cancel">Abbrechen</string>
@@ -218,7 +217,7 @@
     <string name="settings_subtitle">Online-Dienste, Sprache, Darstellung, Backup &amp; Datenschutz</string>
     <string name="settings_section_online">ONLINE-DIENSTE &amp; ERKENNUNG</string>
     <string name="settings_section_appearance">DARSTELLUNG, SPRACHE &amp; DATEN</string>
-    <string name="settings_section_privacy">DATENSCHUTZ, SUPPORT &amp; INFO</string>
+    <string name="settings_section_privacy">DATENSCHUTZ &amp; INFO</string>
     <string name="settings_status_on">Aktiv</string>
     <string name="settings_status_off">Aus</string>
     <string name="settings_vision_title">Fotoerkennung (.tflite &amp; Vision-APIs)</string>
@@ -227,10 +226,6 @@
     <string name="settings_language_system">System</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_english">English</string>
-    <string name="settings_support_title">Unterstütze dieses Projekt</string>
-    <string name="settings_support_meta">Entwickelt von tukori • 100 % werbefrei &amp; Open Source</string>
-    <string name="settings_support_body">Alle Funktionen von PawLens sind komplett kostenlos, ohne Limits, ohne Werbung und ohne Tracking nutzbar. Wenn dir die App gefällt, kannst du die Weiterentwicklung freiwillig mit einem virtuellen Kaffee unterstützen!</string>
-    <string name="settings_support_button">Buy Me a Coffee (tukori)</string>
     <string name="settings_privacy_title">Datenschutz-Garantie</string>
     <string name="settings_privacy_subtitle">100 % werbefrei, ohne Tracking &amp; Open Source</string>
     <string name="settings_privacy_pt1">• Lokal gespeichert: Profile, Gewichtsdaten und Einschätzungen bleiben auf deinem Gerät.</string>
@@ -398,6 +393,34 @@
     <string name="backup_preview_replace_button">Ersetzen</string>
     <string name="backup_preview_warning">„Ersetzen“ löscht deine aktuellen lokalen Daten vor dem Import vollständig. „Hinzufügen“ ergänzt die Einträge.</string>
 
-    <!-- Active compatibility toast -->
-    <string name="pro_unlocked_toast">Alle Funktionen von PawLens sind dauerhaft frei und kostenlos nutzbar.</string>
+    <!-- Medication & Dosage Planner -->
+    <string name="medication_eyebrow">MEDIKAMENTEN-PLANER</string>
+    <string name="medication_card_title">Medikamente &amp; Dosierung</string>
+    <string name="medication_empty_desc">Hinterlege regelmäßige Medikamente, Tropfen oder Ergänzungen und hake jede Gabe für heute ab.</string>
+    <string name="medication_add_button">Medikament</string>
+    <string name="medication_add_dialog_title">Medikament für %1$s</string>
+    <string name="medication_edit_dialog_title">Medikament bearbeiten</string>
+    <string name="medication_name_label">Name (z. B. Apoquel, Vetmedin)*</string>
+    <string name="medication_dosage_label">Dosierung (z. B. ½ Tablette, 5 mg)</string>
+    <string name="medication_schedule_label">Einnahmeplan</string>
+    <string name="medication_notes_label">Hinweise (z. B. mit Futter geben)</string>
+    <string name="medication_name_error">Bitte einen Medikamentennamen eingeben.</string>
+    <string name="medication_given_today">Heute gegeben</string>
+    <string name="medication_mark_given">Als gegeben abhaken</string>
+    <string name="medication_slot_morning">Morgens</string>
+    <string name="medication_slot_evening">Abends</string>
+    <string name="medication_progress_today">%1$d/%2$d heute</string>
+    <string name="medication_edit_cd">Medikament bearbeiten</string>
+    <string name="medication_delete_cd">Medikament löschen</string>
+
+    <!-- Vet Cost Overview -->
+    <string name="vet_cost_eyebrow">TIERARZTKOSTEN</string>
+    <string name="vet_cost_card_title">Kostenübersicht %1$d</string>
+    <string name="vet_cost_this_year">Jahr %1$d</string>
+    <string name="vet_cost_all_time">Gesamt</string>
+    <string name="vet_cost_entries_count_one">1 Eintrag</string>
+    <string name="vet_cost_entries_count_many">%1$d Einträge</string>
+    <string name="vet_cost_input_label">Kosten in € (optional)</string>
+    <string name="vet_cost_input_error">Bitte einen gültigen Betrag zwischen 0,01 und 100.000 € eingeben.</string>
+    <string name="vet_cost_entry_prefix">Kosten: %1$s</string>
 </resources>

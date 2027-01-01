@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Upload
@@ -106,7 +105,6 @@ fun SettingsPrivacyScreen(
     var showPrivacyDetails by rememberSaveable { mutableStateOf(false) }
     var includePhotosInBackup by rememberSaveable { mutableStateOf(true) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var browserError by remember { mutableStateOf<String?>(null) }
 
     val dataResetCount by profileViewModel.dataResetCount.collectAsStateWithLifecycle()
     val themeMode by profileViewModel.themeMode.collectAsStateWithLifecycle()
@@ -120,8 +118,6 @@ fun SettingsPrivacyScreen(
         if (isGerman) SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
         else SimpleDateFormat("MMM d, yyyy", Locale.US)
     }
-    val supportUrl = stringResource(R.string.support_url)
-    val noBrowserMessage = stringResource(R.string.error_no_browser)
     val noFileManagerExportMsg = stringResource(R.string.settings_no_file_manager_export)
     val noFileManagerImportMsg = stringResource(R.string.settings_no_file_manager_import)
 
@@ -660,100 +656,47 @@ fun SettingsPrivacyScreen(
 
         item {
             PawHairlineCard(
-                modifier = Modifier.testTag("support_project_card"),
-                containerColor = semanticColors.supportCardBg,
-                borderColor = semanticColors.supportAccent.copy(alpha = 0.45f),
+                modifier = Modifier.testTag("settings_info_card"),
                 cornerRadius = 16.dp
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Coffee,
-                            contentDescription = null,
-                            tint = semanticColors.supportAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.settings_support_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = semanticColors.supportTitle
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_support_meta),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = semanticColors.supportMeta
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.settings_support_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = semanticColors.supportBody
-                    )
-                    Button(
-                        onClick = {
-                            val opened = runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(supportUrl))
-                                context.startActivity(intent)
-                            }.isSuccess
-                            browserError = if (opened) null else noBrowserMessage
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = semanticColors.supportAccent,
-                            contentColor = semanticColors.supportOnAccent
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("buy_me_a_coffee_button")
-                    ) {
-                        Icon(Icons.Default.Coffee, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.settings_support_button),
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(15.dp))
-                    }
-                    if (browserError != null) {
-                        Text(
-                            text = browserError.orEmpty(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            PawHairlineCard(cornerRadius = 16.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(stringResource(R.string.settings_version_label), style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} • Apache-2.0",
+                        "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Apache-2.0",
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.End,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_version_text")
                     )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 48.dp)
+                        .clickable {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TukorI/pawlens-android"))
+                                )
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("settings_source_row"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(stringResource(R.string.settings_source_label), style = MaterialTheme.typography.bodySmall)
                     Text(
@@ -763,7 +706,8 @@ fun SettingsPrivacyScreen(
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.End,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -813,10 +757,12 @@ fun SettingsPrivacyScreen(
                     )
                     Text(
                         text = if (isGerman) {
-                            "• ${p.profileCount} Tierprofile\n• ${p.healthEntryCount} Gesundheitseinträge\n• ${p.scanCount} Verhaltensscans\n• ${p.customFoodCount} eigene Futtermittel\n• ${p.photoCount} Fotos" +
+                            val medLine = if (p.medicationCount > 0) "\n• ${p.medicationCount} Medikamente" else ""
+                            "• ${p.profileCount} Tierprofile\n• ${p.healthEntryCount} Gesundheitseinträge$medLine\n• ${p.scanCount} Verhaltensscans\n• ${p.customFoodCount} eigene Futtermittel\n• ${p.photoCount} Fotos" +
                                 if (p.hasVetContact) "\n• Tierarztkontakt enthalten" else ""
                         } else {
-                            "• ${p.profileCount} pet profiles\n• ${p.healthEntryCount} health records\n• ${p.scanCount} behavior scans\n• ${p.customFoodCount} custom foods\n• ${p.photoCount} photos" +
+                            val medLine = if (p.medicationCount > 0) "\n• ${p.medicationCount} medications" else ""
+                            "• ${p.profileCount} pet profiles\n• ${p.healthEntryCount} health records$medLine\n• ${p.scanCount} behavior scans\n• ${p.customFoodCount} custom foods\n• ${p.photoCount} photos" +
                                 if (p.hasVetContact) "\n• Vet contact included" else ""
                         },
                         style = MaterialTheme.typography.bodySmall

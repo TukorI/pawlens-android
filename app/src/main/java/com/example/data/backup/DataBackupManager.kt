@@ -13,6 +13,7 @@ import android.net.Uri
 import com.example.data.local.BehaviorScanEntity
 import com.example.data.local.CustomFoodEntity
 import com.example.data.local.HealthEntryEntity
+import com.example.data.local.MedicationEntity
 import com.example.data.local.PetProfileEntity
 import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.HeroBannerStore
@@ -20,6 +21,7 @@ import com.example.data.privacy.PetPhotoStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
 import com.example.data.reminders.HealthReminderScheduler
+import com.example.data.reminders.MedicationPlannerHelper
 import com.example.data.repository.PetRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +44,8 @@ data class BackupSummary(
     val healthEntryCount: Int,
     val scanCount: Int,
     val customFoodCount: Int = 0,
-    val photoCount: Int = 0
+    val photoCount: Int = 0,
+    val medicationCount: Int = 0
 )
 
 data class BackupPreviewInfo(
@@ -53,7 +56,8 @@ data class BackupPreviewInfo(
     val scanCount: Int,
     val customFoodCount: Int,
     val photoCount: Int,
-    val hasVetContact: Boolean
+    val hasVetContact: Boolean,
+    val medicationCount: Int = 0
 )
 
 class DataBackupManager(
@@ -69,9 +73,10 @@ class DataBackupManager(
             val entries = petRepository.getAllEntriesOnce()
             val scans = petRepository.getAllScansOnce()
             val customFoods = petRepository.getAllCustomFoodsOnce()
+            val medications = petRepository.getAllMedicationsOnce()
             val vet = vetStore.load()
 
-            val json = buildBackupJson(profiles, entries, scans, vet, customFoods)
+            val json = buildBackupJson(profiles, entries, scans, vet, customFoods, medications)
             val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
 
             appContext.contentResolver.openOutputStream(targetUri)?.use { out ->
@@ -82,7 +87,15 @@ class DataBackupManager(
                 else "Could not open the output file."
             )
 
-            Result.success(BackupSummary(profiles.size, entries.size, scans.size, customFoods.size))
+            Result.success(
+                BackupSummary(
+                    profileCount = profiles.size,
+                    healthEntryCount = entries.size,
+                    scanCount = scans.size,
+                    customFoodCount = customFoods.size,
+                    medicationCount = medications.size
+                )
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
@@ -99,9 +112,10 @@ class DataBackupManager(
             val entries = petRepository.getAllEntriesOnce()
             val scans = petRepository.getAllScansOnce()
             val customFoods = petRepository.getAllCustomFoodsOnce()
+            val medications = petRepository.getAllMedicationsOnce()
             val vet = vetStore.load()
 
-            val jsonBytes = buildBackupJson(profiles, entries, scans, vet, customFoods)
+            val jsonBytes = buildBackupJson(profiles, entries, scans, vet, customFoods, medications)
                 .toString(2)
                 .toByteArray(Charsets.UTF_8)
 
@@ -128,7 +142,8 @@ class DataBackupManager(
                     healthEntryCount = entries.size,
                     scanCount = scans.size,
                     customFoodCount = customFoods.size,
-                    photoCount = exportedPhotos
+                    photoCount = exportedPhotos,
+                    medicationCount = medications.size
                 )
             )
         } catch (ce: CancellationException) {
@@ -165,7 +180,8 @@ class DataBackupManager(
                         scanCount = parsed.scans.size,
                         customFoodCount = parsed.customFoods.size,
                         photoCount = photoTotal,
-                        hasVetContact = parsed.vetContact?.hasAnyInfo == true
+                        hasVetContact = parsed.vetContact?.hasAnyInfo == true,
+                        medicationCount = parsed.medications.size
                     )
                 )
             } else {
@@ -185,7 +201,8 @@ class DataBackupManager(
                         scanCount = parsed.scans.size,
                         customFoodCount = parsed.customFoods.size,
                         photoCount = 0,
-                        hasVetContact = parsed.vetContact?.hasAnyInfo == true
+                        hasVetContact = parsed.vetContact?.hasAnyInfo == true,
+                        medicationCount = parsed.medications.size
                     )
                 )
             }
@@ -370,13 +387,21 @@ class DataBackupManager(
             importedCustomFoods++
         }
 
+        var importedMedications = 0
+        for (med in parsed.medications) {
+            val mappedPetId = oldToNewPetId[med.petId] ?: continue
+            petRepository.saveMedication(med.copy(id = 0, petId = mappedPetId))
+            importedMedications++
+        }
+
         parsed.vetContact?.let { if (it.hasAnyInfo) vetStore.save(it) }
 
         val summary = BackupSummary(
             profileCount = parsed.profiles.size,
             healthEntryCount = importedEntries,
             scanCount = importedScans,
-            customFoodCount = importedCustomFoods
+            customFoodCount = importedCustomFoods,
+            medicationCount = importedMedications
         )
         return summary to oldToNewPetId
     }
@@ -592,6 +617,9 @@ class DataBackupManager(
                         val weightPart = entry.weightValue?.let {
                             " • ${String.format(locale, "%.1f kg", it)}"
                         }.orEmpty()
+                        val costPart = entry.costEuro?.takeIf { it.isFinite() && it > 0.0 }?.let {
+                            " • ${MedicationPlannerHelper.formatEuro(it, isGerman, locale)}"
+                        }.orEmpty()
                         val catLabel = when (entry.category.uppercase(Locale.ROOT)) {
                             "IMPFUNG" -> if (isGerman) "IMPFUNG" else "VACCINATION"
                             "WURMKUR" -> if (isGerman) "WURMKUR" else "DEWORMING"
@@ -602,7 +630,7 @@ class DataBackupManager(
                         val maxLineWidth = pageWidth - margin * 2
                         val maxDetailWidth = maxLineWidth - 10f
                         val headlineLine = ellipsizeToWidth(
-                            "$dateText  [$catLabel] ${entry.title}$weightPart",
+                            "$dateText  [$catLabel] ${entry.title}$weightPart$costPart",
                             bodyPaint,
                             maxLineWidth
                         )
@@ -683,6 +711,7 @@ class DataBackupManager(
         val scans: List<BehaviorScanEntity>,
         val vetContact: VetContact?,
         val customFoods: List<CustomFoodEntity> = emptyList(),
+        val medications: List<MedicationEntity> = emptyList(),
         val exportedAtMillis: Long? = null
     )
 
@@ -705,6 +734,7 @@ class DataBackupManager(
         private const val MAX_ENTRIES = 5000
         private const val MAX_SCANS = 5000
         private const val MAX_CUSTOM_FOODS = 1000
+        private const val MAX_MEDICATIONS = 1000
 
         internal fun isZipMagic(bytes: ByteArray): Boolean {
             return bytes.size >= 4 &&
@@ -865,7 +895,8 @@ class DataBackupManager(
             entries: List<HealthEntryEntity>,
             scans: List<BehaviorScanEntity>,
             vetContact: VetContact,
-            customFoods: List<CustomFoodEntity> = emptyList()
+            customFoods: List<CustomFoodEntity> = emptyList(),
+            medications: List<MedicationEntity> = emptyList()
         ): JSONObject {
             return JSONObject().apply {
                 put("app", "PawLens")
@@ -900,6 +931,7 @@ class DataBackupManager(
                             put("notes", e.notes)
                             e.weightValue?.let { put("weightValue", it) }
                             e.nextDueDate?.let { put("nextDueDate", it) }
+                            e.costEuro?.takeIf { it.isFinite() && it > 0.0 }?.let { put("costEuro", it) }
                         })
                     }
                 })
@@ -926,6 +958,20 @@ class DataBackupManager(
                             put("kcalPer100g", f.kcalPer100g)
                             put("foodType", f.foodType)
                             put("notes", f.notes)
+                        })
+                    }
+                })
+                put("medications", JSONArray().apply {
+                    medications.forEach { m ->
+                        put(JSONObject().apply {
+                            put("petId", m.petId)
+                            put("name", m.name)
+                            put("dosage", m.dosage)
+                            put("schedule", m.schedule)
+                            put("notes", m.notes)
+                            m.lastGivenDate?.let { put("lastGivenDate", it) }
+                            put("lastGivenSlots", m.lastGivenSlots)
+                            put("isActive", m.isActive)
                         })
                     }
                 })
@@ -1006,6 +1052,9 @@ class DataBackupManager(
                     val nextDue = if (obj.has("nextDueDate") && !obj.isNull("nextDueDate")) {
                         obj.optLong("nextDueDate").takeIf { it > 0L }
                     } else null
+                    val costEuro = if (obj.has("costEuro") && !obj.isNull("costEuro")) {
+                        obj.optDouble("costEuro").takeIf { it.isFinite() && it in 0.01..100000.0 }
+                    } else null
                     add(
                         HealthEntryEntity(
                             petId = petId,
@@ -1014,7 +1063,8 @@ class DataBackupManager(
                             title = title,
                             notes = obj.optString("notes").trim().take(1000),
                             weightValue = weightVal,
-                            nextDueDate = nextDue
+                            nextDueDate = nextDue,
+                            costEuro = costEuro
                         )
                     )
                 }
@@ -1082,6 +1132,38 @@ class DataBackupManager(
                 }
             }
 
+            val medsArr = root.optJSONArray("medications") ?: JSONArray()
+            if (medsArr.length() > MAX_MEDICATIONS) {
+                throw IllegalArgumentException(
+                    if (isGerman) "Zu viele Medikamente in der Backup-Datei."
+                    else "Too many medications in the backup file."
+                )
+            }
+            val medications = buildList {
+                for (i in 0 until medsArr.length()) {
+                    val obj = medsArr.optJSONObject(i) ?: continue
+                    val petId = obj.optLong("petId", -1L)
+                    if (petId <= 0L) continue
+                    val name = obj.optString("name").trim().take(80)
+                    if (name.isEmpty()) continue
+                    val lastGivenDate = if (obj.has("lastGivenDate") && !obj.isNull("lastGivenDate")) {
+                        obj.optString("lastGivenDate").trim().take(16).ifEmpty { null }
+                    } else null
+                    add(
+                        MedicationEntity(
+                            petId = petId,
+                            name = name,
+                            dosage = obj.optString("dosage").trim().take(80),
+                            schedule = MedicationPlannerHelper.normalizeSchedule(obj.optString("schedule", "MORNING")),
+                            notes = obj.optString("notes").trim().take(300),
+                            lastGivenDate = lastGivenDate,
+                            lastGivenSlots = obj.optString("lastGivenSlots").trim().take(40),
+                            isActive = obj.optBoolean("isActive", true)
+                        )
+                    )
+                }
+            }
+
             val vetObj = root.optJSONObject("vetContact")
             val vetContact = vetObj?.let {
                 VetContact(
@@ -1092,7 +1174,15 @@ class DataBackupManager(
             }
 
             val exportedAt = root.optLong("exportedAt", 0L).takeIf { it > 0L }
-            return ParsedBackup(profiles, entries, scans, vetContact, customFoods, exportedAtMillis = exportedAt)
+            return ParsedBackup(
+                profiles = profiles,
+                healthEntries = entries,
+                scans = scans,
+                vetContact = vetContact,
+                customFoods = customFoods,
+                medications = medications,
+                exportedAtMillis = exportedAt
+            )
         }
 
         private fun ellipsizeToWidth(text: String, paint: Paint, maxWidth: Float): String {
