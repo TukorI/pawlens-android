@@ -26,9 +26,11 @@ Diese Datei enthält alle vorbereiteten Texte, Antworten für die Play-Console-F
 | Asset | Vorgabe Play Store | Datei im Repo |
 | --- | --- | --- |
 | App-Icon | 512 × 512 PNG | `fastlane/metadata/android/de-DE/images/icon.png` |
-| Screenshots (DE) | 2–8 Phone-Screenshots | `fastlane/metadata/android/de-DE/images/phoneScreenshots/1.png` … `7.png` |
-| Screenshots (EN) | 2–8 Phone-Screenshots | `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` … `7.png` |
 | Feature-Grafik | 1024 × 500 PNG | `fastlane/metadata/android/de-DE/images/featureGraphic.png` (und `en-US`) |
+| Smartphone-Screenshots (DE) | 9:16 (`1080 × 1920`) | `fastlane/metadata/android/de-DE/images/phoneScreenshots/1.png` … `7.png` |
+| Smartphone-Screenshots (EN) | 9:16 (`1080 × 1920`) | `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` … `7.png` |
+| 7"-Tablet-Screenshots (DE & EN) | 16:9 (`1920 × 1080`) | `fastlane/metadata/android/{de-DE,en-US}/images/sevenInchScreenshots/1.png` … `6.png` |
+| 10"-Tablet-Screenshots (DE & EN) | 16:9 (`2560 × 1440`) | `fastlane/metadata/android/{de-DE,en-US}/images/tenInchScreenshots/1.png` … `6.png` |
 
 ---
 
@@ -46,7 +48,7 @@ Diese Datei enthält alle vorbereiteten Texte, Antworten für die Play-Console-F
 
   Funktionen im Überblick:
   • Verhaltensdeutung: Strukturierte Einordnung von Ohren, Rute, Augen, Maul, Körperhaltung und Alltagssituationen für Hunde und Katzen.
-  • Digitaler Tierpass & Gesundheit: Unbegrenzte Tierprofile mit Foto, Impfstatus-Ampel, Offline-Impfvorlagen (StIKo Vet), 1-Tipp-Notfallmodus (Tierarzt-Anruf, Praxis-Kartenlink, Dosiergewicht, kopierbare Chipnummer, Offline-QR-Code mit Helligkeits-Boost, Sperrbildschirm-Karte & Erste Hilfe), mehrseitiger Offline-Impfpass-Scan (OCR mit Zuschneiden & Drehen), Gewichtskurve, wiederkehrende Erinnerungen (+1/+3/+6/+12 Monate), .ics-Kalenderexport, ZIP-/JSON-Backup mit Vorschau sowie PDF-Export.
+  • Digitaler Tierpass & Gesundheit: Unbegrenzte Tierprofile mit Foto, Impfstatus-Ampel, Offline-Impfvorlagen (StIKo Vet), Medikamenten- & Dosierungsplaner mit täglichem Abhaken, Tierarztkosten-Übersicht pro Jahr und Kategorie, 1-Tipp-Notfallmodus (Tierarzt-Anruf, Praxis-Kartenlink, Dosiergewicht, kopierbare Chipnummer, Offline-QR-Code mit Helligkeits-Boost, Sperrbildschirm-Karte & Erste Hilfe), mehrseitiger Offline-Impfpass-Scan (OCR mit Zuschneiden & Drehen), Gewichtskurve, wiederkehrende Erinnerungen (+1/+3/+6/+12 Monate), .ics-Kalenderexport, ZIP-/JSON-Backup mit Vorschau sowie PDF-Export.
   • Gift-Prüfer & Dosis-Rechner: Durchsuchbare Übersicht mit Ampel-Bewertung (giftig, Vorsicht, unbedenklich), gewichtsabhängigem Gift-Dosis-Rechner (z. B. Schokolade, Xylit, Trauben, Schmerzmittel) und Freitext-Prüfung.
   • Rationsrechner, Futterkatalog & Offline-Barcode-Scanner: Kalorien- und Portionsrechner nach FEDIAF-Richtwerten mit über 40 kuratierten Futtermarken, eigenen Futtermitteln, lokalem EAN/UPC-Barcode-Scanner und optionalem Open-Pet-Food-Facts-Abruf.
   • Tierärzte, Hundewiesen & Gassi-Wetter (optional): Suche nach Tierärzten, Kliniken und Hundewiesen per Postleitzahl oder Ort über OpenStreetMap sowie Pfotenschutz-Wetter (heißer Asphalt, Frost, Streusalz, Gewitter) über Open-Meteo – komplett ohne GPS-Berechtigung.
@@ -63,17 +65,17 @@ Diese Datei enthält alle vorbereiteten Texte, Antworten für die Play-Console-F
 
 ### English (`en-US`)
 
-- **App Name** *(max 30 chars)*:
+- **App Name** *(max. 30 chars)*:
   `PawLens`
-- **Short description** *(max 80 chars)*:
+- **Short description** *(max. 80 chars)*:
   `Offline pet companion with passport, toxic food checker, and behavior guide`
-- **Full description** *(max 4,000 chars)*:
+- **Full description** *(max. 4,000 chars)*:
   ```text
   PawLens is an ad-free, offline-first companion for dog and cat owners – private, local-first, and without accounts or tracking.
 
   Key Features:
   • Behavior Guide: Structured interpretation of ears, tail, eyes, mouth, posture, and everyday situations for dogs and cats.
-  • Pet Passport & Health: Unlimited pet profiles with photos, vaccination traffic-light status, offline StIKo Vet vaccination templates, 1-tap emergency mode (direct vet call, clinic maps shortcut, dosing weight, copyable microchip, offline QR code with brightness boost, lockscreen PNG card & first aid), multi-page offline passport OCR (with crop & rotate), weight chart, recurring reminders (+1/+3/+6/+12 months), .ics calendar export, ZIP/JSON backup with preview, and PDF passport export.
+  • Pet Passport & Health: Unlimited pet profiles with photos, vaccination traffic-light status, offline StIKo Vet vaccination templates, medication & dosage planner with daily check-off, yearly vet expense overview by category, 1-tap emergency mode (direct vet call, clinic maps shortcut, dosing weight, copyable microchip, offline QR code with brightness boost, lockscreen PNG card & first aid), multi-page offline passport OCR (with crop & rotate), weight chart, recurring reminders (+1/+3/+6/+12 months), .ics calendar export, ZIP/JSON backup with preview, and PDF passport export.
   • Toxic Food Checker & Dose Estimator: Searchable reference with traffic-light ratings (toxic, caution, safe), weight-based toxic dose estimator (chocolate, xylitol, grapes, painkillers, etc.), and free-text check.
   • Ration Calculator, Food Catalog & Offline Barcode Scanner: FEDIAF-based calorie and daily portion calculator with 40+ curated brands, custom foods, on-device EAN/UPC barcode scanner, and opt-in Open Pet Food Facts lookup.
   • Nearby Vets, Dog Parks & Walk Weather (Optional): Search vets, clinics, and dog parks via OpenStreetMap plus paw-safety walk weather (hot asphalt, frost, road salt, storms) via Open-Meteo by postal code or city – zero GPS permissions required.

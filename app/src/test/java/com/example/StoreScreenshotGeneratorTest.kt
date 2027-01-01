@@ -10,22 +10,25 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Looper
 import android.view.View
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.HealthEntryEntity
+import com.example.data.local.MedicationEntity
 import com.example.data.local.PetProfileEntity
+import com.example.data.privacy.AppLanguageMode
+import com.example.data.privacy.AppLanguageStore
 import com.example.data.privacy.VetContact
 import com.example.data.privacy.VetContactStore
+import com.example.data.reminders.MedicationPlannerHelper
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Rule
@@ -44,18 +47,27 @@ import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "de-rDE-w400dp-h840dp-xxhdpi")
+@Config(sdk = [36], qualifiers = "de-rDE-w360dp-h640dp-xxhdpi")
 class StoreScreenshotGeneratorTest {
 
     private val seedDataRule = object : ExternalResource() {
         override fun before() {
             if (System.getenv("GENERATE_SCREENSHOTS") != "1") return
             val context = ApplicationProvider.getApplicationContext<Context>()
+            val isGerman = context.resources.configuration.locales[0].language.equals("de", ignoreCase = true)
+            AppLanguageStore(context).languageMode = if (isGerman) AppLanguageMode.GERMAN else AppLanguageMode.ENGLISH
+
             val db = AppDatabase.getInstance(context)
             val now = System.currentTimeMillis()
             val dayMs = 86_400_000L
+            val todayIso = MedicationPlannerHelper.todayIsoDate(now)
 
             runBlocking {
+                db.medicationDao().clearMedications()
+                db.healthEntryDao().clearEntries()
+                db.behaviorScanDao().clearScans()
+                db.petDao().clearProfiles()
+
                 val petId = db.petDao().insertProfile(
                     PetProfileEntity(
                         name = "Bello",
@@ -63,7 +75,11 @@ class StoreScreenshotGeneratorTest {
                         breed = "Golden Retriever",
                         birthYear = 2021,
                         weightKg = 28.4,
-                        notes = "Verträgt kein Geflügel, sehr freundlich bei Tierarztbesuchen.",
+                        notes = if (isGerman) {
+                            "Verträgt kein Geflügel, sehr freundlich bei Tierarztbesuchen."
+                        } else {
+                            "Sensitive to poultry, very friendly at vet visits."
+                        },
                         chipNumber = "276098106543210"
                     )
                 )
@@ -71,21 +87,23 @@ class StoreScreenshotGeneratorTest {
                     PetProfileEntity(
                         name = "Mimi",
                         species = "CAT",
-                        breed = "Britisch Kurzhaar",
+                        breed = if (isGerman) "Britisch Kurzhaar" else "British Shorthair",
                         birthYear = 2022,
                         weightKg = 4.3,
-                        notes = "Wohnungskatze",
+                        notes = if (isGerman) "Wohnungskatze" else "Indoor cat",
                         chipNumber = "276098109876543"
                     )
                 )
+
                 db.healthEntryDao().insertEntry(
                     HealthEntryEntity(
                         petId = petId,
                         timestamp = now - 60 * dayMs,
                         category = "IMPFUNG",
-                        title = "Tollwut-Auffrischung",
-                        notes = "3-Jahres-Impfstoff, gut vertragen",
-                        nextDueDate = now + 180 * dayMs
+                        title = if (isGerman) "Tollwut-Auffrischung" else "Rabies Booster",
+                        notes = if (isGerman) "3-Jahres-Impfstoff, gut vertragen" else "3-year vaccine, well tolerated",
+                        nextDueDate = now + 180 * dayMs,
+                        costEuro = 68.50
                     )
                 )
                 db.healthEntryDao().insertEntry(
@@ -93,9 +111,10 @@ class StoreScreenshotGeneratorTest {
                         petId = petId,
                         timestamp = now - 45 * dayMs,
                         category = "IMPFUNG",
-                        title = "SHPPi + Leptospirose",
-                        notes = "Jahresimpfung",
-                        nextDueDate = now + 14 * dayMs
+                        title = if (isGerman) "SHPPi + Leptospirose" else "DHPPi + Leptospirosis",
+                        notes = if (isGerman) "Jahresimpfung" else "Annual vaccination",
+                        nextDueDate = now + 14 * dayMs,
+                        costEuro = 74.00
                     )
                 )
                 db.healthEntryDao().insertEntry(
@@ -103,9 +122,10 @@ class StoreScreenshotGeneratorTest {
                         petId = petId,
                         timestamp = now - 30 * dayMs,
                         category = "WURMKUR",
-                        title = "Wurmkur & Zeckenschutz",
-                        notes = "Quartalsweise",
-                        nextDueDate = now + 60 * dayMs
+                        title = if (isGerman) "Wurmkur & Zeckenschutz" else "Deworming & Tick Protection",
+                        notes = if (isGerman) "Quartalsweise" else "Quarterly",
+                        nextDueDate = now + 60 * dayMs,
+                        costEuro = 29.90
                     )
                 )
                 db.healthEntryDao().insertEntry(
@@ -113,8 +133,8 @@ class StoreScreenshotGeneratorTest {
                         petId = petId,
                         timestamp = now - 120 * dayMs,
                         category = "GEWICHT",
-                        title = "Gewichtskontrolle",
-                        notes = "Wintercheck",
+                        title = if (isGerman) "Gewichtskontrolle" else "Weight Check",
+                        notes = if (isGerman) "Wintercheck" else "Winter check",
                         weightValue = 27.4
                     )
                 )
@@ -123,8 +143,8 @@ class StoreScreenshotGeneratorTest {
                         petId = petId,
                         timestamp = now - 60 * dayMs,
                         category = "GEWICHT",
-                        title = "Gewichtskontrolle",
-                        notes = "Frühjahrscheck",
+                        title = if (isGerman) "Gewichtskontrolle" else "Weight Check",
+                        notes = if (isGerman) "Frühjahrscheck" else "Spring check",
                         weightValue = 27.9
                     )
                 )
@@ -133,8 +153,8 @@ class StoreScreenshotGeneratorTest {
                         petId = petId,
                         timestamp = now - 20 * dayMs,
                         category = "GEWICHT",
-                        title = "Gewichtskontrolle",
-                        notes = "Stabil",
+                        title = if (isGerman) "Gewichtskontrolle" else "Weight Check",
+                        notes = if (isGerman) "Stabil" else "Stable",
                         weightValue = 28.2
                     )
                 )
@@ -143,18 +163,45 @@ class StoreScreenshotGeneratorTest {
                         petId = petId,
                         timestamp = now - 3 * dayMs,
                         category = "GEWICHT",
-                        title = "Gewichtskontrolle",
-                        notes = "Idealgewicht",
+                        title = if (isGerman) "Gewichtskontrolle" else "Weight Check",
+                        notes = if (isGerman) "Idealgewicht" else "Ideal weight",
                         weightValue = 28.4
+                    )
+                )
+
+                db.medicationDao().insertMedication(
+                    MedicationEntity(
+                        petId = petId,
+                        name = "Apoquel",
+                        dosage = if (isGerman) "1 Tablette (16 mg)" else "1 tablet (16 mg)",
+                        schedule = MedicationPlannerHelper.SCHEDULE_MORNING,
+                        notes = if (isGerman) "Mit dem Frühstück geben" else "Give with breakfast",
+                        lastGivenDate = todayIso,
+                        lastGivenSlots = MedicationPlannerHelper.SLOT_DONE
+                    )
+                )
+                db.medicationDao().insertMedication(
+                    MedicationEntity(
+                        petId = petId,
+                        name = "Omega-3 Lachsöl",
+                        dosage = "10 ml",
+                        schedule = MedicationPlannerHelper.SCHEDULE_TWICE_DAILY,
+                        notes = if (isGerman) "Über das Futter" else "Over food",
+                        lastGivenDate = todayIso,
+                        lastGivenSlots = MedicationPlannerHelper.SLOT_MORNING
                     )
                 )
             }
 
             VetContactStore(context).save(
                 VetContact(
-                    clinicName = "Tierarztpraxis am Stadtpark",
-                    phoneNumber = "+49 30 5550199",
-                    emergencyNote = "24h-Notdienst nach telefonischer Voranmeldung"
+                    clinicName = if (isGerman) "Tierarztpraxis am Stadtpark" else "City Park Veterinary Clinic",
+                    phoneNumber = if (isGerman) "+49 30 5550199" else "+1 555 019 9200",
+                    emergencyNote = if (isGerman) {
+                        "24h-Notdienst nach telefonischer Voranmeldung"
+                    } else {
+                        "24/7 emergency clinic – please call ahead"
+                    }
                 )
             )
         }
@@ -166,15 +213,98 @@ class StoreScreenshotGeneratorTest {
     val ruleChain: RuleChain = RuleChain.outerRule(seedDataRule).around(composeRule)
 
     @Test
-    fun generateFastlaneScreenshots() {
+    @Config(sdk = [36], qualifiers = "de-rDE-w360dp-h640dp-xxhdpi")
+    fun generateDePhoneScreenshots() {
+        captureStoreSet(
+            localeDir = "de-DE",
+            subdir = "phoneScreenshots",
+            expectedWidth = 1080,
+            expectedHeight = 1920,
+            isGerman = true,
+            includeEmergencyShot = true
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "en-rUS-w360dp-h640dp-xxhdpi")
+    fun generateEnPhoneScreenshots() {
+        captureStoreSet(
+            localeDir = "en-US",
+            subdir = "phoneScreenshots",
+            expectedWidth = 1080,
+            expectedHeight = 1920,
+            isGerman = false,
+            includeEmergencyShot = true
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "de-rDE-w960dp-h540dp-xhdpi")
+    fun generateDeSevenInchTabletScreenshots() {
+        captureStoreSet(
+            localeDir = "de-DE",
+            subdir = "sevenInchScreenshots",
+            expectedWidth = 1920,
+            expectedHeight = 1080,
+            isGerman = true,
+            includeEmergencyShot = false
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "en-rUS-w960dp-h540dp-xhdpi")
+    fun generateEnSevenInchTabletScreenshots() {
+        captureStoreSet(
+            localeDir = "en-US",
+            subdir = "sevenInchScreenshots",
+            expectedWidth = 1920,
+            expectedHeight = 1080,
+            isGerman = false,
+            includeEmergencyShot = false
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "de-rDE-w1280dp-h720dp-xhdpi")
+    fun generateDeTenInchTabletScreenshots() {
+        captureStoreSet(
+            localeDir = "de-DE",
+            subdir = "tenInchScreenshots",
+            expectedWidth = 2560,
+            expectedHeight = 1440,
+            isGerman = true,
+            includeEmergencyShot = false
+        )
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "en-rUS-w1280dp-h720dp-xhdpi")
+    fun generateEnTenInchTabletScreenshots() {
+        captureStoreSet(
+            localeDir = "en-US",
+            subdir = "tenInchScreenshots",
+            expectedWidth = 2560,
+            expectedHeight = 1440,
+            isGerman = false,
+            includeEmergencyShot = false
+        )
+    }
+
+    private fun captureStoreSet(
+        localeDir: String,
+        subdir: String,
+        expectedWidth: Int,
+        expectedHeight: Int,
+        isGerman: Boolean,
+        includeEmergencyShot: Boolean
+    ) {
         Assume.assumeTrue(
             "Screenshot generation only runs when GENERATE_SCREENSHOTS=1 is set.",
             System.getenv("GENERATE_SCREENSHOTS") == "1"
         )
 
         val projectRoot = findProjectRoot()
-        val deDir = File(projectRoot, "fastlane/metadata/android/de-DE/images/phoneScreenshots").apply { mkdirs() }
-        val enDir = File(projectRoot, "fastlane/metadata/android/en-US/images/phoneScreenshots").apply { mkdirs() }
+        val outDir = File(projectRoot, "fastlane/metadata/android/$localeDir/images/$subdir").apply { mkdirs() }
 
         fun settle(advanceMs: Long = 500L) {
             composeRule.waitForIdle()
@@ -187,32 +317,30 @@ class StoreScreenshotGeneratorTest {
         fun saveShot(index: Int, warmupDrawForCrossfade: Boolean = false) {
             settle()
             if (warmupDrawForCrossfade) {
-                // First draw starts Coil's 350ms CrossfadePainter timer; advance wall + system clock so it reaches 100% opacity
-                renderAllWindowsToBitmap().recycle()
+                renderAllWindowsToBitmap(expectedWidth, expectedHeight).recycle()
                 Thread.sleep(500)
                 ShadowSystemClock.advanceBy(Duration.ofMillis(600))
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 composeRule.waitForIdle()
             }
-            val bitmap = renderAllWindowsToBitmap()
-            assertTrue("Captured bitmap should have valid size", bitmap.width > 200 && bitmap.height > 200)
-            val deFile = File(deDir, "$index.png")
-            val enFile = File(enDir, "$index.png")
-            FileOutputStream(deFile).use { out ->
+            val bitmap = renderAllWindowsToBitmap(expectedWidth, expectedHeight)
+            assertEquals("Expected exact screenshot width", expectedWidth, bitmap.width)
+            assertEquals("Expected exact screenshot height", expectedHeight, bitmap.height)
+            val targetFile = File(outDir, "$index.png")
+            FileOutputStream(targetFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
-            deFile.copyTo(enFile, overwrite = true)
             bitmap.recycle()
         }
 
-        // 1. Verhaltensdeutung (Startseite mit gestochen scharfem CC-Titelbild)
+        // 1. Verhaltensdeutung / Behavior Guide
         saveShot(1, warmupDrawForCrossfade = true)
 
-        // 2. Futter & Gift-Prüfer (Suchfeld + rote Schokolade-Warnkarten sauber im Bild)
+        // 2. Futter & Gift-Prüfer / Food & Toxic Checker
         composeRule.onNodeWithTag("nav_food").performClick()
         settle()
         runCatching {
-            composeRule.onAllNodesWithText("Schokolade").onFirst().performClick()
+            composeRule.onAllNodesWithText(if (isGerman) "Schokolade" else "Chocolate").onFirst().performClick()
         }
         settle()
         runCatching {
@@ -223,46 +351,48 @@ class StoreScreenshotGeneratorTest {
         settle()
         saveShot(2)
 
-        // 3. Tierpass & Digitales Profil (oben: OCR-Karte + Bellos Tierpass)
+        // 3. Tierpass & Digitales Profil / Pet Passport & Profile
         composeRule.onNodeWithTag("nav_profile").performClick()
         settle()
         saveShot(3)
 
-        // 4. Impfstatus-Ampel, Anstehende Termine & Gewichtsverlauf
+        // 4. Impfstatus-Ampel & Medikamenten-Planer / Vaccination Traffic Light & Medications
         runCatching {
             composeRule.onNodeWithTag("profile_health_screen").performTouchInput {
-                swipeUp(startY = bottom * 0.82f, endY = top + height * 0.20f)
+                swipeUp(startY = bottom * 0.85f, endY = top + height * 0.15f)
             }
         }
         settle()
         saveShot(4)
 
-        // 5. Wissen & Rassenlexikon (Rassen-Tab)
+        // 5. Wissen & Rassenlexikon / Knowledge & Breeds
         composeRule.onNodeWithTag("nav_encyclopedia").performClick()
         settle()
         runCatching {
-            composeRule.onAllNodesWithText("Rassen").onFirst().performClick()
+            composeRule.onAllNodesWithText(if (isGerman) "Rassen" else "Breeds").onFirst().performClick()
         }
         settle()
         saveShot(5)
 
-        // 6. Einstellungen & Datenschutz (Offline-First, Opt-in Aus, Design, ZIP-Backup)
+        // 6. Einstellungen & Datenschutz / Settings & Privacy
         composeRule.onNodeWithTag("nav_settings").performClick()
         settle()
         saveShot(6)
 
-        // 7. 1-Tipp-Notfallmodus (zuletzt, damit das ModalBottomSheet keine Folgescreens überdeckt)
-        composeRule.onNodeWithTag("nav_profile").performClick()
-        settle()
-        composeRule.onNodeWithTag("global_emergency_button").performClick()
-        settle(advanceMs = 800L)
-        saveShot(7)
+        // 7. 1-Tipp-Notfallmodus / 1-Tap Emergency Mode (phone)
+        if (includeEmergencyShot) {
+            composeRule.onNodeWithTag("nav_profile").performClick()
+            settle()
+            composeRule.onNodeWithTag("global_emergency_button").performClick()
+            settle(advanceMs = 800L)
+            saveShot(7)
+        }
     }
 
-    private fun renderAllWindowsToBitmap(): Bitmap {
+    private fun renderAllWindowsToBitmap(fallbackWidth: Int, fallbackHeight: Int): Bitmap {
         val mainRoot = composeRule.activity.window.decorView.rootView
-        val width = mainRoot.width.coerceAtLeast(1200)
-        val height = mainRoot.height.coerceAtLeast(2520)
+        val width = if (mainRoot.width > 0) mainRoot.width else fallbackWidth
+        val height = if (mainRoot.height > 0) mainRoot.height else fallbackHeight
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
